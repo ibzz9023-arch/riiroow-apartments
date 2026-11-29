@@ -288,6 +288,15 @@ const finalizeSession = async (session, appOrigin) => {
 };
 
 
+const finalizeReadySession = async (session, req) => {
+  if (!session || session.status === 'signed' ||
+      !session.tenant_signature_path || !session.manager_signature_path ||
+      !session.tenant_signed_at || !session.manager_signed_at) {
+    return session;
+  }
+  return finalizeSession(session, process.env.PUBLIC_APP_URL || `${req.protocol}://${req.get('host')}`);
+};
+
 const getTenantSigningLease = async (req) => {
   const leaseId = req.tenantQrAccess?.leaseId;
   if (!leaseId) return null;
@@ -311,7 +320,8 @@ tenantLeaseSigningRouter.get('/:unitNumber/lease-signing', requireTenantQrSessio
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    if (session?.status === 'signed' && session.final_document_id) await cleanupSignatureFiles(session);
+    const readySession = await finalizeReadySession(session, req);
+    if (readySession?.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
     return res.json({
       lease: {
         id: current.lease.id,
@@ -323,7 +333,7 @@ tenantLeaseSigningRouter.get('/:unitNumber/lease-signing', requireTenantQrSessio
         securityDeposit: current.lease.security_deposit,
         notes: current.lease.notes || '',
       },
-      session: session ? sessionResponse(session) : null,
+      session: readySession ? sessionResponse(readySession) : null,
     });
   } catch (error) {
     return sendError(res, error, 'Unable to load the tenant lease for signing.');
@@ -477,8 +487,9 @@ leaseSigningRouter.get('/:id/signing', managerOnly, async (req, res) => {
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    if (data?.status === 'signed' && data.final_document_id) await cleanupSignatureFiles(data);
-    return res.json({ session: data ? sessionResponse(data) : null });
+    const readySession = await finalizeReadySession(data, req);
+    if (readySession?.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
+    return res.json({ session: readySession ? sessionResponse(readySession) : null });
   } catch (error) {
     return sendError(res, error, 'Unable to load lease signing status.');
   }
@@ -499,8 +510,9 @@ leaseSigningRouter.post('/:id/signing/start', managerOnly, async (req, res) => {
       .maybeSingle();
     if (existingError) throw existingError;
     if (existing && existing.lease_hash === current.leaseHash) {
-      if (existing.status === 'signed' && existing.final_document_id) await cleanupSignatureFiles(existing);
-      return res.json({ session: sessionResponse(existing) });
+      const readySession = await finalizeReadySession(existing, req);
+      if (readySession.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
+      return res.json({ session: sessionResponse(readySession) });
     }
     const { data: session, error } = await supabaseServiceRole
       .from('lease_signing_sessions')
