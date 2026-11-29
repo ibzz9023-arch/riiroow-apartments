@@ -1594,3 +1594,64 @@ tbody tr:hover {
     width: 100%;
   }
 }
+
+ 
+/* Owner business intelligence dashboard */
+.bi-page { display: grid; gap: 20px; }
+.bi-heading-panel { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.bi-heading-panel h2 { margin: 0 0 6px; }
+.bi-heading-panel p { margin: 0; color: var(--muted); }
+.bi-toolbar { display: flex; align-items: end; gap: 10px; }
+.bi-year-filter { display: grid; gap: 6px; color: var(--muted); font-size: 0.82rem; font-weight: 600; }
+.bi-year-filter select { min-width: 112px; }
+.bi-stats-grid { grid-template-columns: repeat(3, minmax(180px, 1fr)); margin-bottom: 0; }
+.bi-metric-value { font-variant-numeric: tabular-nums; }
+.bi-tone-green { color: #16804a; }
+.bi-tone-amber { color: #a15c08; }
+.bi-tone-blue { color: #2563a6; }
+.bi-tone-red, .bi-negative { color: #b42318; }
+.bi-main-grid { align-items: stretch; margin-bottom: 0; }
+.bi-main-grid > .panel { min-width: 0; }
+.bi-legend { display: flex; flex-wrap: wrap; gap: 16px; color: var(--muted); font-size: 0.82rem; margin-bottom: 12px; }
+.bi-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.bi-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.bi-legend-income { background: #27845d; }
+.bi-legend-expense { background: #d49a36; }
+.bi-month-chart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; min-height: 210px; align-items: end; }
+.bi-month-column { display: grid; grid-template-rows: 150px auto auto; gap: 6px; min-width: 0; text-align: center; }
+.bi-bars { display: flex; align-items: end; justify-content: center; gap: 3px; height: 150px; border-bottom: 1px solid var(--border); }
+.bi-bar { display: block; width: min(36%, 18px); min-height: 0; border-radius: 4px 4px 0 0; }
+.bi-bar-income { background: #27845d; }
+.bi-bar-expense { background: #d49a36; }
+.bi-month-column small { color: var(--muted); font-size: 0.72rem; }
+.bi-month-column strong { font-size: 0.68rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bi-chart-note, .bi-footnote { color: var(--muted); font-size: 0.8rem; line-height: 1.5; margin: 14px 0 0; }
+.bi-forecast-list { display: grid; gap: 0; }
+.bi-forecast-row { display: flex; justify-content: space-between; gap: 16px; padding: 17px 0; border-bottom: 1px solid var(--border); }
+.bi-forecast-row:first-child { padding-top: 4px; }
+.bi-forecast-row span { color: var(--muted); }
+.bi-unit-list { display: grid; gap: 14px; }
+.bi-unit-row { display: grid; grid-template-columns: 90px minmax(80px, 1fr) 110px; gap: 14px; align-items: center; }
+.bi-unit-label { font-weight: 600; }
+.bi-unit-track { height: 10px; background: var(--surface, #eef1f5); border-radius: 999px; overflow: hidden; }
+.bi-unit-track span { display: block; height: 100%; background: #27845d; border-radius: inherit; }
+.bi-unit-row strong { text-align: right; font-variant-numeric: tabular-nums; }
+.bi-data-warning { border-color: #d49a36; }
+.bi-data-warning h3 { margin-top: 0; }
+.bi-data-warning p, .bi-data-warning li { color: var(--muted); line-height: 1.5; }
+@media (max-width: 900px) {
+  .bi-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bi-main-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .bi-heading-panel { align-items: stretch; flex-direction: column; }
+  .bi-toolbar { justify-content: space-between; }
+  .bi-stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bi-stats-grid .stat-card { padding: 14px; }
+  .bi-month-chart { gap: 3px; }
+  .bi-month-column { grid-template-rows: 120px auto auto; }
+  .bi-bars { height: 120px; }
+  .bi-month-column small { font-size: 0.64rem; }
+  .bi-month-column strong { font-size: 0.58rem; }
+  .bi-unit-row { grid-template-columns: 58px minmax(40px, 1fr) 82px; gap: 8px; font-size: 0.84rem; }
+}
