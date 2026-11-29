@@ -76,13 +76,14 @@ export const calculateUnitRentRanking = (units = [], leases = []) => {
       (unit.id && item.unitId && String(item.unitId) === String(unit.id)) ||
       Number(item.unitNumber) === Number(unit.unitNumber)
     );
-    const monthlyRent = Number(lease?.monthlyRent ?? unit.rent ?? 0);
+    if (!lease) return null;
+    const monthlyRent = Number(lease.monthlyRent ?? lease.monthly_rent ?? 0);
     return {
       key: String(unit.id ?? unit.unitNumber),
       unitNumber: unit.unitNumber ?? '—',
       monthlyRent: Number.isFinite(monthlyRent) && monthlyRent > 0 ? monthlyRent : 0,
     };
-  }).filter((item) => item.monthlyRent > 0).sort((a, b) =>
+  }).filter((item) => item && item.monthlyRent > 0).sort((a, b) =>
     b.monthlyRent - a.monthlyRent || String(a.unitNumber).localeCompare(String(b.unitNumber))
   );
   const total = rows.reduce((sum, item) => sum + item.monthlyRent, 0);
