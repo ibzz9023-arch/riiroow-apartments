@@ -1,0 +1,310 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './DocumentArchive.css';
+
+const formatSize = (value) => {
+  const size = Number(value || 0);
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+};
+const formatDate = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
+
+export default function DocumentArchive({ requestJson, token }) {
+  const [documents, setDocuments] = useState([]);
+  const [leaseDocuments, setLeaseDocuments] = useState([]);
+  const [archiveStats, setArchiveStats] = useState({ activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
+  const [categories, setCategories] = useState([]);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [tags, setTags] = useState('');
+  const [unitNumber, setUnitNumber] = useState('');
+  const [tenantName, setTenantName] = useState('');
+  const [uploadCategory, setUploadCategory] = useState('Other');
+  const [versionOf, setVersionOf] = useState('');
+  const [history, setHistory] = useState(null);
+  const [activity, setActivity] = useState(null);
+  const [historyTitle, setHistoryTitle] = useState('');
+  const [historyDocumentId, setHistoryDocumentId] = useState('');
+  const requestJsonRef = useRef(requestJson);
+  useEffect(() => { requestJsonRef.current = requestJson; }, [requestJson]);
+
+  const loadDocuments = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set('search', search.trim());
+      if (category) params.set('category', category);
+      if (includeArchived) params.set('includeArchived', 'true');
+      const [data, linked] = await Promise.all([
+        requestJsonRef.current(`/api/document-archive?${params.toString()}`),
+        requestJsonRef.current('/api/document-archive/linked-leases'),
+      ]);
+      setDocuments(Array.isArray(data.documents) ? data.documents : []);
+      setLeaseDocuments(Array.isArray(linked.documents) ? linked.documents : []);
+      setArchiveStats(data.stats || { activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
+      setCategories(Array.isArray(data.categories) ? data.categories : []);
+    } catch (loadError) {
+      setError(loadError.message || 'Unable to load the document archive.');
+    } finally {
+      setLoading(false);
+    }
+  }, [search, category, includeArchived]);
+
+  useEffect(() => { loadDocuments(); }, [loadDocuments]);
+
+  const stats = useMemo(() => ({
+    total: archiveStats.activeDocuments,
+    archived: archiveStats.archivedDocuments,
+    versions: archiveStats.olderVersions,
+  }), [archiveStats]);
+
+  const resetForm = () => {
+    setSelectedFile(null); setTitle(''); setDescription(''); setTags(''); setUnitNumber(''); setTenantName('');
+    setUploadCategory('Other'); setVersionOf('');
+    const input = document.getElementById('archive-document-file');
+    if (input) input.value = '';
+  };
+
+  const submitUpload = async (event) => {
+    event.preventDefault();
+    if (!selectedFile || !title.trim()) {
+      setError('Choose a document and enter its title.');
+      return;
+    }
+    const payload = new FormData();
+    payload.append('document', selectedFile);
+    payload.append('title', title.trim());
+    payload.append('category', uploadCategory);
+    payload.append('description', description.trim());
+    payload.append('tags', tags);
+    payload.append('relatedUnitNumber', unitNumber.trim());
+    payload.append('relatedTenantName', tenantName.trim());
+    if (versionOf) payload.append('versionOf', versionOf);
+    const isNewVersion = Boolean(versionOf);
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson('/api/document-archive', { method: 'POST', body: payload });
+      resetForm();
+      setNotice(isNewVersion ? 'New document version saved. Previous versions remain available.' : 'Document uploaded to the private archive.');
+      await loadDocuments();
+    } catch (uploadError) {
+      setError(uploadError.message || 'Unable to upload this document.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const download = async (document, version = document.version) => {
+    setError(''); setNotice('');
+    try {
+      const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+      const response = await fetch(`${apiBaseUrl}/api/document-archive/${encodeURIComponent(document.id)}/download?version=${encodeURIComponent(version)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Unable to download this document.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = version === document.version ? document.originalName : `${document.title}-v${version}`;
+      window.document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (downloadError) {
+      setError(downloadError.message || 'Unable to download this document.');
+    }
+  };
+
+  const downloadLeaseDocument = async (document) => {
+    setError('');
+    try {
+      const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+      const response = await fetch(`${apiBaseUrl}/api/leases/${encodeURIComponent(document.leaseId)}/documents/${encodeURIComponent(document.id)}/download`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Unable to download this lease document.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = document.title;
+      window.document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (downloadError) {
+      setError(downloadError.message || 'Unable to download this lease document.');
+    }
+  };
+
+  const openHistory = async (document) => {
+    setHistoryTitle(document.title);
+    setHistoryDocumentId(document.id);
+    setHistory(null); setActivity(null); setError('');
+    try {
+      const [versions, events] = await Promise.all([
+        requestJson(`/api/document-archive/${encodeURIComponent(document.id)}/versions`),
+        requestJson(`/api/document-archive/${encodeURIComponent(document.id)}/activity`),
+      ]);
+      setHistory(versions.versions || []);
+      setActivity(events.activity || []);
+    } catch (historyError) {
+      setError(historyError.message || 'Unable to load document history.');
+    }
+  };
+
+  const changeArchiveState = async (document) => {
+    const action = document.archived ? 'restore' : 'archive';
+    if (!window.confirm(document.archived
+      ? `Restore "${document.title}" to the active archive?`
+      : `Archive "${document.title}"? Its files will be retained and can be restored later.`)) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson(`/api/document-archive/${encodeURIComponent(document.id)}/${action}`, { method: 'POST', body: {} });
+      setNotice(document.archived ? 'Document restored.' : 'Document archived. No file versions were deleted.');
+      await loadDocuments();
+    } catch (stateError) {
+      setError(stateError.message || 'Unable to update this document.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startNewVersion = (document) => {
+    setVersionOf(document.id);
+    setTitle(document.title);
+    setDescription(document.description || '');
+    setTags((document.tags || []).join(', '));
+    setUnitNumber(document.relatedUnitNumber || '');
+    setTenantName(document.relatedTenantName || '');
+    setUploadCategory(document.category);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="document-archive-page">
+      <section className="panel document-archive-intro">
+        <div>
+          <p className="eyebrow">Records & governance</p>
+          <h2>Document & Records Management</h2>
+          <p>One searchable, private archive for leases, tenant records, invoices, receipts, contracts, and property documents.</p>
+        </div>
+        <div className="document-archive-stats">
+          <div><span>Active documents</span><strong>{stats.total}</strong></div>
+          <div><span>Archived</span><strong>{stats.archived}</strong></div>
+          <div><span>Older versions</span><strong>{stats.versions}</strong></div>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-header">
+          <div><h3>{versionOf ? 'Upload a new version' : 'Add a document'}</h3><p>Private storage · PDF, JPG, or PNG · Maximum 10 MB per file</p></div>
+          {versionOf ? <button type="button" className="secondary-btn" onClick={resetForm}>Cancel version</button> : null}
+        </div>
+        <form className="document-archive-form" onSubmit={submitUpload}>
+          <label>Document title<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} required placeholder="e.g. Unit 204 signed lease" /></label>
+          <label>Category<select value={uploadCategory} onChange={(event) => setUploadCategory(event.target.value)}>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+          <label>Related apartment / unit (optional)<input value={unitNumber} onChange={(event) => setUnitNumber(event.target.value)} maxLength={40} placeholder="e.g. 204" /></label>
+          <label>Related tenant (optional)<input value={tenantName} onChange={(event) => setTenantName(event.target.value)} maxLength={160} placeholder="Tenant name" /></label>
+          <label>Tags (comma separated)<input value={tags} onChange={(event) => setTags(event.target.value)} maxLength={500} placeholder="renewal, 2026, signed" /></label>
+          <label className="document-archive-wide">Description (optional)<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={3} placeholder="Add useful context for future searches." /></label>
+          <label className="document-archive-wide">Select file<input id="archive-document-file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} required /></label>
+          {selectedFile ? <p className="document-archive-file-note">{selectedFile.name} · {formatSize(selectedFile.size)}</p> : null}
+          <div className="document-archive-wide document-archive-actions"><button type="submit" className="primary-btn" disabled={busy}>{busy ? 'Saving…' : versionOf ? 'Save new version' : 'Upload document'}</button></div>
+        </form>
+      </section>
+
+      <section className="panel">
+        <div className="panel-header document-archive-toolbar">
+          <div><h3>Archive</h3><p>Search by title, filename, category, unit number, description, or tag.</p></div>
+          <button type="button" className="secondary-btn" onClick={loadDocuments} disabled={loading}>Refresh</button>
+        </div>
+        <div className="document-archive-filters">
+          <input aria-label="Search documents" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search documents…" />
+          <select aria-label="Filter by category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+          <label className="document-archive-check"><input type="checkbox" checked={includeArchived} onChange={(event) => setIncludeArchived(event.target.checked)} /> Include archived</label>
+        </div>
+        {error ? <p className="error-text" role="alert">{error}</p> : null}
+        {notice ? <p className="document-archive-notice" role="status">{notice}</p> : null}
+        {loading ? <p>Loading archive…</p> : documents.length ? (
+          <div className="document-archive-list">
+            {documents.map((document) => (
+              <article className="document-archive-item" key={document.id}>
+                <div className="document-archive-file-icon" aria-hidden="true">▤</div>
+                <div className="document-archive-details">
+                  <div className="document-archive-title-row"><h4>{document.title}</h4>{document.archived ? <span className="document-archive-badge">Archived</span> : null}</div>
+                  <p>{document.category}{document.relatedUnitNumber ? ` · Unit ${document.relatedUnitNumber}` : ''}{document.relatedTenantName ? ` · ${document.relatedTenantName}` : ''} · v{document.version} · {formatSize(document.fileSize)}</p>
+                  <p>{document.originalName} · Uploaded {formatDate(document.uploadedAt)}</p>
+                  {document.description ? <p>{document.description}</p> : null}
+                  {document.tags?.length ? <div className="document-archive-tags">{document.tags.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
+                </div>
+                <div className="document-archive-item-actions">
+                  <button type="button" className="small-btn" onClick={() => download(document)}>Download</button>
+                  <button type="button" className="small-btn" onClick={() => openHistory(document)}>History</button>
+                  {!document.archived ? <button type="button" className="small-btn" onClick={() => startNewVersion(document)}>New version</button> : null}
+                  <button type="button" className="small-btn" onClick={() => changeArchiveState(document)} disabled={busy}>{document.archived ? 'Restore' : 'Archive'}</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : <p className="document-archive-empty">No documents match these filters yet.</p>}
+      </section>
+
+      <section className="panel">
+        <div className="panel-header">
+          <div><h3>Existing lease documents</h3><p>Documents already attached to leases appear here automatically. They remain stored in the original lease archive.</p></div>
+          <span className="document-archive-badge">{leaseDocuments.length} files</span>
+        </div>
+        {leaseDocuments.length ? (
+          <div className="document-archive-list">
+            {leaseDocuments
+              .filter((item) => {
+                const term = search.trim().toLocaleLowerCase();
+                if (!term) return true;
+                return [item.title, item.tenantName, item.unitNumber, item.category].join(' ').toLocaleLowerCase().includes(term);
+              })
+              .map((item) => (
+                <article className="document-archive-item" key={item.id}>
+                  <div className="document-archive-file-icon" aria-hidden="true">▤</div>
+                  <div className="document-archive-details">
+                    <div className="document-archive-title-row"><h4>{item.title}</h4><span className="document-archive-badge">Existing lease file</span></div>
+                    <p>{item.category} · Unit {item.unitNumber || '—'}{item.tenantName ? ` · ${item.tenantName}` : ''} · {formatSize(item.fileSize)}</p>
+                    <p>Uploaded {formatDate(item.uploadedAt)}</p>
+                  </div>
+                  <div className="document-archive-item-actions">
+                    <button type="button" className="small-btn" onClick={() => downloadLeaseDocument(item)}>Download</button>
+                  </div>
+                </article>
+              ))}
+          </div>
+        ) : <p className="document-archive-empty">No lease documents have been uploaded yet.</p>}
+      </section>
+
+      {history !== null ? (
+        <section className="panel document-archive-history">
+          <div className="panel-header"><div><h3>History: {historyTitle}</h3><p>Previous versions and recorded management activity.</p></div><button type="button" className="secondary-btn" onClick={() => { setHistory(null); setActivity(null); setHistoryDocumentId(''); }}>Close</button></div>
+          <h4>Versions</h4>
+          {history.length ? history.map((item) => <div className="document-archive-history-row" key={item.id}><span>Version {item.version} · {item.originalName} · {formatSize(item.fileSize)} · {formatDate(item.uploadedAt)}</span><button type="button" className="small-btn" onClick={() => download({ id: historyDocumentId, title: historyTitle, originalName: item.originalName, version: item.version })}>Download</button></div>) : <p>No version history.</p>}
+          <h4>Activity</h4>
+          {activity?.length ? activity.map((item) => <div className="document-archive-history-row" key={item.id}><span>{item.action.replaceAll('_', ' ')} · {item.actor_name || item.actor_role} ({item.actor_role}) · {formatDate(item.created_at)}</span></div>) : <p>No activity recorded.</p>}
+        </section>
+      ) : null}
+    </div>
+  );
+}
