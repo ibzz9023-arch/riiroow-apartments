@@ -288,6 +288,15 @@ const finalizeSession = async (session, appOrigin) => {
 };
 
 
+const finalizeReadySession = async (session, req) => {
+  if (!session || session.status === 'signed' ||
+      !session.tenant_signature_path || !session.manager_signature_path ||
+      !session.tenant_signed_at || !session.manager_signed_at) {
+    return session;
+  }
+  return finalizeSession(session, process.env.PUBLIC_APP_URL || `${req.protocol}://${req.get('host')}`);
+};
+
 const getTenantSigningLease = async (req) => {
   const leaseId = req.tenantQrAccess?.leaseId;
   if (!leaseId) return null;
@@ -311,7 +320,8 @@ tenantLeaseSigningRouter.get('/:unitNumber/lease-signing', requireTenantQrSessio
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    if (session?.status === 'signed' && session.final_document_id) await cleanupSignatureFiles(session);
+    const readySession = await finalizeReadySession(session, req);
+    if (readySession?.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
     return res.json({
       lease: {
         id: current.lease.id,
@@ -323,7 +333,7 @@ tenantLeaseSigningRouter.get('/:unitNumber/lease-signing', requireTenantQrSessio
         securityDeposit: current.lease.security_deposit,
         notes: current.lease.notes || '',
       },
-      session: session ? sessionResponse(session) : null,
+      session: readySession ? sessionResponse(readySession) : null,
     });
   } catch (error) {
     return sendError(res, error, 'Unable to load the tenant lease for signing.');
@@ -382,8 +392,8 @@ tenantLeaseSigningRouter.post('/:unitNumber/lease-signing/:sessionId/signature',
     if (!current) return res.status(404).json({ error: 'No lease is available for this tenant session.' });
     const session = await getSession(current.lease.id, req.params.sessionId);
     if (!session) return res.status(404).json({ error: 'Signing session not found.' });
-    if (session.status !== 'awaiting_tenant' || session.tenant_signed_at) {
-      return res.status(409).json({ error: 'This lease is not awaiting a tenant signature.' });
+    if (session.status === 'signed' || session.status === 'document_pending' || session.tenant_signed_at) {
+      return res.status(409).json({ error: 'The tenant signature has already been submitted or this lease is finalized.' });
     }
     if (req.body?.signerType !== 'tenant' || req.body?.confirmed !== true) {
       return res.status(400).json({ error: 'The tenant must confirm their own handwritten signature.' });
@@ -411,11 +421,11 @@ tenantLeaseSigningRouter.post('/:unitNumber/lease-signing/:sessionId/signature',
         tenant_signature_path: storagePath,
         tenant_signed_at: signedAt,
         tenant_captured_by: null,
-        status: 'awaiting_manager',
+        status: session.manager_signed_at ? 'document_pending' : 'awaiting_manager',
         updated_at: signedAt,
       })
       .eq('id', session.id)
-      .eq('status', 'awaiting_tenant')
+      .in('status', ['awaiting_tenant', 'awaiting_manager'])
       .is('tenant_signed_at', null)
       .select('*')
       .maybeSingle();
@@ -434,6 +444,26 @@ tenantLeaseSigningRouter.post('/:unitNumber/lease-signing/:sessionId/signature',
       actorName: current.tenant.name,
       metadata: { signatureSha256: crypto.createHash('sha256').update(signature).digest('hex') },
     });
+    if (updated.manager_signed_at) {
+      try {
+        return res.json({
+          session: await finalizeSession(updated, process.env.PUBLIC_APP_URL || `${req.protocol}://${req.get('host')}`),
+        });
+      } catch (finalizeError) {
+        console.error('Signed lease PDF generation failed after tenant signature:', finalizeError?.message || finalizeError);
+        await recordSigningEvent({
+          leaseId: current.lease.id,
+          sessionId: updated.id,
+          eventType: 'signed_pdf_generation_failed',
+          actorType: 'system',
+          metadata: { reason: String(finalizeError?.message || 'Unknown PDF generation error').slice(0, 300) },
+        });
+        return res.status(202).json({
+          session: sessionResponse(updated),
+          warning: 'Both signatures were saved. The final PDF could not be uploaded yet; management can retry document generation.',
+        });
+      }
+    }
     return res.json({ session: sessionResponse(updated) });
   } catch (error) {
     if (uploadedPath) {
@@ -457,8 +487,9 @@ leaseSigningRouter.get('/:id/signing', managerOnly, async (req, res) => {
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    if (data?.status === 'signed' && data.final_document_id) await cleanupSignatureFiles(data);
-    return res.json({ session: data ? sessionResponse(data) : null });
+    const readySession = await finalizeReadySession(data, req);
+    if (readySession?.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
+    return res.json({ session: readySession ? sessionResponse(readySession) : null });
   } catch (error) {
     return sendError(res, error, 'Unable to load lease signing status.');
   }
@@ -479,8 +510,9 @@ leaseSigningRouter.post('/:id/signing/start', managerOnly, async (req, res) => {
       .maybeSingle();
     if (existingError) throw existingError;
     if (existing && existing.lease_hash === current.leaseHash) {
-      if (existing.status === 'signed' && existing.final_document_id) await cleanupSignatureFiles(existing);
-      return res.json({ session: sessionResponse(existing) });
+      const readySession = await finalizeReadySession(existing, req);
+      if (readySession.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
+      return res.json({ session: sessionResponse(readySession) });
     }
     const { data: session, error } = await supabaseServiceRole
       .from('lease_signing_sessions')
@@ -515,7 +547,9 @@ leaseSigningRouter.post('/:id/signing/:sessionId/signature', managerOnly, async 
     if (!supabaseServiceRole) return res.status(503).json({ error: 'Private lease document storage is not configured.' });
     const session = await getSession(req.params.id, req.params.sessionId);
     if (!session) return res.status(404).json({ error: 'Signing session not found.' });
-    if (session.status === 'signed') return res.json({ session: sessionResponse(session) });
+    if (session.status === 'signed' || session.status === 'document_pending') {
+      return res.json({ session: sessionResponse(session) });
+    }
     if (req.body?.confirmed !== true) {
       return res.status(400).json({ error: 'The signer must confirm that they have reviewed and agreed to sign this lease.' });
     }
@@ -526,11 +560,8 @@ leaseSigningRouter.post('/:id/signing/:sessionId/signature', managerOnly, async 
     if (String(req.body?.signerType || '') !== 'manager') {
       return res.status(403).json({ error: 'Tenant signatures must be submitted from the tenant PIN-verified QR session.' });
     }
-    if (!session.tenant_signed_at) {
-      return res.status(409).json({ error: 'The tenant must sign before the manager.' });
-    }
     if (session.manager_signed_at) {
-      return res.json({ session: await finalizeSession(session, process.env.PUBLIC_APP_URL || `${req.protocol}://${req.get('host')}`) });
+      return res.status(409).json({ error: 'The manager signature has already been submitted.' });
     }
 
     const signature = decodeSignaturePng(req.body?.signatureDataUrl);
@@ -551,7 +582,7 @@ leaseSigningRouter.post('/:id/signing/:sessionId/signature', managerOnly, async 
       manager_signed_at: signedAt,
       manager_signed_by: req.auth.sub,
       manager_name: signerName,
-      status: 'document_pending',
+      status: session.tenant_signed_at ? 'document_pending' : 'awaiting_tenant',
       updated_at: signedAt,
     };
     const { error: uploadError } = await supabaseServiceRole.storage.from(BUCKET).upload(storagePath, signature, {
@@ -563,7 +594,7 @@ leaseSigningRouter.post('/:id/signing/:sessionId/signature', managerOnly, async 
       .from('lease_signing_sessions')
       .update(update)
       .eq('id', session.id)
-      .eq('status', 'awaiting_manager')
+      .in('status', ['awaiting_tenant', 'awaiting_manager'])
       .is('manager_signed_at', null)
       .select('*')
       .maybeSingle();
@@ -581,6 +612,9 @@ leaseSigningRouter.post('/:id/signing/:sessionId/signature', managerOnly, async 
       actorName: signerName,
       metadata: { signatureSha256: crypto.createHash('sha256').update(signature).digest('hex') },
     });
+    if (!updated.tenant_signed_at) {
+      return res.json({ session: sessionResponse(updated) });
+    }
     try {
       return res.json({ session: await finalizeSession(updated, process.env.PUBLIC_APP_URL || `${req.protocol}://${req.get('host')}`) });
     } catch (finalizeError) {
