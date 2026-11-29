@@ -67,6 +67,32 @@ export const buildMonthlyBusinessMetrics = (summaries = []) => {
   };
 };
 
+export const buildQuarterlyBusinessMetrics = (summaries = []) => {
+  const quarters = Array.from({ length: 4 }, (_, index) => ({
+    quarter: `Q${index + 1}`,
+    months: 0,
+    rentIncomeCents: 0,
+    paidExpensesCents: 0,
+    netProfitCents: 0,
+  }));
+  (Array.isArray(summaries) ? summaries : []).forEach((item) => {
+    const match = /^(\\d{4})-(0[1-9]|1[0-2])$/.exec(String(item?.month || ''));
+    if (!match) return;
+    const quarter = quarters[Math.floor((Number(match[2]) - 1) / 3)];
+    quarter.months += 1;
+    quarter.rentIncomeCents += Math.round(Number(item?.rentIncomeRecognized || 0) * 100);
+    quarter.paidExpensesCents += Math.round(Number(item?.paidExpenses || 0) * 100);
+    quarter.netProfitCents += Math.round(Number(item?.netProfit || 0) * 100);
+  });
+  return quarters.map((quarter) => ({
+    quarter: quarter.quarter,
+    months: quarter.months,
+    rentIncome: Number((quarter.rentIncomeCents / 100).toFixed(2)),
+    paidExpenses: Number((quarter.paidExpensesCents / 100).toFixed(2)),
+    netProfit: Number((quarter.netProfitCents / 100).toFixed(2)),
+  }));
+};
+
 export const calculateUnitRentRanking = (units = [], leases = []) => {
   const activeLeases = (Array.isArray(leases) ? leases : []).filter((lease) =>
     String(lease?.status || '').toLowerCase() === 'active'
