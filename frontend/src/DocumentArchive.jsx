@@ -11,6 +11,8 @@ const formatDate = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateSty
 
 export default function DocumentArchive({ requestJson, token }) {
   const [documents, setDocuments] = useState([]);
+  const [leaseDocuments, setLeaseDocuments] = useState([]);
+  const [archiveStats, setArchiveStats] = useState({ activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -41,8 +43,13 @@ export default function DocumentArchive({ requestJson, token }) {
       if (search.trim()) params.set('search', search.trim());
       if (category) params.set('category', category);
       if (includeArchived) params.set('includeArchived', 'true');
-      const data = await requestJsonRef.current(`/api/document-archive?${params.toString()}`);
+      const [data, linked] = await Promise.all([
+        requestJsonRef.current(`/api/document-archive?${params.toString()}`),
+        requestJsonRef.current('/api/document-archive/linked-leases'),
+      ]);
       setDocuments(Array.isArray(data.documents) ? data.documents : []);
+      setLeaseDocuments(Array.isArray(linked.documents) ? linked.documents : []);
+      setArchiveStats(data.stats || { activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
       setCategories(Array.isArray(data.categories) ? data.categories : []);
     } catch (loadError) {
       setError(loadError.message || 'Unable to load the document archive.');
@@ -54,10 +61,10 @@ export default function DocumentArchive({ requestJson, token }) {
   useEffect(() => { loadDocuments(); }, [loadDocuments]);
 
   const stats = useMemo(() => ({
-    total: documents.filter((item) => !item.archived).length,
-    archived: documents.filter((item) => item.archived).length,
-    versions: documents.reduce((sum, item) => sum + Math.max(0, Number(item.versionCount || 1) - 1), 0),
-  }), [documents]);
+    total: archiveStats.activeDocuments,
+    archived: archiveStats.archivedDocuments,
+    versions: archiveStats.olderVersions,
+  }), [archiveStats]);
 
   const resetForm = () => {
     setSelectedFile(null); setTitle(''); setDescription(''); setTags(''); setUnitNumber('');
@@ -113,9 +120,34 @@ export default function DocumentArchive({ requestJson, token }) {
       window.document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (downloadError) {
       setError(downloadError.message || 'Unable to download this document.');
+    }
+  };
+
+  const downloadLeaseDocument = async (document) => {
+    setError('');
+    try {
+      const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+      const response = await fetch(`${apiBaseUrl}/api/leases/${encodeURIComponent(document.leaseId)}/documents/${encodeURIComponent(document.id)}/download`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Unable to download this lease document.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = document.title;
+      window.document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (downloadError) {
+      setError(downloadError.message || 'Unable to download this lease document.');
     }
   };
 
@@ -228,6 +260,36 @@ export default function DocumentArchive({ requestJson, token }) {
             ))}
           </div>
         ) : <p className="document-archive-empty">No documents match these filters yet.</p>}
+      </section>
+
+      <section className="panel">
+        <div className="panel-header">
+          <div><h3>Existing lease documents</h3><p>Documents already attached to leases appear here automatically. They remain stored in the original lease archive.</p></div>
+          <span className="document-archive-badge">{leaseDocuments.length} files</span>
+        </div>
+        {leaseDocuments.length ? (
+          <div className="document-archive-list">
+            {leaseDocuments
+              .filter((item) => {
+                const term = search.trim().toLocaleLowerCase();
+                if (!term) return true;
+                return [item.title, item.tenantName, item.unitNumber, item.category].join(' ').toLocaleLowerCase().includes(term);
+              })
+              .map((item) => (
+                <article className="document-archive-item" key={item.id}>
+                  <div className="document-archive-file-icon" aria-hidden="true">▤</div>
+                  <div className="document-archive-details">
+                    <div className="document-archive-title-row"><h4>{item.title}</h4><span className="document-archive-badge">Existing lease file</span></div>
+                    <p>{item.category} · Unit {item.unitNumber || '—'}{item.tenantName ? ` · ${item.tenantName}` : ''} · {formatSize(item.fileSize)}</p>
+                    <p>Uploaded {formatDate(item.uploadedAt)}</p>
+                  </div>
+                  <div className="document-archive-item-actions">
+                    <button type="button" className="small-btn" onClick={() => downloadLeaseDocument(item)}>Download</button>
+                  </div>
+                </article>
+              ))}
+          </div>
+        ) : <p className="document-archive-empty">No lease documents have been uploaded yet.</p>}
       </section>
 
       {history !== null ? (

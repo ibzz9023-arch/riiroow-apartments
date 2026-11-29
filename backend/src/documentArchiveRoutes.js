@@ -120,6 +120,13 @@ documentArchiveRouter.get('/', async (req, res) => {
       existing.push(row);
       groups.set(row.document_group_id, existing);
     }
+    const archiveStats = { activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 };
+    for (const versions of groups.values()) {
+      versions.sort((a, b) => Number(b.version_number) - Number(a.version_number));
+      if (versions[0].archived_at) archiveStats.archivedDocuments += 1;
+      else archiveStats.activeDocuments += 1;
+      archiveStats.olderVersions += Math.max(0, versions.length - 1);
+    }
     const documents = [];
     for (const versions of groups.values()) {
       versions.sort((a, b) => Number(b.version_number) - Number(a.version_number));
@@ -132,10 +139,55 @@ documentArchiveRouter.get('/', async (req, res) => {
       documents.push(serializeDocument(latest, versions));
     }
     documents.sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
-    return res.json({ documents, categories: DOCUMENT_ARCHIVE_CATEGORIES });
+    return res.json({ documents, categories: DOCUMENT_ARCHIVE_CATEGORIES, stats: archiveStats });
   } catch (error) {
     console.error('Document archive list failed:', error?.message || error);
     return res.status(500).json({ error: 'Unable to load the document archive.' });
+  }
+});
+
+documentArchiveRouter.get('/linked-leases', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const { data: leases, error: leasesError } = await supabaseServiceRole
+      .from('leases').select('id, unit_number, tenant_id').eq('property_id', propertyId);
+    if (leasesError) throw leasesError;
+    const leaseRows = leases || [];
+    if (!leaseRows.length) return res.json({ documents: [] });
+    const leaseIds = leaseRows.map((lease) => lease.id);
+    const tenantIds = [...new Set(leaseRows.map((lease) => lease.tenant_id).filter(Boolean))];
+    const [{ data: docs, error: docsError }, { data: tenants, error: tenantsError }] = await Promise.all([
+      supabaseServiceRole.from('lease_documents')
+        .select('id, lease_id, original_name, mime_type, file_size, document_type, created_at')
+        .in('lease_id', leaseIds).order('created_at', { ascending: false }).limit(1000),
+      tenantIds.length
+        ? supabaseServiceRole.from('tenants').select('id, name').in('id', tenantIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (docsError) throw docsError;
+    if (tenantsError) throw tenantsError;
+    const leaseById = new Map(leaseRows.map((lease) => [lease.id, lease]));
+    const tenantById = new Map((tenants || []).map((tenant) => [tenant.id, tenant.name]));
+    return res.json({ documents: (docs || []).map((document) => {
+      const lease = leaseById.get(document.lease_id);
+      return {
+        id: document.id,
+        leaseId: document.lease_id,
+        title: document.original_name,
+        category: document.document_type || 'Lease document',
+        mimeType: document.mime_type,
+        fileSize: Number(document.file_size),
+        unitNumber: lease?.unit_number ?? '',
+        tenantName: tenantById.get(lease?.tenant_id) || '',
+        uploadedAt: document.created_at,
+      };
+    }) });
+  } catch (error) {
+    console.error('Linked lease documents list failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to load existing lease documents.' });
   }
 });
 
