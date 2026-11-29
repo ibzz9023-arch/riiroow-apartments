@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildMonthlyBusinessMetrics,
+  buildQuarterlyBusinessMetrics,
   calculateScheduledRent,
   calculateUnitRentRanking,
   getCurrentReportingMonth,
@@ -51,4 +52,18 @@ test('unit rent ranking uses active lease rent and orders highest first', () => 
 
 test('reporting month is derived in Mogadishu timezone', () => {
   assert.equal(getCurrentReportingMonth(new Date('2026-11-30T22:30:00.000Z')), '2026-12');
+});
+
+test('quarterly reporting groups actual monthly summaries and omits missing months from counts', () => {
+  assert.deepEqual(buildQuarterlyBusinessMetrics([
+    { month: '2026-01', rentIncomeRecognized: 100, paidExpenses: 25, netProfit: 75 },
+    { month: '2026-03', rentIncomeRecognized: 200, paidExpenses: 50, netProfit: 150 },
+    { month: '2026-04', rentIncomeRecognized: 300, paidExpenses: 100, netProfit: 200 },
+    { month: 'invalid', rentIncomeRecognized: 900, paidExpenses: 0, netProfit: 900 },
+  ]), [
+    { quarter: 'Q1', months: 2, rentIncome: 300, paidExpenses: 75, netProfit: 225 },
+    { quarter: 'Q2', months: 1, rentIncome: 300, paidExpenses: 100, netProfit: 200 },
+    { quarter: 'Q3', months: 0, rentIncome: 0, paidExpenses: 0, netProfit: 0 },
+    { quarter: 'Q4', months: 0, rentIncome: 0, paidExpenses: 0, netProfit: 0 },
+  ]);
 });
