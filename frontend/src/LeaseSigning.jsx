@@ -336,13 +336,13 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         </div>
       ) : null}
 
-      {!loading && session?.status === 'document_pending' && isTenantFlow ? (
+      {!loading && isTenantFlow && session?.tenantSignedAt && session?.managerSignedAt && session?.status !== 'signed' ? (
         <div role="status" className="empty-state">
           <h4>Both signatures received</h4>
           <p>Your signature and the manager’s signature have been saved. Management is completing the final PDF archive.</p>
         </div>
       ) : null}
-      {!loading && session?.status === 'document_pending' && !isTenantFlow ? (
+      {!loading && !isTenantFlow && session?.tenantSignedAt && session?.managerSignedAt && session?.status !== 'signed' ? (
         <div>
           <p>Both signatures are saved. The final PDF still needs to be generated or uploaded.</p>
           <div className="form-actions">
