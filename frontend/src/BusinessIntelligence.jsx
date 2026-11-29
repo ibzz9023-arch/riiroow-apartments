@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildMonthlyBusinessMetrics,
+  buildQuarterlyBusinessMetrics,
   calculateScheduledRent,
   calculateUnitRentRanking,
   getCurrentReportingMonth,
@@ -84,9 +85,14 @@ export default function BusinessIntelligence({ requestJson, dashboard }) {
   const monthsToDate = year === currentYear
     ? Number(currentMonth.slice(5, 7))
     : 12;
+  const yearToDateSummaries = monthlySummaries.slice(0, monthsToDate);
   const yearMetrics = useMemo(
-    () => buildMonthlyBusinessMetrics(monthlySummaries.slice(0, monthsToDate)),
-    [monthlySummaries, monthsToDate]
+    () => buildMonthlyBusinessMetrics(yearToDateSummaries),
+    [yearToDateSummaries]
+  );
+  const quarterlyMetrics = useMemo(
+    () => buildQuarterlyBusinessMetrics(yearToDateSummaries),
+    [yearToDateSummaries]
   );
 
   const units = Array.isArray(dashboard?.units) ? dashboard.units : [];
@@ -137,6 +143,9 @@ export default function BusinessIntelligence({ requestJson, dashboard }) {
               ))}
             </select>
           </label>
+          <button type="button" className="secondary-btn" onClick={() => window.print()} disabled={loading}>
+            Print / Save PDF
+          </button>
           <button type="button" className="secondary-btn" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading}>
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
@@ -152,6 +161,7 @@ export default function BusinessIntelligence({ requestJson, dashboard }) {
             <MetricCard label={year === currentYear ? 'Rent income · year to date' : 'Rent income · full year'} value={money(yearMetrics.rentIncome)} detail="Recognized rent income" tone="green" />
             <MetricCard label="Paid expenses" value={money(yearMetrics.paidExpenses)} detail="Expenses actually paid" tone="amber" />
             <MetricCard label="Net profit" value={money(yearMetrics.netProfit)} detail="Recognized rent less paid expenses" tone={yearMetrics.netProfit >= 0 ? 'green' : 'red'} />
+            <MetricCard label="Outstanding rent" value={money(stats.overduePayments || 0)} detail="Due or overdue balances in the rent ledger" tone="amber" />
             <MetricCard label="Current occupancy" value={`${Number(stats.occupancyRate || 0)}%`} detail={`${Number(stats.occupiedUnits || 0)} occupied of ${Number(stats.totalUnits || units.length)} units`} tone="blue" />
             <MetricCard label="Cash collected this month" value={money(currentCashCollected)} detail={`Scheduled rent: ${money(scheduledMonthlyRent)}`} tone="blue" />
             <MetricCard label="Collection vs scheduled rent" value={collectionRate === null ? '—' : `${collectionRate.toFixed(1)}%`} detail="Current month; may exceed 100% with arrears or advance payments" tone="blue" />
@@ -205,6 +215,40 @@ export default function BusinessIntelligence({ requestJson, dashboard }) {
               </div>
               <p className="bi-chart-note">Estimate only. Assumes current lease terms remain unchanged; it is not a guarantee of future collections or profit.</p>
             </article>
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h3>Quarterly performance</h3>
+                <p className="muted">Year-to-date actuals grouped by calendar quarter · USD</p>
+              </div>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Quarter</th><th>Months included</th><th>Rent income</th><th>Paid expenses</th><th>Net profit</th></tr>
+                </thead>
+                <tbody>
+                  {quarterlyMetrics.filter((item) => item.months > 0).map((item) => (
+                    <tr key={item.quarter}>
+                      <td><strong>{item.quarter}</strong></td>
+                      <td>{item.months}</td>
+                      <td>{money(item.rentIncome)}</td>
+                      <td>{money(item.paidExpenses)}</td>
+                      <td className={item.netProfit < 0 ? 'bi-negative' : ''}><strong>{money(item.netProfit)}</strong></td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td><strong>{year === currentYear ? 'Year to date' : 'Annual total'}</strong></td>
+                    <td>{monthsToDate}</td>
+                    <td><strong>{money(yearMetrics.rentIncome)}</strong></td>
+                    <td><strong>{money(yearMetrics.paidExpenses)}</strong></td>
+                    <td className={yearMetrics.netProfit < 0 ? 'bi-negative' : ''}><strong>{money(yearMetrics.netProfit)}</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </section>
 
           <section className="panel">
