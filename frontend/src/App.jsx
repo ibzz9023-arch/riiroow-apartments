@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase, hasSupabase } from './supabaseClient';
 import FinancialManagement from './FinancialManagement.jsx';
+import BusinessIntelligence from './BusinessIntelligence.jsx';
 import ApprovalRequests from './ApprovalRequests.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
@@ -3757,6 +3758,7 @@ const handleLogin = async (event) => {
     ['deposits', 'Security Deposits'],
     ['payments', 'Payments'],
     ['financial', 'Financial Management'],
+    ['businessIntelligence', 'Business Intelligence'],
     ['paymentNotifications', 'Payment Notifications'],
     ['moveOutRequests', 'Move-out Requests'],
     ['approvalRequests', 'Approval Requests'],
@@ -5295,6 +5297,10 @@ const handleLogin = async (event) => {
                 canWrite={role === 'admin'}
                 dashboard={dashboard}
               />
+            ) : null}
+
+            {activeTab === 'businessIntelligence' && role === 'admin' ? (
+              <BusinessIntelligence requestJson={requestJson} dashboard={dashboard} />
             ) : null}
 
             {activeTab === 'paymentNotifications' ? (
