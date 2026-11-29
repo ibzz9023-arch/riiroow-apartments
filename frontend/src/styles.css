@@ -1655,3 +1655,27 @@ tbody tr:hover {
   .bi-month-column strong { font-size: 0.58rem; }
   .bi-unit-row { grid-template-columns: 58px minmax(40px, 1fr) 82px; gap: 8px; font-size: 0.84rem; }
 }
+
+
+@media print {
+  .sidebar,
+  .topbar,
+  .bi-toolbar {
+    display: none !important;
+  }
+  .content {
+    padding: 0;
+  }
+  .bi-page {
+    gap: 12px;
+  }
+  .panel,
+  .stat-card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  body,
+  html {
+    background: #fff !important;
+  }
+}
