@@ -1,0 +1,36 @@
+name: Business Intelligence Checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/src/BusinessIntelligence.jsx'
+      - 'frontend/src/businessIntelligenceMetrics.js'
+      - 'frontend/src/App.jsx'
+      - 'frontend/src/styles.css'
+      - 'backend/tests/businessIntelligence.test.js'
+      - '.github/workflows/business-intelligence-checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+      - name: Run backend and analytics tests
+        run: npm test --prefix backend
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+      - name: Build frontend
+        run: npm run build --prefix frontend
