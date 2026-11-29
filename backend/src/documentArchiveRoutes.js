@@ -162,7 +162,7 @@ documentArchiveRouter.get('/linked-leases', async (req, res) => {
     const tenantIds = [...new Set(leaseRows.map((lease) => lease.tenant_id).filter(Boolean))];
     const [{ data: docs, error: docsError }, { data: tenants, error: tenantsError }] = await Promise.all([
       supabaseServiceRole.from('lease_documents')
-        .select('id, lease_id, original_name, mime_type, file_size, document_type, created_at')
+        .select('id, lease_id, original_name, mime_type, file_size, created_at')
         .in('lease_id', leaseIds).order('created_at', { ascending: false }).limit(1000),
       tenantIds.length
         ? supabaseServiceRole.from('tenants').select('id, name').in('id', tenantIds)
@@ -178,7 +178,7 @@ documentArchiveRouter.get('/linked-leases', async (req, res) => {
         id: document.id,
         leaseId: document.lease_id,
         title: document.original_name,
-        category: document.document_type || 'Lease document',
+        category: 'Lease document',
         mimeType: document.mime_type,
         fileSize: Number(document.file_size),
         unitNumber: lease?.unit_number ?? '',
