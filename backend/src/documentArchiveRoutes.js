@@ -1,0 +1,318 @@
+import express from 'express';
+import crypto from 'node:crypto';
+import multer from 'multer';
+import { requireRoles } from './authSession.js';
+import { supabaseServiceRole } from './supabaseClient.js';
+import {
+  DOCUMENT_ARCHIVE_BUCKET,
+  DOCUMENT_ARCHIVE_CATEGORIES,
+  DOCUMENT_ARCHIVE_MAX_SIZE,
+  archiveFileExtensionMatches,
+  cleanArchiveFileName,
+  detectArchiveFileFormat,
+  normalizeArchiveTags,
+} from './documentArchiveHelpers.js';
+
+export const documentArchiveRouter = express.Router();
+
+const allowedMimeTypes = new Set(['application/pdf', 'image/jpeg', 'image/png']);
+const multipart = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 1, fileSize: DOCUMENT_ARCHIVE_MAX_SIZE, fields: 8, fieldSize: 16 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    const mimeType = String(file.mimetype || '').split(';')[0].trim().toLowerCase();
+    if (!allowedMimeTypes.has(mimeType)) {
+      return callback(Object.assign(new Error('Only PDF, JPG, and PNG files are supported.'), { statusCode: 400 }));
+    }
+    callback(null, true);
+  },
+}).single('document');
+
+const parseMultipart = (req, res, next) => multipart(req, res, (error) => {
+  if (!error) return next();
+  if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ error: 'Each document must not exceed 10 MB.' });
+  }
+  return res.status(error.statusCode || 400).json({ error: error.message || 'Invalid document upload.' });
+});
+
+const requireStorage = (res) => {
+  if (supabaseServiceRole) return true;
+  res.status(503).json({ error: 'Private document storage is not configured. Configure the server service-role key and apply the document archive migration.' });
+  return false;
+};
+
+// Riiroow currently operates one named property. Resolve its database ID server-side;
+// never accept a property ID supplied by the browser as an authorization boundary.
+const getPropertyId = async () => {
+  const { data, error } = await supabaseServiceRole
+    .from('properties')
+    .select('id')
+    .eq('name', 'Riiroow Apartments')
+    .maybeSingle();
+  if (error) throw error;
+  return data?.id || null;
+};
+
+const recordActivity = async (propertyId, groupId, req, action, details = {}) => {
+  const { error } = await supabaseServiceRole.from('property_document_activity').insert([{
+    property_id: propertyId,
+    document_group_id: groupId,
+    actor_id: req.auth.sub,
+    actor_role: req.auth.role,
+    action,
+    details,
+  }]);
+  if (error) throw error;
+};
+
+const serializeDocument = (row, versions) => ({
+  id: row.document_group_id,
+  latestVersionId: row.id,
+  title: row.title,
+  category: row.category,
+  description: row.description || '',
+  tags: Array.isArray(row.tags) ? row.tags : [],
+  relatedUnitNumber: row.related_unit_number || '',
+  originalName: row.original_name,
+  mimeType: row.mime_type,
+  fileSize: Number(row.file_size),
+  version: Number(row.version_number),
+  versionCount: versions.length,
+  archived: Boolean(row.archived_at),
+  archivedAt: row.archived_at,
+  uploadedAt: row.created_at,
+});
+
+const getGroupRows = async (propertyId, groupId) => {
+  const { data, error } = await supabaseServiceRole
+    .from('property_documents')
+    .select('id, document_group_id, version_number, title, category, description, tags, related_unit_number, original_name, storage_path, mime_type, file_size, uploaded_by, archived_at, created_at')
+    .eq('property_id', propertyId)
+    .eq('document_group_id', groupId)
+    .order('version_number', { ascending: false });
+  if (error) throw error;
+  return data || [];
+};
+
+documentArchiveRouter.use(requireRoles('Admin', 'Manager'));
+
+documentArchiveRouter.get('/', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const search = String(req.query.search || '').trim().toLocaleLowerCase().slice(0, 120);
+    const category = String(req.query.category || '').trim();
+    const includeArchived = req.query.includeArchived === 'true';
+    const { data, error } = await supabaseServiceRole
+      .from('property_documents')
+      .select('id, document_group_id, version_number, title, category, description, tags, related_unit_number, original_name, mime_type, file_size, archived_at, created_at')
+      .eq('property_id', propertyId)
+      .order('created_at', { ascending: false })
+      .limit(2000);
+    if (error) throw error;
+
+    const groups = new Map();
+    for (const row of data || []) {
+      const existing = groups.get(row.document_group_id) || [];
+      existing.push(row);
+      groups.set(row.document_group_id, existing);
+    }
+    const documents = [];
+    for (const versions of groups.values()) {
+      versions.sort((a, b) => Number(b.version_number) - Number(a.version_number));
+      const latest = versions[0];
+      if (!includeArchived && latest.archived_at) continue;
+      if (category && latest.category !== category) continue;
+      const haystack = [latest.title, latest.original_name, latest.description, latest.related_unit_number, ...(latest.tags || [])]
+        .join(' ').toLocaleLowerCase();
+      if (search && !haystack.includes(search)) continue;
+      documents.push(serializeDocument(latest, versions));
+    }
+    documents.sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
+    return res.json({ documents, categories: DOCUMENT_ARCHIVE_CATEGORIES });
+  } catch (error) {
+    console.error('Document archive list failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to load the document archive.' });
+  }
+});
+
+documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
+  let storagePath = '';
+  try {
+    if (!requireStorage(res)) return;
+    if (!req.file) return res.status(400).json({ error: 'Choose a PDF, JPG, or PNG document.' });
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+
+    const detected = detectArchiveFileFormat(req.file.buffer);
+    const claimedMime = String(req.file.mimetype || '').split(';')[0].trim().toLowerCase();
+    const originalName = cleanArchiveFileName(req.file.originalname);
+    if (!detected || detected.mimeType !== claimedMime || !archiveFileExtensionMatches(detected.mimeType, originalName)) {
+      return res.status(400).json({ error: 'The file content, MIME type, and filename extension must match a valid PDF, JPG, or PNG.' });
+    }
+
+    const versionOf = String(req.body.versionOf || '').trim();
+    let groupId = crypto.randomUUID();
+    let versionNumber = 1;
+    let inherited = {};
+    if (versionOf) {
+      const previous = await getGroupRows(propertyId, versionOf);
+      if (!previous.length) return res.status(404).json({ error: 'The document to version was not found.' });
+      if (previous[0].archived_at) return res.status(409).json({ error: 'Restore this document before adding a new version.' });
+      groupId = versionOf;
+      versionNumber = Math.max(...previous.map((row) => Number(row.version_number))) + 1;
+      inherited = previous[0];
+    }
+
+    const title = String(req.body.title || inherited.title || '').trim().slice(0, 160);
+    const category = String(req.body.category || inherited.category || '').trim();
+    const description = String(req.body.description ?? inherited.description ?? '').trim().slice(0, 2000);
+    const relatedUnitNumber = String(req.body.relatedUnitNumber ?? inherited.related_unit_number ?? '').trim().slice(0, 40);
+    const tags = normalizeArchiveTags(req.body.tags || inherited.tags || []);
+    if (!title) return res.status(400).json({ error: 'Enter a document title.' });
+    if (!DOCUMENT_ARCHIVE_CATEGORIES.includes(category)) return res.status(400).json({ error: 'Choose a valid document category.' });
+
+    storagePath = `${propertyId}/${groupId}/v${versionNumber}-${crypto.randomUUID()}.${detected.extension}`;
+    const { error: uploadError } = await supabaseServiceRole.storage.from(DOCUMENT_ARCHIVE_BUCKET).upload(storagePath, req.file.buffer, {
+      contentType: detected.mimeType,
+      upsert: false,
+    });
+    if (uploadError) throw uploadError;
+
+    const row = {
+      property_id: propertyId,
+      document_group_id: groupId,
+      version_number: versionNumber,
+      title,
+      category,
+      description,
+      tags,
+      related_unit_number: relatedUnitNumber || null,
+      original_name: originalName,
+      storage_path: storagePath,
+      mime_type: detected.mimeType,
+      file_size: req.file.size,
+      uploaded_by: req.auth.sub,
+    };
+    const { data: saved, error: insertError } = await supabaseServiceRole
+      .from('property_documents').insert([row])
+      .select('id, document_group_id, version_number, title, category, description, tags, related_unit_number, original_name, mime_type, file_size, archived_at, created_at')
+      .single();
+    if (insertError) throw insertError;
+
+    try {
+      await recordActivity(propertyId, groupId, req, versionNumber === 1 ? 'uploaded' : 'new_version', {
+        documentId: saved.id, version: versionNumber, fileName: originalName,
+      });
+    } catch (activityError) {
+      await supabaseServiceRole.from('property_documents').delete().eq('id', saved.id);
+      throw activityError;
+    }
+    storagePath = '';
+    const versions = await getGroupRows(propertyId, groupId);
+    return res.status(201).json({ document: serializeDocument(saved, versions) });
+  } catch (error) {
+    if (storagePath) {
+      const { error: cleanupError } = await supabaseServiceRole.storage.from(DOCUMENT_ARCHIVE_BUCKET).remove([storagePath]);
+      if (cleanupError) console.warn('Document archive upload cleanup failed:', cleanupError.message || cleanupError);
+    }
+    console.error('Document archive upload failed:', error?.message || error);
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to save this document.' });
+  }
+});
+
+documentArchiveRouter.get('/:groupId/versions', async (req, res) => {
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const rows = await getGroupRows(propertyId, req.params.groupId);
+    if (!rows.length) return res.status(404).json({ error: 'Document not found.' });
+    await recordActivity(propertyId, req.params.groupId, req, 'viewed_versions');
+    return res.json({ versions: rows.map((row) => ({
+      id: row.id, version: Number(row.version_number), originalName: row.original_name,
+      fileSize: Number(row.file_size), uploadedAt: row.created_at, mimeType: row.mime_type,
+    })) });
+  } catch (error) {
+    console.error('Document version history failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to load document version history.' });
+  }
+});
+
+documentArchiveRouter.get('/:groupId/activity', async (req, res) => {
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const rows = await getGroupRows(propertyId, req.params.groupId);
+    if (!rows.length) return res.status(404).json({ error: 'Document not found.' });
+    const { data, error } = await supabaseServiceRole.from('property_document_activity')
+      .select('id, actor_role, action, details, created_at')
+      .eq('property_id', propertyId)
+      .eq('document_group_id', req.params.groupId)
+      .order('created_at', { ascending: false }).limit(100);
+    if (error) throw error;
+    return res.json({ activity: data || [] });
+  } catch (error) {
+    console.error('Document activity history failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to load document activity history.' });
+  }
+});
+
+documentArchiveRouter.get('/:groupId/download', async (req, res) => {
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const rows = await getGroupRows(propertyId, req.params.groupId);
+    if (!rows.length) return res.status(404).json({ error: 'Document not found.' });
+    const requestedVersion = Number(req.query.version || rows[0].version_number);
+    const document = rows.find((row) => Number(row.version_number) === requestedVersion);
+    if (!document) return res.status(404).json({ error: 'Document version not found.' });
+    const { data: blob, error: downloadError } = await supabaseServiceRole.storage.from(DOCUMENT_ARCHIVE_BUCKET).download(document.storage_path);
+    if (downloadError) throw downloadError;
+    const bytes = Buffer.from(await blob.arrayBuffer());
+    const safeName = document.original_name.replace(/[\r\n"]/g, '_').slice(0, 200);
+    await recordActivity(propertyId, req.params.groupId, req, 'downloaded', {
+      documentId: document.id, version: requestedVersion, fileName: safeName,
+    }).catch((activityError) => console.warn('Document download activity could not be recorded:', activityError.message || activityError));
+    res.set({
+      'Cache-Control': 'private, no-store, max-age=0',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Type': document.mime_type,
+      'Content-Disposition': `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
+      'Content-Length': String(bytes.length),
+    });
+    return res.status(200).send(bytes);
+  } catch (error) {
+    console.error('Document download failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to download this document.' });
+  }
+});
+
+const updateArchiveState = (archived) => async (req, res) => {
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const rows = await getGroupRows(propertyId, req.params.groupId);
+    if (!rows.length) return res.status(404).json({ error: 'Document not found.' });
+    const archivedAt = archived ? new Date().toISOString() : null;
+    const { error } = await supabaseServiceRole.from('property_documents')
+      .update({ archived_at: archivedAt })
+      .eq('property_id', propertyId)
+      .eq('document_group_id', req.params.groupId);
+    if (error) throw error;
+    await recordActivity(propertyId, req.params.groupId, req, archived ? 'archived' : 'restored');
+    return res.json({ success: true, archived });
+  } catch (error) {
+    console.error('Document archive state change failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to update this document.' });
+  }
+};
+
+documentArchiveRouter.post('/:groupId/archive', updateArchiveState(true));
+documentArchiveRouter.post('/:groupId/restore', updateArchiveState(false));

@@ -18,6 +18,7 @@ import {
   reviewMoveOutRequest,
 } from './src/moveOutRequests.js';
 import { financialRouter } from './src/financialRoutes.js';
+import { documentArchiveRouter } from './src/documentArchiveRoutes.js';
 import { leaseSigningRouter, tenantLeaseSigningRouter } from './src/leaseSigningRoutes.js';
 import { editLeasePdf, createCorrectedLeaseDraftDocx } from './src/leaseDocumentEditor.js';
 import {
@@ -99,6 +100,7 @@ app.use(express.json({ limit: '5mb' }));
 app.use('/api/leases', leaseSigningRouter);
 app.use('/api/public/qr', tenantLeaseSigningRouter);
 app.use('/api/financial', financialRouter);
+app.use('/api/document-archive', documentArchiveRouter);
 
 const QR_MEDIA_BUCKET = 'maintenance-evidence';
 const QR_MEDIA_LIMITS = {
