@@ -76,7 +76,7 @@ export const buildQuarterlyBusinessMetrics = (summaries = []) => {
     netProfitCents: 0,
   }));
   (Array.isArray(summaries) ? summaries : []).forEach((item) => {
-    const match = /^(\\d{4})-(0[1-9]|1[0-2])$/.exec(String(item?.month || ''));
+    const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(item?.month || ''));
     if (!match) return;
     const quarter = quarters[Math.floor((Number(match[2]) - 1) / 3)];
     quarter.months += 1;
