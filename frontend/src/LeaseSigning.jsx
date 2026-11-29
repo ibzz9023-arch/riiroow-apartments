@@ -319,16 +319,19 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
           <button className="small-btn" type="button" onClick={refreshSigningStatus} disabled={loading}>Check again</button>
         </div>
       ) : null}
-      {!loading && isTenantFlow && session?.status === 'awaiting_manager' ? (
+      {!loading && isTenantFlow && session?.tenantSignedAt && !session?.managerSignedAt ? (
         <div role="status" className="empty-state">
           <h4>Tenant signature received</h4>
-          <p>Your handwritten signature has been securely recorded. The manager must now sign to complete the lease.</p>
-          <p className="muted">Tenant signed: {session.tenantSignedAt ? new Date(session.tenantSignedAt).toLocaleString() : '—'}</p>
+          <p>Your handwritten signature has been securely recorded. Management can sign independently when ready.</p>
+          <p className="muted">Tenant signed: {new Date(session.tenantSignedAt).toLocaleString()}</p>
+          <button className="small-btn" type="button" onClick={refreshSigningStatus} disabled={loading}>Refresh signing status</button>
         </div>
       ) : null}
-      {!loading && !isTenantFlow && session?.status === 'awaiting_tenant' ? (
+      {!loading && !isTenantFlow && session?.managerSignedAt && !session?.tenantSignedAt ? (
         <div role="status" className="empty-state">
-          <p>Waiting for the tenant to review and sign using their PIN-verified unit QR portal.</p>
+          <h4>Management signature received</h4>
+          <p>The manager has signed this lease. The tenant can review and sign independently through the PIN-verified unit QR portal.</p>
+          <p className="muted">Manager signed: {new Date(session.managerSignedAt).toLocaleString()}</p>
           <button className="small-btn" type="button" onClick={refreshSigningStatus} disabled={loading}>Refresh signing status</button>
         </div>
       ) : null}
@@ -350,7 +353,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         </div>
       ) : null}
 
-      {!loading && session && ((isTenantFlow && session.status === 'awaiting_tenant') || (!isTenantFlow && session.status === 'awaiting_manager')) ? (
+      {!loading && session && session.status !== 'signed' && session.status !== 'document_pending' && (isTenantFlow ? !session.tenantSignedAt : !session.managerSignedAt) ? (
         <div>
           <div className="panel" style={{ marginBottom: '12px' }}>
             <strong>Review lease before signing</strong>
@@ -365,11 +368,11 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
             {displayLease.notes ? <p className="muted">{displayLease.notes}</p> : null}
           </div>
           <div className="panel" style={{ background: 'var(--panel-alt)', marginBottom: '12px' }}>
-            <strong>{signerType === 'tenant' ? 'Step 1 — Tenant signature' : 'Step 2 — Manager signature'}</strong>
+            <strong>{signerType === 'tenant' ? (session.managerSignedAt ? 'Tenant signature — management has already signed' : 'Tenant signature') : (session.tenantSignedAt ? 'Management signature — tenant has already signed' : 'Management signature')}</strong>
             <p className="muted" style={{ marginBottom: 0 }}>
               {signerType === 'tenant'
-                ? `Tenant signing: ${signerName}. Hand the iPad to the tenant to sign.`
-                : 'Tenant signature saved. The authorized manager can now sign from the management account.'}
+                ? `Tenant signing: ${signerName}. Review the complete lease and sign when ready.`
+                : 'The authorized manager can review and sign this lease independently, before or after the tenant.'}
             </p>
             {session.tenantSignedAt ? <p className="muted">Tenant signed: {new Date(session.tenantSignedAt).toLocaleString()}</p> : null}
           </div>
