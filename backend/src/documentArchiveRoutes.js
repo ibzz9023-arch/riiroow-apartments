@@ -74,6 +74,7 @@ const serializeDocument = (row, versions) => ({
   description: row.description || '',
   tags: Array.isArray(row.tags) ? row.tags : [],
   relatedUnitNumber: row.related_unit_number || '',
+  relatedTenantName: row.related_tenant_name || '',
   originalName: row.original_name,
   mimeType: row.mime_type,
   fileSize: Number(row.file_size),
@@ -108,7 +109,7 @@ documentArchiveRouter.get('/', async (req, res) => {
     const includeArchived = req.query.includeArchived === 'true';
     const { data, error } = await supabaseServiceRole
       .from('property_documents')
-      .select('id, document_group_id, version_number, title, category, description, tags, related_unit_number, original_name, mime_type, file_size, archived_at, created_at')
+      .select('id, document_group_id, version_number, title, category, description, tags, related_unit_number, related_tenant_name, original_name, mime_type, file_size, archived_at, created_at')
       .eq('property_id', propertyId)
       .order('created_at', { ascending: false })
       .limit(2000);
@@ -133,7 +134,7 @@ documentArchiveRouter.get('/', async (req, res) => {
       const latest = versions[0];
       if (!includeArchived && latest.archived_at) continue;
       if (category && latest.category !== category) continue;
-      const haystack = [latest.title, latest.original_name, latest.description, latest.related_unit_number, ...(latest.tags || [])]
+      const haystack = [latest.title, latest.original_name, latest.description, latest.related_unit_number, latest.related_tenant_name, ...(latest.tags || [])]
         .join(' ').toLocaleLowerCase();
       if (search && !haystack.includes(search)) continue;
       documents.push(serializeDocument(latest, versions));
@@ -223,6 +224,7 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
     const category = String(req.body.category || inherited.category || '').trim();
     const description = String(req.body.description ?? inherited.description ?? '').trim().slice(0, 2000);
     const relatedUnitNumber = String(req.body.relatedUnitNumber ?? inherited.related_unit_number ?? '').trim().slice(0, 40);
+    const relatedTenantName = String(req.body.relatedTenantName ?? inherited.related_tenant_name ?? '').trim().slice(0, 160);
     const tags = normalizeArchiveTags(req.body.tags || inherited.tags || []);
     if (!title) return res.status(400).json({ error: 'Enter a document title.' });
     if (!DOCUMENT_ARCHIVE_CATEGORIES.includes(category)) return res.status(400).json({ error: 'Choose a valid document category.' });
@@ -243,6 +245,7 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
       description,
       tags,
       related_unit_number: relatedUnitNumber || null,
+      related_tenant_name: relatedTenantName || null,
       original_name: originalName,
       storage_path: storagePath,
       mime_type: detected.mimeType,
@@ -251,7 +254,7 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
     };
     const { data: saved, error: insertError } = await supabaseServiceRole
       .from('property_documents').insert([row])
-      .select('id, document_group_id, version_number, title, category, description, tags, related_unit_number, original_name, mime_type, file_size, archived_at, created_at')
+      .select('id, document_group_id, version_number, title, category, description, tags, related_unit_number, related_tenant_name, original_name, mime_type, file_size, archived_at, created_at')
       .single();
     if (insertError) throw insertError;
 
@@ -302,12 +305,20 @@ documentArchiveRouter.get('/:groupId/activity', async (req, res) => {
     const rows = await getGroupRows(propertyId, req.params.groupId);
     if (!rows.length) return res.status(404).json({ error: 'Document not found.' });
     const { data, error } = await supabaseServiceRole.from('property_document_activity')
-      .select('id, actor_role, action, details, created_at')
+      .select('id, actor_id, actor_role, action, details, created_at')
       .eq('property_id', propertyId)
       .eq('document_group_id', req.params.groupId)
       .order('created_at', { ascending: false }).limit(100);
     if (error) throw error;
-    return res.json({ activity: data || [] });
+    const actorIds = [...new Set((data || []).map((item) => item.actor_id).filter(Boolean))];
+    const { data: actors, error: actorsError } = actorIds.length
+      ? await supabaseServiceRole.from('users').select('id, name').in('id', actorIds)
+      : { data: [], error: null };
+    if (actorsError) throw actorsError;
+    const actorNames = new Map((actors || []).map((actor) => [actor.id, actor.name]));
+    return res.json({ activity: (data || []).map((item) => ({
+      ...item, actor_name: actorNames.get(item.actor_id) || item.actor_role,
+    })) });
   } catch (error) {
     console.error('Document activity history failed:', error?.message || error);
     return res.status(500).json({ error: 'Unable to load document activity history.' });

@@ -26,6 +26,7 @@ export default function DocumentArchive({ requestJson, token }) {
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState('');
   const [unitNumber, setUnitNumber] = useState('');
+  const [tenantName, setTenantName] = useState('');
   const [uploadCategory, setUploadCategory] = useState('Other');
   const [versionOf, setVersionOf] = useState('');
   const [history, setHistory] = useState(null);
@@ -67,7 +68,7 @@ export default function DocumentArchive({ requestJson, token }) {
   }), [archiveStats]);
 
   const resetForm = () => {
-    setSelectedFile(null); setTitle(''); setDescription(''); setTags(''); setUnitNumber('');
+    setSelectedFile(null); setTitle(''); setDescription(''); setTags(''); setUnitNumber(''); setTenantName('');
     setUploadCategory('Other'); setVersionOf('');
     const input = document.getElementById('archive-document-file');
     if (input) input.value = '';
@@ -86,6 +87,7 @@ export default function DocumentArchive({ requestJson, token }) {
     payload.append('description', description.trim());
     payload.append('tags', tags);
     payload.append('relatedUnitNumber', unitNumber.trim());
+    payload.append('relatedTenantName', tenantName.trim());
     if (versionOf) payload.append('versionOf', versionOf);
     const isNewVersion = Boolean(versionOf);
     setBusy(true); setError(''); setNotice('');
@@ -190,6 +192,7 @@ export default function DocumentArchive({ requestJson, token }) {
     setDescription(document.description || '');
     setTags((document.tags || []).join(', '));
     setUnitNumber(document.relatedUnitNumber || '');
+    setTenantName(document.relatedTenantName || '');
     setUploadCategory(document.category);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -218,6 +221,7 @@ export default function DocumentArchive({ requestJson, token }) {
           <label>Document title<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} required placeholder="e.g. Unit 204 signed lease" /></label>
           <label>Category<select value={uploadCategory} onChange={(event) => setUploadCategory(event.target.value)}>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
           <label>Related apartment / unit (optional)<input value={unitNumber} onChange={(event) => setUnitNumber(event.target.value)} maxLength={40} placeholder="e.g. 204" /></label>
+          <label>Related tenant (optional)<input value={tenantName} onChange={(event) => setTenantName(event.target.value)} maxLength={160} placeholder="Tenant name" /></label>
           <label>Tags (comma separated)<input value={tags} onChange={(event) => setTags(event.target.value)} maxLength={500} placeholder="renewal, 2026, signed" /></label>
           <label className="document-archive-wide">Description (optional)<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={3} placeholder="Add useful context for future searches." /></label>
           <label className="document-archive-wide">Select file<input id="archive-document-file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} required /></label>
@@ -245,7 +249,7 @@ export default function DocumentArchive({ requestJson, token }) {
                 <div className="document-archive-file-icon" aria-hidden="true">▤</div>
                 <div className="document-archive-details">
                   <div className="document-archive-title-row"><h4>{document.title}</h4>{document.archived ? <span className="document-archive-badge">Archived</span> : null}</div>
-                  <p>{document.category}{document.relatedUnitNumber ? ` · Unit ${document.relatedUnitNumber}` : ''} · v{document.version} · {formatSize(document.fileSize)}</p>
+                  <p>{document.category}{document.relatedUnitNumber ? ` · Unit ${document.relatedUnitNumber}` : ''}{document.relatedTenantName ? ` · ${document.relatedTenantName}` : ''} · v{document.version} · {formatSize(document.fileSize)}</p>
                   <p>{document.originalName} · Uploaded {formatDate(document.uploadedAt)}</p>
                   {document.description ? <p>{document.description}</p> : null}
                   {document.tags?.length ? <div className="document-archive-tags">{document.tags.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
@@ -298,7 +302,7 @@ export default function DocumentArchive({ requestJson, token }) {
           <h4>Versions</h4>
           {history.length ? history.map((item) => <div className="document-archive-history-row" key={item.id}><span>Version {item.version} · {item.originalName} · {formatSize(item.fileSize)} · {formatDate(item.uploadedAt)}</span><button type="button" className="small-btn" onClick={() => download({ id: historyDocumentId, title: historyTitle, originalName: item.originalName, version: item.version })}>Download</button></div>) : <p>No version history.</p>}
           <h4>Activity</h4>
-          {activity?.length ? activity.map((item) => <div className="document-archive-history-row" key={item.id}><span>{item.action.replaceAll('_', ' ')} · {item.actor_role} · {formatDate(item.created_at)}</span></div>) : <p>No activity recorded.</p>}
+          {activity?.length ? activity.map((item) => <div className="document-archive-history-row" key={item.id}><span>{item.action.replaceAll('_', ' ')} · {item.actor_name || item.actor_role} ({item.actor_role}) · {formatDate(item.created_at)}</span></div>) : <p>No activity recorded.</p>}
         </section>
       ) : null}
     </div>

@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS public.property_documents (
   description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
   tags text[] NOT NULL DEFAULT '{}'::text[],
   related_unit_number text,
+  related_tenant_name text CHECK (char_length(related_tenant_name) <= 160),
   original_name text NOT NULL CHECK (char_length(original_name) BETWEEN 1 AND 255),
   storage_path text NOT NULL UNIQUE,
   mime_type text NOT NULL CHECK (mime_type IN ('application/pdf', 'image/jpeg', 'image/png')),
