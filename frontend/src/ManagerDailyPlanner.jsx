@@ -92,11 +92,11 @@ export default function ManagerDailyPlanner({ requestJson, dashboard, user }) {
 
   const activeTasks = tasks.filter(isOpen);
   const overdueTasks = activeTasks.filter((task) => task.due_date && task.due_date < today);
-  const todayTasks = activeTasks.filter((task) => !task.due_date || task.due_date === today);
+  const todayTasks = activeTasks.filter((task) => task.due_date === today);
   const upcomingTasks = activeTasks.filter((task) => task.due_date && task.due_date > today);
   const completedToday = tasks.filter((task) => task.status === 'Completed' && somaliaDate(task.completed_at) === today).length;
   const visibleTasks = tasks.filter((task) => {
-    if (filter === 'Today') return isOpen(task) && (!task.due_date || task.due_date === today);
+    if (filter === 'Today') return isOpen(task) && task.due_date === today;
     if (filter === 'Upcoming') return isOpen(task) && task.due_date && task.due_date > today;
     if (filter === 'Overdue') return isOpen(task) && task.due_date && task.due_date < today;
     return true;
