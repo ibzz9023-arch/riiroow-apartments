@@ -7,6 +7,11 @@ const allowedPriorities = new Set(['Low', 'Medium', 'High', 'Urgent']);
 const allowedStatuses = new Set(['Open', 'In Progress', 'Completed', 'Cancelled']);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cleanText = (value) => String(value ?? '').trim();
+const isDateOnly = (value) => {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || ''))) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
 
 const validateAssignee = async (userId) => {
   if (!userId) return null;
@@ -72,7 +77,7 @@ router.post('/', async (req, res) => {
     if (!supabaseServiceRole) return res.status(503).json({ error: 'Task storage is not configured.' });
     const title = cleanText(req.body?.title);
     const description = cleanText(req.body?.description);
-    const dueDate = req.body?.dueDate ? String(req.body.dueDate).slice(0, 10) : null;
+    const dueDate = req.body?.dueDate ? String(req.body.dueDate) : null;
     const priority = allowedPriorities.has(req.body?.priority) ? req.body.priority : 'Medium';
     if (title.length < 3 || title.length > 160) return res.status(400).json({ error: 'Task title must be between 3 and 160 characters.' });
     if (description.length > 3000) return res.status(400).json({ error: 'Task description must be 3,000 characters or fewer.' });
@@ -121,7 +126,7 @@ router.patch('/:id', async (req, res) => {
       updates.description = description;
     }
     if (req.body?.dueDate !== undefined) {
-      const dueDate = req.body.dueDate ? String(req.body.dueDate).slice(0, 10) : null;
+      const dueDate = req.body.dueDate ? String(req.body.dueDate) : null;
       if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return res.status(400).json({ error: 'Enter a valid due date.' });
       updates.due_date = dueDate;
     }
