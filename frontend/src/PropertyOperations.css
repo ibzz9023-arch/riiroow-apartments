@@ -1,0 +1,68 @@
+.property-operations .operations-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+  border-bottom: 1px solid var(--border-color, #ddd);
+  padding-bottom: 10px;
+}
+.property-operations .operations-tabs button {
+  border: 1px solid var(--border-color, #ddd);
+  background: var(--surface-muted, #f7f8fa);
+  color: inherit;
+  border-radius: 8px;
+  padding: 9px 14px;
+  cursor: pointer;
+  font: inherit;
+}
+.property-operations .operations-tabs button.active {
+  border-color: var(--primary, #315c8a);
+  background: var(--surface, #fff);
+  font-weight: 700;
+}
+.property-operations .panel-header p {
+  max-width: 760px;
+}
+.property-operations textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+.property-operations .action-cell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.property-operations .muted {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .property-operations .operations-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .property-operations .operations-tabs button {
+    width: 100%;
+  }
+}
+
+.property-operations .handover-evidence-list {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, #ddd);
+}
+.property-operations .handover-evidence-list p {
+  overflow-wrap: anywhere;
+}
+.handover-evidence-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.handover-evidence-preview a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 180px;
+  overflow-wrap: anywhere;
+}
