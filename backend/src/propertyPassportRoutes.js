@@ -163,7 +163,8 @@ export const createPropertyPassportRouter = ({
       if (!Object.keys(updates).length) return res.status(400).json({ error: 'No asset changes were supplied.' });
       if (updates.asset_name === '' || (updates.category && !ASSET_CATEGORIES.includes(updates.category)) ||
           (updates.status && !ASSET_STATUSES.includes(updates.status)) ||
-          updates.installed_on === undefined || updates.warranty_expires_on === undefined) {
+          (Object.prototype.hasOwnProperty.call(updates, 'installed_on') && updates.installed_on === undefined) ||
+          (Object.prototype.hasOwnProperty.call(updates, 'warranty_expires_on') && updates.warranty_expires_on === undefined)) {
         return res.status(400).json({ error: 'One or more asset fields are invalid.' });
       }
       updates.updated_by = req.auth.sub;
