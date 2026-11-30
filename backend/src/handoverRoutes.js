@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import crypto from 'node:crypto';
+import PDFDocument from 'pdfkit';
 import { requireRoles } from './authSession.js';
 import { requireTenantQrSession } from './tenantQrAuth.js';
 import { supabaseServiceRole } from './supabaseClient.js';
@@ -72,11 +73,60 @@ const hasValidSignature = (buffer, mime) => {
 };
 
 const signedEvidence = async (client, rows) => Promise.all((rows || []).map(async (row) => {
-  const { data, error } = await client.storage.from(BUCKET).createSignedUrl(row.storage_path, 600);
-  if (error) throw error;
+  const bucket = client.storage.from(BUCKET);
+  const [preview, download] = await Promise.all([
+    bucket.createSignedUrl(row.storage_path, 600),
+    bucket.createSignedUrl(row.storage_path, 600, { download: row.original_name }),
+  ]);
+  if (preview.error) throw preview.error;
+  if (download.error) throw download.error;
   const { storage_path, ...safeRow } = row;
-  return { ...safeRow, url: data.signedUrl };
+  return { ...safeRow, url: preview.data.signedUrl, downloadUrl: download.data.signedUrl };
 }));
+
+const pdfBufferForHandover = (handover, tenantName, unitNumber) => new Promise((resolve, reject) => {
+  const doc = new PDFDocument({ size: 'A4', margins: { top: 48, bottom: 48, left: 52, right: 52 }, info: { Title: 'Riiroow Digital Handover', Author: 'Riiroow Apartments Management' } });
+  const chunks = [];
+  doc.on('data', (chunk) => chunks.push(chunk));
+  doc.on('end', () => resolve(Buffer.concat(chunks)));
+  doc.on('error', reject);
+  const line = (label, value) => { doc.font('Helvetica-Bold').text(label + ': ', { continued: true }); doc.font('Helvetica').text(String(value ?? '—')); };
+  const section = (heading) => { doc.moveDown(0.7).font('Helvetica-Bold').fontSize(12).text(heading); doc.moveDown(0.45).font('Helvetica').fontSize(10); };
+  const items = (rows, keys) => {
+    if (!Array.isArray(rows) || !rows.length) { doc.text('No items recorded.'); return; }
+    rows.forEach((item, index) => {
+      const value = keys.map((key) => item?.[key]).filter((part) => part !== null && part !== undefined && String(part).trim()).join(' | ');
+      doc.text(String(index + 1) + '. ' + (value || '—'), { indent: 8 });
+    });
+  };
+  doc.font('Helvetica-Bold').fontSize(20).text('RIIROOW APARTMENTS', { align: 'center' });
+  doc.moveDown(0.25).fontSize(15).text('DIGITAL HANDOVER REPORT', { align: 'center' });
+  doc.moveDown(0.8).fontSize(10).font('Helvetica');
+  line('Handover type', handover.handover_type);
+  line('Handover date', handover.handover_date);
+  line('Apartment', unitNumber ? 'Unit ' + unitNumber : '—');
+  line('Tenant', tenantName || '—');
+  line('Status', handover.status);
+  line('Manager acknowledgement', handover.manager_acknowledged_at || 'Not acknowledged');
+  line('Tenant acknowledgement', handover.tenant_acknowledged_at || 'Not acknowledged');
+  section('ROOM CONDITION'); items(handover.room_conditions, ['room', 'condition', 'notes']);
+  section('INVENTORY'); items(handover.inventory, ['item', 'condition', 'notes']);
+  section('METER READINGS');
+  line('Water', handover.meter_readings?.water ?? 'Not recorded');
+  line('Electricity', handover.meter_readings?.electricity ?? 'Not recorded');
+  section('KEYS AND ACCESS ITEMS'); items(handover.keys_and_access_items, ['item', 'quantity', 'notes']);
+  section('ADDITIONAL NOTES'); doc.text(handover.notes || 'No additional notes recorded.');
+  doc.moveDown(1.5).fontSize(8).fillColor('#555555').text('This report reflects the handover information recorded in Riiroow Apartments at the time of generation. Edited copies should be uploaded as separate document versions.');
+  doc.end();
+});
+
+const parseSinglePdfUpload = (req, res, next) => {
+  upload.single('file')(req, res, (error) => {
+    if (!error) return next();
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'The edited PDF must not exceed 10 MB.' });
+    return res.status(400).json({ error: error.message || 'Invalid PDF upload.' });
+  });
+};
 
 export const createHandoverRouter = ({
   client = supabaseServiceRole,
@@ -245,6 +295,76 @@ export const createHandoverRouter = ({
       }
       console.error('Handover evidence upload failed:', error?.message || error);
       return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to upload handover evidence.' });
+    }
+  });
+
+  router.post('/:handoverId/pdf', staff, async (req, res) => {
+    let storagePath = '';
+    try {
+      if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
+      const propertyId = await propertyIdFor(client);
+      const { data: handover, error: handoverError } = await client.from('property_handovers')
+        .select('*').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
+      if (handoverError) throw handoverError;
+      if (!handover || handover.status === 'Voided') return res.status(404).json({ error: 'A valid handover record was not found.' });
+      const [tenantResult, unitResult] = await Promise.all([
+        client.from('tenants').select('name').eq('id', handover.tenant_id).maybeSingle(),
+        client.from('units').select('unit_number').eq('id', handover.unit_id).maybeSingle(),
+      ]);
+      if (tenantResult.error) throw tenantResult.error;
+      if (unitResult.error) throw unitResult.error;
+      const buffer = await pdfBufferForHandover(handover, tenantResult.data?.name, unitResult.data?.unit_number);
+      const safeDate = String(handover.handover_date || 'handover').replace(/[^0-9-]/g, '');
+      const unitLabel = String(unitResult.data?.unit_number || 'unit').replace(/[^a-zA-Z0-9-]/g, '');
+      const originalName = 'unit-' + unitLabel + '-' + handover.handover_type.toLowerCase() + '-' + safeDate + '-handover.pdf';
+      storagePath = req.params.handoverId + '/generated-' + crypto.randomUUID() + '.pdf';
+      const { error: storageError } = await client.storage.from(BUCKET).upload(storagePath, buffer, { contentType: 'application/pdf', upsert: false });
+      if (storageError) throw storageError;
+      const { data: row, error: insertError } = await client.from('property_handover_evidence').insert([{
+        property_id: propertyId, handover_id: req.params.handoverId, storage_path: storagePath,
+        original_name: originalName, mime_type: 'application/pdf', file_size: buffer.length,
+        caption: 'Generated Digital Handover PDF', uploaded_by: req.auth.sub,
+      }]).select('id, handover_id, original_name, mime_type, file_size, caption, created_at').single();
+      if (insertError) throw insertError;
+      const [signed] = await signedEvidence(client, [{ ...row, storage_path: storagePath }]);
+      return res.status(201).json({ evidence: signed });
+    } catch (error) {
+      if (storagePath) await client.storage.from(BUCKET).remove([storagePath]);
+      console.error('Handover PDF generation failed:', error?.message || error);
+      return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to generate the handover PDF.' });
+    }
+  });
+
+  router.post('/:handoverId/edited-pdf', staff, parseSinglePdfUpload, async (req, res) => {
+    let storagePath = '';
+    try {
+      if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
+      const file = req.file;
+      if (!file) throw fail('Choose the edited PDF file to upload.');
+      if (String(file.mimetype || '').toLowerCase() !== 'application/pdf' || !hasValidSignature(file.buffer, 'application/pdf')) {
+        throw fail('The uploaded file must be a valid PDF document.');
+      }
+      const propertyId = await propertyIdFor(client);
+      const { data: handover, error: handoverError } = await client.from('property_handovers')
+        .select('id, status').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
+      if (handoverError) throw handoverError;
+      if (!handover || handover.status === 'Voided') return res.status(404).json({ error: 'A valid handover record was not found.' });
+      const originalName = clean(file.originalname, 255).replace(/[\/\\]/g, '_') || 'edited-handover.pdf';
+      storagePath = req.params.handoverId + '/edited-' + crypto.randomUUID() + '.pdf';
+      const { error: storageError } = await client.storage.from(BUCKET).upload(storagePath, file.buffer, { contentType: 'application/pdf', upsert: false });
+      if (storageError) throw storageError;
+      const { data: row, error: insertError } = await client.from('property_handover_evidence').insert([{
+        property_id: propertyId, handover_id: req.params.handoverId, storage_path: storagePath,
+        original_name: originalName, mime_type: 'application/pdf', file_size: file.size,
+        caption: 'Edited Digital Handover PDF', uploaded_by: req.auth.sub,
+      }]).select('id, handover_id, original_name, mime_type, file_size, caption, created_at').single();
+      if (insertError) throw insertError;
+      const [signed] = await signedEvidence(client, [{ ...row, storage_path: storagePath }]);
+      return res.status(201).json({ evidence: signed });
+    } catch (error) {
+      if (storagePath) await client.storage.from(BUCKET).remove([storagePath]);
+      console.error('Edited handover PDF upload failed:', error?.message || error);
+      return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to upload the edited handover PDF.' });
     }
   });
 
