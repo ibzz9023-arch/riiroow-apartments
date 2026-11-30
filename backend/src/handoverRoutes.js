@@ -269,7 +269,7 @@ export const createHandoverRouter = ({
       const { data, error } = await client.from('property_handovers')
         .select('id, handover_type, handover_date, status, room_conditions, inventory, meter_readings, keys_and_access_items, notes, tenant_acknowledged_at, manager_acknowledged_at')
         .eq('property_id', access.propertyId).eq('tenant_id', access.tenantId)
-        .order('created_at', { ascending: false }).limit(10);
+        .order('created_at', { ascending: false }).limit(100);
       if (error) throw error;
       const ids = (data || []).map((item) => item.id);
       let evidence = [];
@@ -304,7 +304,7 @@ export const createHandoverRouter = ({
         .is('tenant_acknowledged_at', null)
         .select('id, tenant_acknowledged_at').maybeSingle();
       if (error) throw error;
-      if (!data) return res.status(404).json({ error: 'A completed, not-yet-acknowledged handover for this lease was not found.' });
+      if (!data) return res.status(404).json({ error: 'A completed, not-yet-acknowledged handover for this tenant was not found.' });
       return res.json({ success: true, handover: data });
     } catch (error) {
       console.error('Tenant handover acknowledgement failed:', error?.message || error);
