@@ -5,6 +5,7 @@ import BusinessIntelligence from './BusinessIntelligence.jsx';
 import DocumentArchive from './DocumentArchive.jsx';
 import PropertyPassport from './PropertyPassport.jsx';
 import PropertyOperations from './PropertyOperations.jsx';
+import TenantHandoverPortal from './TenantHandoverPortal.jsx';
 import ApprovalRequests from './ApprovalRequests.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
@@ -116,6 +117,7 @@ const qrTranslations = {
     maintenance: 'Maintenance',
     paymentNotification: 'Payment Notification',
     moveOutRequest: 'Move-out Request',
+    handoverRecords: 'Handover & Property History',
     backToServices: 'Back to Services',
     verifiedMessage: 'Tenant PIN verified. Payment records and other private information are not available in this portal.',
     verificationTitle: 'Tenant PIN Verification',
@@ -190,6 +192,7 @@ const qrTranslations = {
     maintenance: 'Dayactirka',
     paymentNotification: 'Ogaysiis Lacag',
     moveOutRequest: 'Codsiga Ka Bixitaan',
+    handoverRecords: 'Diiwaanka Wareejinta iyo Taariikhda Guriga',
     backToServices: 'Ku Laabo Adeegyada',
     verifiedMessage: 'PIN-ga kiraystaha ayaa la xaqiijiyay. Diiwaanada lacagta iyo macluumaadka gaarka ah lama heli karo portal-kan.',
     verificationTitle: 'Xaqiijinta PIN-ga Kireystaha',
@@ -264,6 +267,7 @@ const qrTranslations = {
     maintenance: 'الصيانة',
     paymentNotification: 'إشعار الدفع',
     moveOutRequest: 'طلب الخروج',
+    handoverRecords: 'سجل تسليم الشقة وتاريخها',
     backToServices: 'العودة إلى الخدمات',
     verifiedMessage: 'تم التحقق من PIN المستأجر. لا تتوفر سجلات الدفع أو المعلومات الخاصة في هذه البوابة.',
     verificationTitle: 'تحقق من PIN المستأجر',
@@ -842,7 +846,8 @@ const [user, setUser] = useState(null);
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const isTenantQrAction = /^\/api\/public\/qr\/[^/]+\/(maintenance|payment-notification|move-out-request|lease-signing)(?:\/|$)/.test(path);
+      const isTenantQrAction = /^\/api\/public\/qr\/[^/]+\/(maintenance|payment-notification|move-out-request|lease-signing)(?:\/|$)/.test(path)
+        || /^\/api\/(handovers|tenant-history)\/tenant\/[^/]+/.test(path);
       if ((response.status === 401 || response.status === 403) && isTenantQrAction) {
         setQrTenantToken('');
         setQrPaymentVerified(false);
@@ -3296,6 +3301,13 @@ const handleLogin = async (event) => {
               <button
                 type="button"
                 className="primary-btn"
+                onClick={() => setQrActiveService('handover-history')}
+              >
+                {qrT.handoverRecords}
+              </button>
+              <button
+                type="button"
+                className="primary-btn"
                 onClick={() => setQrActiveService('lease-signing')}
               >
                 Review &amp; Sign Lease
@@ -3315,6 +3327,17 @@ const handleLogin = async (event) => {
                 unitNumber={qrUnitNumber}
               />
             </section>
+          ) : null}
+
+          {qrTenantToken && qrActiveService === 'handover-history' ? (
+            <TenantHandoverPortal
+              requestJson={requestJson}
+              token={qrTenantToken}
+              unitNumber={qrUnitNumber}
+              language={qrLanguage}
+              backLabel={qrT.backToServices}
+              onBack={() => setQrActiveService('')}
+            />
           ) : null}
 
           {qrTenantToken && qrActiveService === 'maintenance' && qrMaintenanceSuccess ? (
