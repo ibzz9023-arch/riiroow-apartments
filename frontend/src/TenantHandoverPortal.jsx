@@ -1,8 +1,47 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
+const copy = {
+  en: {
+    title: 'Handover & Property History', intro: 'Review your apartment condition records and ask management to correct a factual error.',
+    back: 'Back to Services', handovers: 'Apartment handovers', history: 'Documented tenant history',
+    noneHandover: 'No handover records are currently available for this lease.', noneHistory: 'No documented tenant history is available.',
+    status: 'Status', room: 'Room condition', inventory: 'Inventory', keys: 'Keys / access items', water: 'Water meter', electricity: 'Electricity meter',
+    notes: 'Notes', managerAck: 'Manager acknowledgement', tenantAck: 'Your acknowledgement', pending: 'Pending',
+    acknowledge: 'Acknowledge reviewed handover', acknowledgeConfirm: 'Confirm that you have reviewed this handover record? This records your acknowledgement, not agreement with any separate financial claim.',
+    correctionTitle: 'Request a correction', correctionIntro: 'If a factual detail is incorrect, identify the record and explain what should be corrected. Management will review your request.',
+    record: 'Record', choose: 'Choose a record', requested: 'Requested correction', submit: 'Submit correction request', submitting: 'Submitting…',
+    submitted: 'Your correction request has been submitted for management review.', noEvidence: 'No evidence attached.',
+    date: 'Date', type: 'Type', summary: 'Summary', resolution: 'Resolution', reviewed: 'Reviewed',
+  },
+  so: {
+    title: 'Wareejinta iyo Taariikhda Guriga', intro: 'Dib u eeg diiwaanka xaaladda gurigaaga, kana codso maamulka inuu saxo xog khaldan.',
+    back: 'Ku Laabo Adeegyada', handovers: 'Diiwaanka wareejinta guriga', history: 'Taariikhda kiraystaha',
+    noneHandover: 'Ma jiro diiwaan wareejin oo hadda u diyaar ah heshiiskan.', noneHistory: 'Ma jiro taariikh kirayste oo la diiwaangeliyey.',
+    status: 'Xaaladda', room: 'Xaaladda qolalka', inventory: 'Alaabta guriga', keys: 'Furayaasha / gelitaanka', water: 'Mitirka biyaha', electricity: 'Mitirka korontada',
+    notes: 'Faahfaahin', managerAck: 'Xaqiijinta maareeyaha', tenantAck: 'Xaqiijintaada', pending: 'Sugaya',
+    acknowledge: 'Xaqiiji inaad dib u eegtay diiwaanka', acknowledgeConfirm: 'Ma xaqiijinaysaa inaad dib u eegtay diiwaanka wareejinta? Tani waa xaqiijin dib-u-eegis, mana aha oggolaansho sheegasho lacageed oo gaar ah.',
+    correctionTitle: 'Codso sixitaanka diiwaanka', correctionIntro: 'Haddii xog khaldan ku jirto, dooro diiwaanka oo sharax waxa la saxayo. Maamulka ayaa dib u eegaya codsigaaga.',
+    record: 'Diiwaanka', choose: 'Dooro diiwaan', requested: 'Sixitaanka la codsanayo', submit: 'Gudbi codsiga sixitaanka', submitting: 'Waa la gudbinayaa…',
+    submitted: 'Codsigaaga sixitaanka waxaa loo gudbiyey maamulka.', noEvidence: 'Wax caddayn ah laguma darin.',
+    date: 'Taariikh', type: 'Nooc', summary: 'Soo koobid', resolution: 'Xallinta', reviewed: 'Dib loo eegay',
+  },
+  ar: {
+    title: 'سجل تسليم الشقة وتاريخها', intro: 'راجع سجلات حالة شقتك واطلب من الإدارة تصحيح أي معلومة غير دقيقة.',
+    back: 'العودة إلى الخدمات', handovers: 'سجلات تسليم الشقة', history: 'السجل الموثق للمستأجر',
+    noneHandover: 'لا توجد سجلات تسليم متاحة لهذا العقد حاليًا.', noneHistory: 'لا يوجد سجل موثق للمستأجر.',
+    status: 'الحالة', room: 'حالة الغرف', inventory: 'الموجودات', keys: 'المفاتيح / عناصر الدخول', water: 'عداد المياه', electricity: 'عداد الكهرباء',
+    notes: 'ملاحظات', managerAck: 'إقرار الإدارة', tenantAck: 'إقرارك', pending: 'قيد الانتظار',
+    acknowledge: 'تأكيد مراجعة سجل التسليم', acknowledgeConfirm: 'هل تؤكد أنك راجعت سجل التسليم؟ هذا يثبت المراجعة ولا يعني الموافقة على أي مطالبة مالية منفصلة.',
+    correctionTitle: 'طلب تصحيح', correctionIntro: 'إذا كانت هناك معلومة غير صحيحة، اختر السجل واشرح ما يجب تصحيحه. ستراجع الإدارة طلبك.',
+    record: 'السجل', choose: 'اختر سجلًا', requested: 'التصحيح المطلوب', submit: 'إرسال طلب التصحيح', submitting: 'جارٍ الإرسال…',
+    submitted: 'تم إرسال طلب التصحيح إلى الإدارة للمراجعة.', noEvidence: 'لا توجد مرفقات.',
+    date: 'التاريخ', type: 'النوع', summary: 'الملخص', resolution: 'المعالجة', reviewed: 'تمت المراجعة',
+  },
+};
 
-export default function TenantHandoverPortal({ requestJson, token, unitNumber, backLabel = 'Back to Services', onBack }) {
+export default function TenantHandoverPortal({ requestJson, token, unitNumber, language = 'en', backLabel, onBack }) {
+  const t = copy[language] || copy.en;
   const [handovers, setHandovers] = useState([]);
   const [entries, setEntries] = useState([]);
   const [correctionEntryId, setCorrectionEntryId] = useState('');
@@ -10,11 +49,13 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, b
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const requestRef = useRef(requestJson);
+  useEffect(() => { requestRef.current = requestJson; }, [requestJson]);
 
-  const tenantRequest = (path, options = {}) => requestJson(path, {
+  const tenantRequest = useCallback((path, options = {}) => requestRef.current(path, {
     ...options,
     headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` },
-  });
+  }), [token]);
 
   const load = useCallback(async () => {
     setError('');
@@ -28,7 +69,7 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, b
     } catch (loadError) {
       setError(loadError.message || 'Unable to load your handover and history records.');
     }
-  }, [requestJson, token, unitNumber]);
+  }, [tenantRequest, unitNumber]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -43,56 +84,62 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, b
       });
       setCorrectionEntryId('');
       setCorrectionText('');
-      setNotice('Your correction request has been submitted for management review.');
+      setNotice(t.submitted);
     } catch (submitError) {
       setError(submitError.message || 'Unable to submit correction request.');
     } finally { setBusy(false); }
   };
 
   const acknowledge = async (handover) => {
-    if (!window.confirm('Confirm that you have reviewed this handover record? This records your acknowledgement, not agreement with any separate financial claim.')) return;
+    if (!window.confirm(t.acknowledgeConfirm)) return;
     setBusy(true); setError(''); setNotice('');
     try {
       await tenantRequest(`/api/handovers/tenant/${encodeURIComponent(unitNumber)}/${encodeURIComponent(handover.id)}/acknowledge`, { method: 'POST', body: {} });
-      setNotice('Your acknowledgement has been recorded.');
+      setNotice('Acknowledgement recorded.');
       await load();
     } catch (ackError) { setError(ackError.message || 'Unable to record acknowledgement.'); }
     finally { setBusy(false); }
   };
 
   return (
-    <section className="panel qr-form-panel" style={{ marginTop: '16px' }}>
+    <section className="panel qr-form-panel" dir={language === 'ar' ? 'rtl' : 'ltr'} style={{ marginTop: '16px' }}>
       <div className="panel-header">
-        <div><p className="eyebrow">Tenant records</p><h3>Handover & Property History</h3><p>Review your apartment condition records and ask management to correct a factual error.</p></div>
-        <button className="small-btn" type="button" onClick={() => onBack?.()}>{backLabel}</button>
+        <div><p className="eyebrow">Tenant records</p><h3>{t.title}</h3><p>{t.intro}</p></div>
+        <button className="small-btn" type="button" onClick={() => onBack?.()}>{backLabel || t.back}</button>
       </div>
       {error ? <p className="error-text" role="alert">{error}</p> : null}
       {notice ? <p className="success-text" role="status">{notice}</p> : null}
 
-      <h4>Apartment handovers</h4>
+      <h4>{t.handovers}</h4>
       {handovers.length ? handovers.map((item) => (
         <article key={item.id} style={{ border: '1px solid var(--border-color, #ddd)', borderRadius: 10, padding: 14, marginBottom: 12 }}>
           <strong>{item.handover_type} — {dateLabel(item.handover_date)}</strong>
-          <p>Status: {item.status}</p>
-          <p>Room condition: {Array.isArray(item.room_conditions) ? item.room_conditions.map((room) => `${room.room}: ${room.condition}`).join('; ') : 'Not recorded'}</p>
-          <p>Inventory: {Array.isArray(item.inventory) ? item.inventory.map((entry) => entry.item).filter(Boolean).join(', ') || 'Not recorded' : 'Not recorded'}</p>
-          <p>Water meter: {item.meter_readings?.water ?? '—'} · Electricity meter: {item.meter_readings?.electricity ?? '—'}</p>
-          <p>Notes: {item.notes || '—'}</p>
-          <p>Manager acknowledgement: {item.manager_acknowledged_at ? dateLabel(item.manager_acknowledged_at) : 'Pending'}</p>
-          <p>Your acknowledgement: {item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</p>
-          {item.status === 'Completed' && !item.tenant_acknowledged_at ? <button type="button" className="primary-btn" disabled={busy} onClick={() => void acknowledge(item)}>Acknowledge reviewed handover</button> : null}
+          <p>{t.status}: {item.status}</p>
+          <p>{t.room}: {Array.isArray(item.room_conditions) ? item.room_conditions.map((room) => [room.room, room.condition, room.notes].filter(Boolean).join(': ')).join('; ') || '—' : '—'}</p>
+          <p>{t.inventory}: {Array.isArray(item.inventory) ? item.inventory.map((entry) => [entry.item, entry.condition].filter(Boolean).join(' — ')).filter(Boolean).join(', ') || '—' : '—'}</p>
+          <p>{t.keys}: {Array.isArray(item.keys_and_access_items) ? item.keys_and_access_items.map((entry) => [entry.item, entry.quantity].filter(Boolean).join(' — ')).filter(Boolean).join(', ') || '—' : '—'}</p>
+          <p>{t.water}: {item.meter_readings?.water ?? '—'} · {t.electricity}: {item.meter_readings?.electricity ?? '—'}</p>
+          <p>{t.notes}: {item.notes || '—'}</p>
+          <p>{t.managerAck}: {item.manager_acknowledged_at ? dateLabel(item.manager_acknowledged_at) : t.pending}</p>
+          <p>{t.tenantAck}: {item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : t.pending}</p>
+          {item.evidence?.length ? <div><strong>Evidence</strong><div className="handover-evidence-preview">{item.evidence.map((file) => (
+            <a key={file.id} href={file.url} target="_blank" rel="noreferrer">
+              {file.mime_type.startsWith('image/') ? <img src={file.url} alt={file.original_name} loading="lazy" style={{ maxWidth: 120, maxHeight: 100, objectFit: 'cover', display: 'block' }} /> : file.original_name}
+            </a>
+          ))}</div></div> : <p className="muted">{t.noEvidence}</p>}
+          {item.status === 'Completed' && !item.tenant_acknowledged_at ? <button type="button" className="primary-btn" disabled={busy} onClick={() => void acknowledge(item)}>{t.acknowledge}</button> : null}
         </article>
-      )) : <p className="muted">No handover records are currently available for this lease.</p>}
+      )) : <p className="muted">{t.noneHandover}</p>}
 
-      <h4>Documented tenant history</h4>
-      {entries.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Summary</th><th>Resolution</th></tr></thead><tbody>{entries.map((item) => <tr key={item.id}><td>{dateLabel(item.event_date)}</td><td>{item.entry_type}</td><td><strong>{item.summary}</strong><br />{item.details}</td><td>{item.resolution_status}<br />{item.resolution_notes}</td></tr>)}</tbody></table></div> : <p className="muted">No documented tenant history is available.</p>}
+      <h4>{t.history}</h4>
+      {entries.length ? <div className="table-wrap"><table><thead><tr><th>{t.date}</th><th>{t.type}</th><th>{t.summary}</th><th>{t.resolution}</th></tr></thead><tbody>{entries.map((item) => <tr key={item.id}><td>{dateLabel(item.event_date)}</td><td>{item.entry_type}</td><td><strong>{item.summary}</strong><br />{item.details}</td><td>{item.resolution_status}<br />{item.resolution_notes}</td></tr>)}</tbody></table></div> : <p className="muted">{t.noneHistory}</p>}
 
       {entries.length ? <form className="crud-form" onSubmit={submitCorrection} style={{ marginTop: 18 }}>
-        <h4>Request a correction</h4>
-        <p>If a factual detail is incorrect, identify the record and explain what should be corrected. Management will review your request.</p>
-        <label>Record<select required value={correctionEntryId} onChange={(event) => setCorrectionEntryId(event.target.value)}><option value="">Choose a record</option>{entries.map((item) => <option key={item.id} value={item.id}>{dateLabel(item.event_date)} — {item.summary}</option>)}</select></label>
-        <label>Requested correction<textarea required rows="3" maxLength={2000} value={correctionText} onChange={(event) => setCorrectionText(event.target.value)} placeholder="Explain which detail is inaccurate and provide the correct information." /></label>
-        <div className="form-actions"><button type="submit" className="primary-btn" disabled={busy || !correctionEntryId || !correctionText.trim()}>{busy ? 'Submitting…' : 'Submit correction request'}</button></div>
+        <h4>{t.correctionTitle}</h4>
+        <p>{t.correctionIntro}</p>
+        <label>{t.record}<select required value={correctionEntryId} onChange={(event) => setCorrectionEntryId(event.target.value)}><option value="">{t.choose}</option>{entries.map((item) => <option key={item.id} value={item.id}>{dateLabel(item.event_date)} — {item.summary}</option>)}</select></label>
+        <label>{t.requested}<textarea required rows="3" maxLength={2000} value={correctionText} onChange={(event) => setCorrectionText(event.target.value)} placeholder={t.requested} /></label>
+        <div className="form-actions"><button type="submit" className="primary-btn" disabled={busy || !correctionEntryId || !correctionText.trim()}>{busy ? t.submitting : t.submit}</button></div>
       </form> : null}
     </section>
   );
