@@ -153,6 +153,22 @@ export default function DocumentArchive({ requestJson, token, role }) {
     }
   };
 
+  const permanentlyDeleteLeaseDocument = async (document) => {
+    if (!window.confirm(
+      `Permanently delete "${document.title}" from Unit ${document.unitNumber || '—'}? The stored file and its lease_documents record will be removed. This cannot be undone. Other lease records and signing history will remain unchanged.`
+    )) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson(`/api/leases/${encodeURIComponent(document.leaseId)}/documents/${encodeURIComponent(document.id)}/file`, { method: 'DELETE' });
+      setNotice(`"${document.title}" was permanently deleted from Existing lease documents.`);
+      await loadDocuments();
+    } catch (deleteError) {
+      setError(deleteError.message || 'Unable to permanently delete this lease document.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const openHistory = async (document) => {
     setHistoryTitle(document.title);
     setHistoryDocumentId(document.id);
@@ -310,6 +326,9 @@ export default function DocumentArchive({ requestJson, token, role }) {
                   </div>
                   <div className="document-archive-item-actions">
                     <button type="button" className="small-btn" onClick={() => downloadLeaseDocument(item)}>Download</button>
+                    {role === 'admin' ? (
+                      <button type="button" className="small-btn danger" onClick={() => permanentlyDeleteLeaseDocument(item)} disabled={busy}>Delete</button>
+                    ) : null}
                   </div>
                 </article>
               ))}
