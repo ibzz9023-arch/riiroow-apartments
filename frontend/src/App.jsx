@@ -4,6 +4,7 @@ import FinancialManagement from './FinancialManagement.jsx';
 import BusinessIntelligence from './BusinessIntelligence.jsx';
 import DocumentArchive from './DocumentArchive.jsx';
 import PropertyPassport from './PropertyPassport.jsx';
+import PropertyOperations from './PropertyOperations.jsx';
 import ApprovalRequests from './ApprovalRequests.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
@@ -3762,6 +3763,7 @@ const handleLogin = async (event) => {
     ['financial', 'Financial Management'],
     ['businessIntelligence', 'Business Intelligence'],
     ['propertyPassport', 'Property Passport'],
+    ['propertyOperations', 'Handover & Tenant History'],
     ['documents', 'Document & Records'],
     ['paymentNotifications', 'Payment Notifications'],
     ['moveOutRequests', 'Move-out Requests'],
@@ -3770,7 +3772,7 @@ const handleLogin = async (event) => {
     ['reports', 'Reports'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'documents', 'maintenance', 'approvalRequests'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'maintenance', 'approvalRequests'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
     if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
@@ -5309,6 +5311,10 @@ const handleLogin = async (event) => {
 
             {activeTab === 'propertyPassport' && ['admin', 'manager', 'maintenance'].includes(role) ? (
               <PropertyPassport requestJson={requestJson} role={role} />
+            ) : null}
+
+            {activeTab === 'propertyOperations' && ['admin', 'manager'].includes(role) ? (
+              <PropertyOperations requestJson={requestJson} />
             ) : null}
 
             {activeTab === 'documents' && ['admin', 'manager'].includes(role) ? (
