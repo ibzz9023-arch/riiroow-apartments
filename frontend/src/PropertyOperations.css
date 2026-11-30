@@ -44,3 +44,25 @@
     width: 100%;
   }
 }
+
+.property-operations .handover-evidence-list {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, #ddd);
+}
+.property-operations .handover-evidence-list p {
+  overflow-wrap: anywhere;
+}
+.handover-evidence-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.handover-evidence-preview a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 180px;
+  overflow-wrap: anywhere;
+}
