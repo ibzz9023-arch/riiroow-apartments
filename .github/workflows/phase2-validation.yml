@@ -28,10 +28,14 @@ jobs:
             backend/package-lock.json
             frontend/package-lock.json
       - name: Install backend dependencies
-        run: npm ci --prefix backend
+        working-directory: backend
+        run: npm ci --no-audit --no-fund
       - name: Run backend tests
-        run: npm test --prefix backend
+        working-directory: backend
+        run: npm test
       - name: Install frontend dependencies
-        run: npm ci --prefix frontend
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
       - name: Build frontend
-        run: npm run build --prefix frontend
+        working-directory: frontend
+        run: npm run build
