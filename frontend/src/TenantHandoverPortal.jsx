@@ -6,7 +6,7 @@ const copy = {
     title: 'Handover & Property History', intro: 'Review your apartment condition records and ask management to correct a factual error.',
     back: 'Back to Services', handovers: 'Apartment handovers', history: 'Documented tenant history',
     noneHandover: 'No handover records are currently available for this lease.', noneHistory: 'No documented tenant history is available.',
-    status: 'Status', room: 'Room condition', inventory: 'Inventory', water: 'Water meter', electricity: 'Electricity meter',
+    status: 'Status', room: 'Room condition', inventory: 'Inventory', keys: 'Keys / access items', water: 'Water meter', electricity: 'Electricity meter',
     notes: 'Notes', managerAck: 'Manager acknowledgement', tenantAck: 'Your acknowledgement', pending: 'Pending',
     acknowledge: 'Acknowledge reviewed handover', acknowledgeConfirm: 'Confirm that you have reviewed this handover record? This records your acknowledgement, not agreement with any separate financial claim.',
     correctionTitle: 'Request a correction', correctionIntro: 'If a factual detail is incorrect, identify the record and explain what should be corrected. Management will review your request.',
@@ -18,7 +18,7 @@ const copy = {
     title: 'Wareejinta iyo Taariikhda Guriga', intro: 'Dib u eeg diiwaanka xaaladda gurigaaga, kana codso maamulka inuu saxo xog khaldan.',
     back: 'Ku Laabo Adeegyada', handovers: 'Diiwaanka wareejinta guriga', history: 'Taariikhda kiraystaha',
     noneHandover: 'Ma jiro diiwaan wareejin oo hadda u diyaar ah heshiiskan.', noneHistory: 'Ma jiro taariikh kirayste oo la diiwaangeliyey.',
-    status: 'Xaaladda', room: 'Xaaladda qolalka', inventory: 'Alaabta guriga', water: 'Mitirka biyaha', electricity: 'Mitirka korontada',
+    status: 'Xaaladda', room: 'Xaaladda qolalka', inventory: 'Alaabta guriga', keys: 'Furayaasha / gelitaanka', water: 'Mitirka biyaha', electricity: 'Mitirka korontada',
     notes: 'Faahfaahin', managerAck: 'Xaqiijinta maareeyaha', tenantAck: 'Xaqiijintaada', pending: 'Sugaya',
     acknowledge: 'Xaqiiji inaad dib u eegtay diiwaanka', acknowledgeConfirm: 'Ma xaqiijinaysaa inaad dib u eegtay diiwaanka wareejinta? Tani waa xaqiijin dib-u-eegis, mana aha oggolaansho sheegasho lacageed oo gaar ah.',
     correctionTitle: 'Codso sixitaanka diiwaanka', correctionIntro: 'Haddii xog khaldan ku jirto, dooro diiwaanka oo sharax waxa la saxayo. Maamulka ayaa dib u eegaya codsigaaga.',
@@ -30,7 +30,7 @@ const copy = {
     title: 'سجل تسليم الشقة وتاريخها', intro: 'راجع سجلات حالة شقتك واطلب من الإدارة تصحيح أي معلومة غير دقيقة.',
     back: 'العودة إلى الخدمات', handovers: 'سجلات تسليم الشقة', history: 'السجل الموثق للمستأجر',
     noneHandover: 'لا توجد سجلات تسليم متاحة لهذا العقد حاليًا.', noneHistory: 'لا يوجد سجل موثق للمستأجر.',
-    status: 'الحالة', room: 'حالة الغرف', inventory: 'الموجودات', water: 'عداد المياه', electricity: 'عداد الكهرباء',
+    status: 'الحالة', room: 'حالة الغرف', inventory: 'الموجودات', keys: 'المفاتيح / عناصر الدخول', water: 'عداد المياه', electricity: 'عداد الكهرباء',
     notes: 'ملاحظات', managerAck: 'إقرار الإدارة', tenantAck: 'إقرارك', pending: 'قيد الانتظار',
     acknowledge: 'تأكيد مراجعة سجل التسليم', acknowledgeConfirm: 'هل تؤكد أنك راجعت سجل التسليم؟ هذا يثبت المراجعة ولا يعني الموافقة على أي مطالبة مالية منفصلة.',
     correctionTitle: 'طلب تصحيح', correctionIntro: 'إذا كانت هناك معلومة غير صحيحة، اختر السجل واشرح ما يجب تصحيحه. ستراجع الإدارة طلبك.',
@@ -117,6 +117,7 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
           <p>{t.status}: {item.status}</p>
           <p>{t.room}: {Array.isArray(item.room_conditions) ? item.room_conditions.map((room) => [room.room, room.condition, room.notes].filter(Boolean).join(': ')).join('; ') || '—' : '—'}</p>
           <p>{t.inventory}: {Array.isArray(item.inventory) ? item.inventory.map((entry) => [entry.item, entry.condition].filter(Boolean).join(' — ')).filter(Boolean).join(', ') || '—' : '—'}</p>
+          <p>{t.keys}: {Array.isArray(item.keys_and_access_items) ? item.keys_and_access_items.map((entry) => [entry.item, entry.quantity].filter(Boolean).join(' — ')).filter(Boolean).join(', ') || '—' : '—'}</p>
           <p>{t.water}: {item.meter_readings?.water ?? '—'} · {t.electricity}: {item.meter_readings?.electricity ?? '—'}</p>
           <p>{t.notes}: {item.notes || '—'}</p>
           <p>{t.managerAck}: {item.manager_acknowledged_at ? dateLabel(item.manager_acknowledged_at) : t.pending}</p>
