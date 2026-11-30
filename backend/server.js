@@ -20,6 +20,7 @@ import {
 import { financialRouter } from './src/financialRoutes.js';
 import { documentArchiveRouter } from './src/documentArchiveRoutes.js';
 import { propertyPassportRouter } from './src/propertyPassportRoutes.js';
+import { handoverRouter, tenantHistoryRouter } from './src/handoverRoutes.js';
 import { leaseSigningRouter, tenantLeaseSigningRouter } from './src/leaseSigningRoutes.js';
 import { editLeasePdf, createCorrectedLeaseDraftDocx } from './src/leaseDocumentEditor.js';
 import {
@@ -103,6 +104,8 @@ app.use('/api/public/qr', tenantLeaseSigningRouter);
 app.use('/api/financial', financialRouter);
 app.use('/api/document-archive', documentArchiveRouter);
 app.use('/api/property-passport', propertyPassportRouter);
+app.use('/api/handovers', handoverRouter);
+app.use('/api/tenant-history', tenantHistoryRouter);
 
 const QR_MEDIA_BUCKET = 'maintenance-evidence';
 const QR_MEDIA_LIMITS = {
