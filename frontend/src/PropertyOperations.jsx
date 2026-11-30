@@ -24,6 +24,7 @@ export default function PropertyOperations({ requestJson }) {
   const [selectedHandover, setSelectedHandover] = useState('');
   const [editingHandoverId, setEditingHandoverId] = useState('');
   const [evidenceFiles, setEvidenceFiles] = useState([]);
+  const [editedPdfFile, setEditedPdfFile] = useState(null);
   const [handoverEvidence, setHandoverEvidence] = useState([]);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -142,6 +143,32 @@ export default function PropertyOperations({ requestJson }) {
     finally { setBusy(false); }
   };
 
+  const generateHandoverPdf = async () => {
+    if (!selectedHandover) { setError('Choose a saved handover first.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson('/api/handovers/' + encodeURIComponent(selectedHandover) + '/pdf', { method: 'POST', body: {} });
+      setNotice('Digital Handover PDF generated and saved. Use Download beside the new document below.');
+      await loadEvidence(selectedHandover);
+    } catch (pdfError) { setError(pdfError.message || 'Unable to generate the handover PDF.'); }
+    finally { setBusy(false); }
+  };
+
+  const uploadEditedPdf = async (event) => {
+    event.preventDefault();
+    if (!selectedHandover || !editedPdfFile) { setError('Choose a handover and an edited PDF.'); return; }
+    const form = new FormData(); form.append('file', editedPdfFile);
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson('/api/handovers/' + encodeURIComponent(selectedHandover) + '/edited-pdf', { method: 'POST', body: form });
+      setEditedPdfFile(null);
+      const input = document.getElementById('handover-edited-pdf-file'); if (input) input.value = '';
+      setNotice('Edited PDF uploaded as a separate version. The original generated PDF remains available.');
+      await loadEvidence(selectedHandover);
+    } catch (pdfError) { setError(pdfError.message || 'Unable to upload the edited PDF.'); }
+    finally { setBusy(false); }
+  };
+
   const completeHandover = async (item) => {
     if (!window.confirm('Mark this handover as completed? This records the manager acknowledgement. The tenant can acknowledge it separately through their verified QR session.')) return;
     setBusy(true); setError(''); setNotice('');
@@ -257,6 +284,24 @@ export default function PropertyOperations({ requestJson }) {
             {!canUploadEvidence ? <p className="muted">Select a draft handover to add evidence. Completed records are locked.</p> : evidenceLoading ? <p>Loading evidence…</p> : handoverEvidence.length ? handoverEvidence.map((item) => (
               <p key={item.id}><a href={item.url} target="_blank" rel="noreferrer">{item.original_name}</a> <span className="muted">({Math.ceil(item.file_size / 1024)} KB)</span></p>
             )) : <p className="muted">No evidence uploaded for this handover yet.</p>}
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-header"><div><p className="eyebrow">Document versions</p><h3>Digital Handover PDF</h3><p>Generate a downloadable report, edit it in Microsoft Word or another application, then upload the edited PDF as a new version.</p></div></div>
+          <div className="form-grid">
+            <label>Handover record<select value={selectedHandover} onChange={(e) => setSelectedHandover(e.target.value)}><option value="">Choose handover</option>{handovers.filter((item) => item.status !== 'Voided').map((item) => <option key={item.id} value={item.id}>{unitName(item.unit_id)} — {item.handover_type} — {dateLabel(item.handover_date)} ({item.status})</option>)}</select></label>
+          </div>
+          <div className="form-actions"><button className="primary-btn" type="button" disabled={busy || !selectedHandover} onClick={() => void generateHandoverPdf()}>{busy ? 'Working…' : 'Generate / Save PDF'}</button></div>
+          <form className="crud-form" onSubmit={uploadEditedPdf}>
+            <div className="form-grid"><label>Upload edited PDF<input id="handover-edited-pdf-file" type="file" accept="application/pdf,.pdf" disabled={!selectedHandover || busy} onChange={(e) => setEditedPdfFile(e.target.files?.[0] || null)} /></label></div>
+            <div className="form-actions"><button className="secondary-btn" type="submit" disabled={busy || !selectedHandover || !editedPdfFile}>Upload edited version</button></div>
+          </form>
+          <div className="handover-evidence-list">
+            <h4>Saved files for selected handover</h4>
+            {!selectedHandover ? <p className="muted">Choose a handover to view its documents.</p> : evidenceLoading ? <p>Loading files…</p> : handoverEvidence.length ? handoverEvidence.map((item) => (
+              <p key={item.id}><strong>{item.caption || 'Handover evidence'}</strong> — {item.original_name} <span className="muted">({Math.ceil(item.file_size / 1024)} KB)</span>{' '}<a href={item.downloadUrl || item.url} target="_blank" rel="noreferrer" download>Download</a></p>
+            )) : <p className="muted">No files saved for this handover yet.</p>}
           </div>
         </section>
 
