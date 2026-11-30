@@ -186,13 +186,19 @@ test('tenant history view is scoped to the verified tenant and lease', async (t)
       id: ENTRY_ID, property_id: PROPERTY_ID, tenant_id: TENANT_ID, lease_id: LEASE_ID,
       entry_type: 'Lease Compliance', event_date: '2026-11-30', summary: 'Lease reminder',
       details: 'Reminder delivered.', resolution_status: 'Resolved', resolution_notes: '',
+    }, {
+      id: '88888888-8888-8888-8888-888888888888', property_id: PROPERTY_ID, tenant_id: TENANT_ID,
+      lease_id: '99999999-9999-9999-9999-999999999999', entry_type: 'Communication',
+      event_date: '2025-11-30', summary: 'Prior lease message', details: 'Historical record.',
+      resolution_status: 'Resolved', resolution_notes: '',
     }],
   });
   await withServer(t, makeApp(client), async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/tenant-history/tenant/101`);
     const body = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(body.entries.length, 1);
-    assert.equal(body.entries[0].id, ENTRY_ID);
+    assert.equal(body.entries.length, 2);
+    assert.ok(body.entries.some((entry) => entry.id === ENTRY_ID));
+    assert.ok(body.entries.some((entry) => entry.summary === 'Prior lease message'));
   });
 });
