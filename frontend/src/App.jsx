@@ -3,6 +3,7 @@ import { supabase, hasSupabase } from './supabaseClient';
 import FinancialManagement from './FinancialManagement.jsx';
 import BusinessIntelligence from './BusinessIntelligence.jsx';
 import DocumentArchive from './DocumentArchive.jsx';
+import PropertyPassport from './PropertyPassport.jsx';
 import ApprovalRequests from './ApprovalRequests.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
@@ -3760,6 +3761,7 @@ const handleLogin = async (event) => {
     ['payments', 'Payments'],
     ['financial', 'Financial Management'],
     ['businessIntelligence', 'Business Intelligence'],
+    ['propertyPassport', 'Property Passport'],
     ['documents', 'Document & Records'],
     ['paymentNotifications', 'Payment Notifications'],
     ['moveOutRequests', 'Move-out Requests'],
@@ -3768,9 +3770,9 @@ const handleLogin = async (event) => {
     ['reports', 'Reports'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'documents', 'maintenance', 'approvalRequests'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'documents', 'maintenance', 'approvalRequests'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
-    if (role === 'maintenance') return ['overview', 'units', 'maintenance'].includes(key);
+    if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
   });
 
@@ -5303,6 +5305,10 @@ const handleLogin = async (event) => {
 
             {activeTab === 'businessIntelligence' && role === 'admin' ? (
               <BusinessIntelligence requestJson={requestJson} dashboard={dashboard} />
+            ) : null}
+
+            {activeTab === 'propertyPassport' && ['admin', 'manager', 'maintenance'].includes(role) ? (
+              <PropertyPassport requestJson={requestJson} role={role} />
             ) : null}
 
             {activeTab === 'documents' && ['admin', 'manager'].includes(role) ? (
