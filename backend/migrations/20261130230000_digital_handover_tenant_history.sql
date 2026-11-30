@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS public.tenant_history_entries (
   resolution_notes text NOT NULL DEFAULT '' CHECK (char_length(resolution_notes) <= 2000),
   source_reference text NOT NULL DEFAULT '' CHECK (char_length(source_reference) <= 200),
   created_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  updated_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
   updated_at timestamptz NOT NULL DEFAULT now(),
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -108,6 +109,7 @@ BEGIN
         to_char(coalesce(NEW.reviewed_at, now()) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI "UTC"') ||
         ']: ' || NEW.reviewer_note
     ), 20000),
+    updated_by = NEW.reviewed_by,
     updated_at = now()
     WHERE id = NEW.history_entry_id;
   END IF;
