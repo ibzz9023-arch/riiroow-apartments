@@ -14,6 +14,7 @@ const dateLabel = (value) => {
   return Number.isNaN(date.getTime()) ? 'No due date' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(date);
 };
 const isOpen = (task) => !['Completed', 'Cancelled'].includes(task.status);
+const somaliaDate = (value) => value ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value)) : '';
 const blankForm = { title: '', description: '', dueDate: todayInSomalia(), priority: 'Medium', assignedTo: '' };
 
 export default function ManagerDailyPlanner({ requestJson, dashboard, user }) {
@@ -63,7 +64,7 @@ export default function ManagerDailyPlanner({ requestJson, dashboard, user }) {
     (dashboard?.leases || []).forEach((lease) => {
       const end = String(lease.endDate || '').slice(0, 10);
       const days = end ? Math.ceil((new Date(`${end}T12:00:00`) - new Date(`${today}T12:00:00`)) / 86400000) : null;
-      if (String(lease.status || '').toLowerCase() === 'active' && days !== null && days >= 0 && days <= 30) {
+      if (String(lease.status || '').toLowerCase() === 'active' && days !== null && days <= 30) {
         items.push({
           key: `lease-${lease.id}`,
           title: `Contact tenant about lease expiry — Unit ${lease.unitNumber || '—'}`,
@@ -93,7 +94,7 @@ export default function ManagerDailyPlanner({ requestJson, dashboard, user }) {
   const overdueTasks = activeTasks.filter((task) => task.due_date && task.due_date < today);
   const todayTasks = activeTasks.filter((task) => !task.due_date || task.due_date === today);
   const upcomingTasks = activeTasks.filter((task) => task.due_date && task.due_date > today);
-  const completedToday = tasks.filter((task) => task.status === 'Completed' && String(task.completed_at || '').slice(0, 10) === today).length;
+  const completedToday = tasks.filter((task) => task.status === 'Completed' && somaliaDate(task.completed_at) === today).length;
   const visibleTasks = tasks.filter((task) => {
     if (filter === 'Today') return isOpen(task) && (!task.due_date || task.due_date === today);
     if (filter === 'Upcoming') return isOpen(task) && task.due_date && task.due_date > today;
@@ -111,7 +112,13 @@ export default function ManagerDailyPlanner({ requestJson, dashboard, user }) {
     if (form.title.trim().length < 3) { setError('Enter a task title of at least 3 characters.'); return; }
     setSaving(true); setError(''); setNotice('');
     try {
-      const payload = { ...form, assignedTo: form.assignedTo || user?.id || '' };
+      const payload = {
+        title: form.title,
+        description: form.description,
+        dueDate: form.dueDate,
+        priority: form.priority,
+        ...(user?.role === 'Admin' ? { assignedTo: form.assignedTo || user?.id || '' } : {}),
+      };
       const saved = await requestRef.current(editingId ? `/api/manager/tasks/${encodeURIComponent(editingId)}` : '/api/manager/tasks', {
         method: editingId ? 'PATCH' : 'POST', body: payload,
       });
