@@ -22,7 +22,9 @@ export default function PropertyOperations({ requestJson }) {
   const [handoverForm, setHandoverForm] = useState(emptyHandover);
   const [historyForm, setHistoryForm] = useState(emptyHistory);
   const [selectedHandover, setSelectedHandover] = useState('');
-  const [evidenceFile, setEvidenceFile] = useState(null);
+  const [evidenceFiles, setEvidenceFiles] = useState([]);
+  const [handoverEvidence, setHandoverEvidence] = useState([]);
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -51,6 +53,17 @@ export default function PropertyOperations({ requestJson }) {
   useEffect(() => { void load(); }, [load]);
 
   const changeHandover = (field, value) => setHandoverForm((current) => ({ ...current, [field]: value }));
+
+  const loadEvidence = useCallback(async (handoverId) => {
+    if (!handoverId) { setHandoverEvidence([]); return; }
+    setEvidenceLoading(true);
+    try {
+      const result = await requestRef.current(`/api/handovers/${encodeURIComponent(handoverId)}/evidence`);
+      setHandoverEvidence(result.evidence || []);
+    } catch (evidenceError) { setError(evidenceError.message || 'Unable to load handover evidence.'); }
+    finally { setEvidenceLoading(false); }
+  }, []);
+  useEffect(() => { void loadEvidence(selectedHandover); }, [selectedHandover, loadEvidence]);
   const changeHistory = (field, value) => setHistoryForm((current) => ({ ...current, [field]: value }));
   const selectedLease = leases.find((item) => String(item.id) === String(handoverForm.leaseId));
   const selectedHistoryTenant = tenants.find((item) => String(item.id) === String(historyForm.tenantId));
@@ -90,14 +103,15 @@ export default function PropertyOperations({ requestJson }) {
 
   const uploadEvidence = async (event) => {
     event.preventDefault();
-    if (!selectedHandover || !evidenceFile) { setError('Select a saved handover and an evidence file.'); return; }
-    const form = new FormData(); form.append('files', evidenceFile);
+    if (!selectedHandover || !evidenceFiles.length) { setError('Select a saved handover and at least one evidence file.'); return; }
+    const form = new FormData(); evidenceFiles.forEach((file) => form.append('files', file));
     setBusy(true); setError(''); setNotice('');
     try {
       await requestJson(`/api/handovers/${encodeURIComponent(selectedHandover)}/evidence`, { method: 'POST', body: form });
-      setEvidenceFile(null);
+      setEvidenceFiles([]);
       const input = document.getElementById('handover-evidence-file'); if (input) input.value = '';
       setNotice('Evidence uploaded to private handover storage.');
+      await loadEvidence(selectedHandover);
     } catch (uploadError) { setError(uploadError.message || 'Unable to upload evidence.'); }
     finally { setBusy(false); }
   };
@@ -194,10 +208,16 @@ export default function PropertyOperations({ requestJson }) {
           <form className="crud-form" onSubmit={uploadEvidence}>
             <div className="form-grid">
               <label>Saved handover<select required value={selectedHandover} onChange={(e) => setSelectedHandover(e.target.value)}><option value="">Choose handover</option>{handovers.map((item) => <option key={item.id} value={item.id}>{unitName(item.unit_id)} — {item.handover_type} — {dateLabel(item.handover_date)}</option>)}</select></label>
-              <label>Evidence file<input id="handover-evidence-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setEvidenceFile(e.target.files?.[0] || null)} /></label>
+              <label>Evidence file<input id="handover-evidence-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(e) => setEvidenceFiles(Array.from(e.target.files || []))} /></label>
             </div>
-            <div className="form-actions"><button className="primary-btn" type="submit" disabled={busy || !selectedHandover || !evidenceFile}>Upload private evidence</button></div>
+            <div className="form-actions"><button className="primary-btn" type="submit" disabled={busy || !selectedHandover || !evidenceFiles.length}>Upload private evidence</button></div>
           </form>
+          <div className="handover-evidence-list">
+            <h4>Evidence for selected handover</h4>
+            {evidenceLoading ? <p>Loading evidence…</p> : handoverEvidence.length ? handoverEvidence.map((item) => (
+              <p key={item.id}><a href={item.url} target="_blank" rel="noreferrer">{item.original_name}</a> <span className="muted">({Math.ceil(item.file_size / 1024)} KB)</span></p>
+            )) : <p className="muted">No evidence uploaded for this handover yet.</p>}
+          </div>
         </section>
 
         <section className="panel">
@@ -230,7 +250,7 @@ export default function PropertyOperations({ requestJson }) {
 
         <section className="panel">
           <div className="panel-header"><div><p className="eyebrow">Payment punctuality</p><h3>Payment history (from existing ledger)</h3><p>Derived from existing due dates and paid dates; no payment records are changed and no overall score is calculated.</p></div></div>
-          {payments.length ? <div className="table-wrap"><table><thead><tr><th>Tenant</th><th>Due date</th><th>Paid date</th><th>Status</th><th>Timing</th></tr></thead><tbody>{payments.map((item, index) => <tr key={`${item.tenant_id}-${item.due_date}-${index}`}><td>{tenants.find((tenant) => String(tenant.id) === String(item.tenant_id))?.name || 'Tenant'}</td><td>{dateLabel(item.due_date)}</td><td>{dateLabel(item.paid_date)}</td><td>{item.status}</td><td>{paymentLabel(item)}</td></tr>)}</tbody></table></div> : <p className="muted">No payment timing records available.</p>}
+          {payments.length ? <div className="table-wrap"><table><thead><tr><th>Tenant</th><th>Due date</th><th>Paid date</th><th>Status</th><th>Verification</th><th>Timing</th></tr></thead><tbody>{payments.map((item, index) => <tr key={`${item.tenant_id}-${item.due_date}-${index}`}><td>{tenants.find((tenant) => String(tenant.id) === String(item.tenant_id))?.name || 'Tenant'}</td><td>{dateLabel(item.due_date)}</td><td>{dateLabel(item.paid_date)}</td><td>{item.status}</td><td>{item.recordBasis}</td><td>{paymentLabel(item)}</td></tr>)}</tbody></table></div> : <p className="muted">No payment timing records available.</p>}
         </section>
 
         <section className="panel">
