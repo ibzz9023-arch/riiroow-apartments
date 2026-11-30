@@ -46,6 +46,19 @@ const upload = multer({
   },
 });
 
+const parseEvidenceUpload = (req, res, next) => {
+  upload.array('files', 8)(req, res, (error) => {
+    if (!error) return next();
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'Each handover evidence file must not exceed 10 MB.' });
+    }
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_COUNT') {
+      return res.status(400).json({ error: 'Upload no more than eight evidence files at a time.' });
+    }
+    return res.status(400).json({ error: error.message || 'Invalid handover evidence upload.' });
+  });
+};
+
 const fileExtension = (mime) => ({
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf',
 }[mime] || 'bin');
@@ -189,7 +202,7 @@ export const createHandoverRouter = ({
     }
   });
 
-  router.post('/:handoverId/evidence', staff, upload.array('files', 8), async (req, res) => {
+  router.post('/:handoverId/evidence', staff, parseEvidenceUpload, async (req, res) => {
     const storedPaths = [];
     try {
       if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
