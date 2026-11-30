@@ -25,17 +25,21 @@ class InvalidSessionError extends Error {}
 const canonicalRole = (role) => ROLES.get(String(role || '').trim().toLowerCase()) || null;
 
 export const getSessionSecret = () => {
-  const encoded = process.env.SESSION_SECRET || '';
-  if (!/^[A-Za-z0-9_-]+$/.test(encoded)) {
+  const encoded = process.env.SESSION_SECRET || process.env.Riiroow__AUTH__SECRET || '';
+  if (!encoded || Buffer.byteLength(encoded, 'utf8') < 32) {
     throw new SessionConfigurationError();
   }
 
-  const secret = Buffer.from(encoded, 'base64url');
-  if (secret.length < 32 || secret.toString('base64url') !== encoded) {
-    throw new SessionConfigurationError();
+  // Preserve canonical base64url keys. For older deployments that stored a
+  // strong raw secret string, derive a fixed-length signing key from that value.
+  if (/^[A-Za-z0-9_-]+$/.test(encoded)) {
+    const decoded = Buffer.from(encoded, 'base64url');
+    if (decoded.length >= 32 && decoded.toString('base64url') === encoded) return decoded;
   }
-
-  return secret;
+  return crypto.createHash('sha256')
+    .update('riiroow-session-secret-v1:', 'utf8')
+    .update(encoded, 'utf8')
+    .digest();
 };
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
