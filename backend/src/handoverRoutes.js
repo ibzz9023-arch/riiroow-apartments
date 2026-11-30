@@ -390,6 +390,22 @@ export const createTenantHistoryRouter = ({
     }
   });
 
+  router.get('/tenant/:unitNumber', tenantSession, async (req, res) => {
+    try {
+      const access = req.tenantQrAccess;
+      const { data, error } = await client.from('tenant_history_entries')
+        .select('id, entry_type, event_date, summary, details, resolution_status, resolution_notes')
+        .eq('tenant_id', access.tenantId)
+        .or(`lease_id.is.null,lease_id.eq.${access.leaseId}`)
+        .order('event_date', { ascending: false }).limit(200);
+      if (error) throw error;
+      return res.json({ entries: data || [] });
+    } catch (error) {
+      console.error('Tenant self-history read failed:', error?.message || error);
+      return res.status(500).json({ error: 'Unable to load your documented history.' });
+    }
+  });
+
   router.post('/tenant/:unitNumber/corrections', tenantSession, async (req, res) => {
     try {
       const access = req.tenantQrAccess;
