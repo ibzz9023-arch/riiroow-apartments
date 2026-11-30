@@ -133,7 +133,34 @@ test('staff can create a draft handover linked to a matching lease and tenant', 
   });
 });
 
-test('tenant QR session reads only the linked lease handovers and receives temporary evidence links', async (t) => {
+test('manager completion records acknowledgement and locks the handover against later edits', async (t) => {
+  const client = createMockClient({
+    property_handovers: [{
+      id: HANDOVER_ID, property_id: PROPERTY_ID, lease_id: LEASE_ID, tenant_id: TENANT_ID,
+      unit_id: UNIT_ID, handover_type: 'Move-in', handover_date: '2026-11-30',
+      status: 'Draft', room_conditions: [], inventory: [], meter_readings: {},
+      keys_and_access_items: [], notes: '',
+    }],
+  });
+  await withServer(t, makeApp(client), async (baseUrl) => {
+    const complete = await fetch(`${baseUrl}/api/handovers/${HANDOVER_ID}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'Completed' }),
+    });
+    const completedBody = await complete.json();
+    assert.equal(complete.status, 200);
+    assert.equal(completedBody.status, 'Completed');
+    assert.ok(completedBody.manager_acknowledged_at);
+
+    const edit = await fetch(`${baseUrl}/api/handovers/${HANDOVER_ID}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notes: 'Attempt to alter a completed record.' }),
+    });
+    assert.equal(edit.status, 409);
+  });
+});
+
+test('tenant QR session reads tenant handovers and receives temporary evidence links', async (t) => {
   const client = createMockClient({
     property_handovers: [{
       id: HANDOVER_ID, property_id: PROPERTY_ID, lease_id: LEASE_ID, tenant_id: TENANT_ID,
