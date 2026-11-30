@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS public.tenant_history_entries (
   entry_type text NOT NULL CHECK (entry_type IN ('Lease Compliance', 'Documented Dispute', 'Communication', 'Other')),
   event_date date NOT NULL,
   summary text NOT NULL CHECK (char_length(trim(summary)) BETWEEN 1 AND 200),
-  details text NOT NULL DEFAULT '' CHECK (char_length(details) <= 8000),
+  details text NOT NULL DEFAULT '' CHECK (char_length(details) <= 20000),
   resolution_status text NOT NULL DEFAULT 'Open' CHECK (resolution_status IN ('Open', 'Resolved', 'Not Applicable')),
   resolution_notes text NOT NULL DEFAULT '' CHECK (char_length(resolution_notes) <= 2000),
   source_reference text NOT NULL DEFAULT '' CHECK (char_length(source_reference) <= 200),
@@ -101,13 +101,13 @@ AS $$
 BEGIN
   IF NEW.status = 'Accepted' AND OLD.status = 'Pending Review' THEN
     UPDATE public.tenant_history_entries
-    SET details = concat_ws(
+    SET details = left(concat_ws(
       E'\\n\\n',
       nullif(details, ''),
       '[Accepted tenant correction ' ||
         to_char(coalesce(NEW.reviewed_at, now()) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI "UTC"') ||
         ']: ' || NEW.reviewer_note
-    ),
+    ), 20000),
     updated_at = now()
     WHERE id = NEW.history_entry_id;
   END IF;
