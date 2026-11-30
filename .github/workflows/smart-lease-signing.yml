@@ -34,11 +34,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install backend dependencies from lockfile
-        run: npm ci --prefix backend --no-audit --no-fund
-      - name: Install frontend dependencies from lockfile
-        run: npm ci --prefix frontend --no-audit --no-fund
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci --no-audit --no-fund
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
       - name: Run backend tests
-        run: npm test --prefix backend
+        working-directory: backend
+        run: npm test
       - name: Build frontend
-        run: npm run build --prefix frontend
+        working-directory: frontend
+        run: npm run build
