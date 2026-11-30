@@ -389,7 +389,7 @@ export const createHandoverRouter = ({
       pdf.font('Helvetica-Bold').fontSize(9).fillColor('#222222')
         .text('TENANT', page.left, signatureTop, { width: signatureWidth });
       pdf.font('Helvetica-Bold').fontSize(9).fillColor('#222222')
-        .text('RI IROOW APARTMENTS MANAGEMENT', rightX, signatureTop, { width: signatureWidth });
+        .text('RIIROOW APARTMENTS MANAGEMENT', rightX, signatureTop, { width: signatureWidth });
       pdf.font('Helvetica').fontSize(8).fillColor('#222222')
         .text('Signature: __________________________________', page.left, signatureTop + 42, { width: signatureWidth });
       pdf.text('Name: ' + formatValue(tenant?.name), page.left, signatureTop + 62, { width: signatureWidth });
