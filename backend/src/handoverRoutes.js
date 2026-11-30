@@ -404,6 +404,7 @@ export const createTenantHistoryRouter = ({
       }
       if ('resolutionNotes' in body) updates.resolution_notes = clean(body.resolutionNotes, 2000);
       if (!Object.keys(updates).length) throw fail('No history changes were supplied.');
+      updates.updated_by = req.auth.sub;
       updates.updated_at = new Date().toISOString();
       const { data, error } = await client.from('tenant_history_entries').update(updates)
         .eq('id', req.params.entryId).eq('property_id', propertyId).select('*').maybeSingle();
