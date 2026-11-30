@@ -268,7 +268,7 @@ export const createHandoverRouter = ({
       const access = req.tenantQrAccess;
       const { data, error } = await client.from('property_handovers')
         .select('id, handover_type, handover_date, status, room_conditions, inventory, meter_readings, keys_and_access_items, notes, tenant_acknowledged_at, manager_acknowledged_at')
-        .eq('lease_id', access.leaseId).eq('tenant_id', access.tenantId)
+        .eq('property_id', access.propertyId).eq('tenant_id', access.tenantId)
         .order('created_at', { ascending: false }).limit(10);
       if (error) throw error;
       const ids = (data || []).map((item) => item.id);
@@ -299,7 +299,7 @@ export const createHandoverRouter = ({
       if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
       const { data, error } = await client.from('property_handovers')
         .update({ tenant_acknowledged_at: new Date().toISOString() })
-        .eq('id', req.params.handoverId).eq('lease_id', access.leaseId)
+        .eq('id', req.params.handoverId).eq('property_id', access.propertyId)
         .eq('tenant_id', access.tenantId).eq('status', 'Completed')
         .is('tenant_acknowledged_at', null)
         .select('id, tenant_acknowledged_at').maybeSingle();
@@ -443,7 +443,6 @@ export const createTenantHistoryRouter = ({
       const { data, error } = await client.from('tenant_history_entries')
         .select('id, entry_type, event_date, summary, details, resolution_status, resolution_notes')
         .eq('property_id', access.propertyId).eq('tenant_id', access.tenantId)
-        .or(`lease_id.is.null,lease_id.eq.${access.leaseId}`)
         .order('event_date', { ascending: false }).limit(200);
       if (error) throw error;
       return res.json({ entries: data || [] });
@@ -463,14 +462,14 @@ export const createTenantHistoryRouter = ({
         .select('id, property_id, tenant_id, lease_id').eq('id', req.body.historyEntryId)
         .eq('property_id', access.propertyId).eq('tenant_id', access.tenantId).maybeSingle();
       if (entryError) throw entryError;
-      if (!entry || (entry.lease_id && String(entry.lease_id) !== String(access.leaseId))) {
+      if (!entry) {
         throw fail('That history entry is not available in this tenant session.', 404);
       }
       const { data, error } = await client.from('tenant_history_correction_requests').insert([{
         property_id: entry.property_id,
         history_entry_id: entry.id,
         tenant_id: access.tenantId,
-        lease_id: access.leaseId,
+        lease_id: entry.lease_id,
         requested_correction: requestedCorrection,
       }]).select('id, status, submitted_at').single();
       if (error) throw error;
