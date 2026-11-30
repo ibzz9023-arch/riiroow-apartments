@@ -102,7 +102,7 @@ BEGIN
   IF NEW.status = 'Accepted' AND OLD.status = 'Pending Review' THEN
     UPDATE public.tenant_history_entries
     SET details = left(concat_ws(
-      E'\\n\\n',
+      chr(10) || chr(10),
       nullif(details, ''),
       '[Accepted tenant correction ' ||
         to_char(coalesce(NEW.reviewed_at, now()) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI "UTC"') ||
