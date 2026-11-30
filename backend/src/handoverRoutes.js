@@ -331,7 +331,7 @@ export const createTenantHistoryRouter = ({
         client.from('tenant_history_entries').select('*').eq('property_id', propertyId).order('event_date', { ascending: false }).limit(1000),
         client.from('tenants').select('id, name, unit_number').eq('property_id', propertyId).order('name'),
         client.from('tenant_history_correction_requests').select('*').eq('property_id', propertyId).eq('status', 'Pending Review').order('submitted_at', { ascending: false }),
-        client.from('payments').select('tenant_id, due_date, paid_date, status, verification_status, paid_amount, amount').eq('property_id', propertyId).eq('status', 'Paid').order('due_date', { ascending: false }).limit(5000),
+        client.from('payments').select('tenant_id, due_date, paid_date, status, verification_status').eq('property_id', propertyId).eq('status', 'Paid').order('due_date', { ascending: false }).limit(5000),
       ]);
       for (const result of [entriesResult, tenantsResult, correctionsResult, paymentsResult]) if (result.error) throw result.error;
       const names = new Map((tenantsResult.data || []).map((tenant) => [tenant.id, tenant.name]));
