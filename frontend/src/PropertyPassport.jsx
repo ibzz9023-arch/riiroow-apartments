@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './PropertyPassport.css';
 
 const assetCategories = ['HVAC', 'Plumbing', 'Electrical', 'Generator', 'Pump', 'Elevator', 'CCTV', 'Intercom', 'Fire Safety', 'Security', 'Appliance', 'Other'];
@@ -28,12 +28,14 @@ export default function PropertyPassport({ requestJson, role }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const requestJsonRef = useRef(requestJson);
+  useEffect(() => { requestJsonRef.current = requestJson; }, [requestJson]);
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const result = await requestJson('/api/property-passport');
+      const result = await requestJsonRef.current('/api/property-passport');
       setData({
         assets: Array.isArray(result.assets) ? result.assets : [],
         events: Array.isArray(result.events) ? result.events : [],
@@ -46,7 +48,7 @@ export default function PropertyPassport({ requestJson, role }) {
     } finally {
       setLoading(false);
     }
-  }, [requestJson]);
+  }, []);
 
   useEffect(() => { void loadRecords(); }, [loadRecords]);
 
