@@ -162,7 +162,7 @@ test('tenant QR session reads only the linked lease handovers and receives tempo
 test('tenant correction requests are bound to the verified tenant and property', async (t) => {
   const client = createMockClient({
     tenant_history_entries: [{
-      id: ENTRY_ID, property_id: PROPERTY_ID, tenant_id: TENANT_ID, lease_id: LEASE_ID,
+      id: ENTRY_ID, property_id: PROPERTY_ID, tenant_id: TENANT_ID, lease_id: '99999999-9999-9999-9999-999999999999',
       entry_type: 'Communication', event_date: '2026-11-30', summary: 'Inspection notice', details: '',
     }],
   });
@@ -177,6 +177,7 @@ test('tenant correction requests are bound to the verified tenant and property',
     assert.equal(body.request.status, 'Pending Review');
     assert.equal(client.rows.tenant_history_correction_requests[0].property_id, PROPERTY_ID);
     assert.equal(client.rows.tenant_history_correction_requests[0].tenant_id, TENANT_ID);
+    assert.equal(client.rows.tenant_history_correction_requests[0].lease_id, '99999999-9999-9999-9999-999999999999');
   });
 });
 
