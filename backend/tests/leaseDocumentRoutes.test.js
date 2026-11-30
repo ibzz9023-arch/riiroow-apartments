@@ -600,7 +600,7 @@ test('lease document list is restricted to the requested lease', async () => {
   assert.equal(result.access.enabled, false);
 });
 
-test('Manager can permanently delete manually uploaded and signed lease PDFs', async () => {
+test('Admin can permanently delete manually uploaded and signed lease PDFs', async () => {
   for (const documentType of ['manual', 'signed_lease']) {
     const id = crypto.randomUUID();
     const storagePath = `${leaseId}/${id}.pdf`;
@@ -617,7 +617,7 @@ test('Manager can permanently delete manually uploaded and signed lease PDFs', a
 
     const response = await request(`/api/leases/${leaseId}/documents/${id}/file`, {
       method: 'DELETE',
-      token: tokenFor(managerId, 'Manager'),
+      token: tokenFor(adminId, 'Admin'),
     });
 
     assert.equal(response.status, 200);
@@ -625,6 +625,25 @@ test('Manager can permanently delete manually uploaded and signed lease PDFs', a
     assert.equal(state.documents.some((item) => item.id === id), false);
     assert.equal(state.objects.has(storagePath), false);
   }
+});
+
+test('Manager cannot delete lease documents', async () => {
+  const id = crypto.randomUUID();
+  const storagePath = `${leaseId}/${id}.pdf`;
+  state.documents.push({
+    id, lease_id: leaseId, original_name: 'manager-protected.pdf', storage_path: storagePath,
+    mime_type: 'application/pdf', file_size: validPdf.length, document_type: 'manual',
+  });
+  state.objects.set(storagePath, { buffer: Buffer.from(validPdf), contentType: 'application/pdf' });
+
+  const response = await request(`/api/leases/${leaseId}/documents/${id}/file`, {
+    method: 'DELETE',
+    token: tokenFor(managerId, 'Manager'),
+  });
+
+  assert.equal(response.status, 403);
+  assert.equal(state.documents.some((item) => item.id === id), true);
+  assert.equal(state.objects.has(storagePath), true);
 });
 
 test('Accountant cannot delete lease documents', async () => {
