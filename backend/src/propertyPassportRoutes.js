@@ -161,8 +161,9 @@ export const createPropertyPassportRouter = ({
       if ('warrantyExpiresOn' in body) updates.warranty_expires_on = optionalDate(body.warrantyExpiresOn);
       if ('unitId' in body) updates.unit_id = (await ensureUnit(client, propertyId, body.unitId || null))?.id || null;
       if (!Object.keys(updates).length) return res.status(400).json({ error: 'No asset changes were supplied.' });
-      if (updates.asset_name === '' || (updates.category && !ASSET_CATEGORIES.includes(updates.category)) ||
-          (updates.status && !ASSET_STATUSES.includes(updates.status)) ||
+      if ((Object.prototype.hasOwnProperty.call(updates, 'asset_name') && !updates.asset_name) ||
+          (Object.prototype.hasOwnProperty.call(updates, 'category') && !ASSET_CATEGORIES.includes(updates.category)) ||
+          (Object.prototype.hasOwnProperty.call(updates, 'status') && !ASSET_STATUSES.includes(updates.status)) ||
           (Object.prototype.hasOwnProperty.call(updates, 'installed_on') && updates.installed_on === undefined) ||
           (Object.prototype.hasOwnProperty.call(updates, 'warranty_expires_on') && updates.warranty_expires_on === undefined)) {
         return res.status(400).json({ error: 'One or more asset fields are invalid.' });
