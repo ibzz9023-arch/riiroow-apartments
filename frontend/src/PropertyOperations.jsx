@@ -22,6 +22,7 @@ export default function PropertyOperations({ requestJson }) {
   const [handoverForm, setHandoverForm] = useState(emptyHandover);
   const [historyForm, setHistoryForm] = useState(emptyHistory);
   const [selectedHandover, setSelectedHandover] = useState('');
+  const [editingHandoverId, setEditingHandoverId] = useState('');
   const [evidenceFiles, setEvidenceFiles] = useState([]);
   const [handoverEvidence, setHandoverEvidence] = useState([]);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
@@ -74,6 +75,25 @@ export default function PropertyOperations({ requestJson }) {
     setHandoverForm((current) => ({ ...current, leaseId, tenantId: lease?.tenant_id || '', unitId: lease?.unit_id || '' }));
   };
 
+  const beginEditHandover = (item) => {
+    setEditingHandoverId(item.id);
+    setSelectedHandover(item.id);
+    setHandoverForm({
+      handoverType: item.handover_type,
+      leaseId: item.lease_id,
+      tenantId: item.tenant_id,
+      unitId: item.unit_id,
+      handoverDate: item.handover_date,
+      roomText: (item.room_conditions || []).map((entry) => [entry.room, entry.condition, entry.notes].join(' | ')).join('\\n'),
+      inventoryText: (item.inventory || []).map((entry) => [entry.item, entry.condition, entry.notes].join(' | ')).join('\\n'),
+      keysText: (item.keys_and_access_items || []).map((entry) => [entry.item, entry.quantity, entry.notes].join(' | ')).join('\\n'),
+      waterReading: item.meter_readings?.water ?? '',
+      electricityReading: item.meter_readings?.electricity ?? '',
+      notes: item.notes || '',
+    });
+    setSection('handovers');
+  };
+
   const saveHandover = async (event) => {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
@@ -84,18 +104,22 @@ export default function PropertyOperations({ requestJson }) {
         water: handoverForm.waterReading === '' ? null : Number(handoverForm.waterReading),
         electricity: handoverForm.electricityReading === '' ? null : Number(handoverForm.electricityReading),
       };
-      const saved = await requestJson('/api/handovers', {
-        method: 'POST',
-        body: {
-          handoverType: handoverForm.handoverType, leaseId: handoverForm.leaseId,
-          tenantId: handoverForm.tenantId, unitId: handoverForm.unitId,
-          handoverDate: handoverForm.handoverDate, roomConditions, inventory,
-          keysAndAccessItems, meterReadings, notes: handoverForm.notes,
-        },
-      });
+      const payload = { roomConditions, inventory, keysAndAccessItems, meterReadings, notes: handoverForm.notes };
+      const saved = editingHandoverId
+        ? await requestJson(`/api/handovers/${encodeURIComponent(editingHandoverId)}`, { method: 'PATCH', body: payload })
+        : await requestJson('/api/handovers', {
+            method: 'POST',
+            body: {
+              ...payload,
+              handoverType: handoverForm.handoverType, leaseId: handoverForm.leaseId,
+              tenantId: handoverForm.tenantId, unitId: handoverForm.unitId,
+              handoverDate: handoverForm.handoverDate,
+            },
+          });
       setSelectedHandover(saved.id);
+      setEditingHandoverId('');
       setHandoverForm(emptyHandover);
-      setNotice('Handover draft saved. Upload evidence and complete it after review.');
+      setNotice(editingHandoverId ? 'Handover draft updated.' : 'Handover draft saved. Upload evidence and complete it after review.');
       await load();
     } catch (saveError) { setError(saveError.message || 'Unable to save handover.'); }
     finally { setBusy(false); }
@@ -187,9 +211,9 @@ export default function PropertyOperations({ requestJson }) {
           <div className="panel-header"><div><p className="eyebrow">Move-in / move-out</p><h3>Create apartment handover</h3><p>Record the actual condition at the handover date. A move-out record does not terminate a lease.</p></div></div>
           <form className="crud-form" onSubmit={saveHandover}>
             <div className="form-grid">
-              <label>Handover type<select value={handoverForm.handoverType} onChange={(e) => changeHandover('handoverType', e.target.value)}><option>Move-in</option><option>Move-out</option></select></label>
-              <label>Date<input type="date" required value={handoverForm.handoverDate} onChange={(e) => changeHandover('handoverDate', e.target.value)} /></label>
-              <label className="full-span">Lease<select required value={handoverForm.leaseId} onChange={(e) => chooseLease(e.target.value)}><option value="">Choose a lease</option>{leases.map((lease) => <option key={lease.id} value={lease.id}>Unit {lease.unit_number} — {tenants.find((tenant) => String(tenant.id) === String(lease.tenant_id))?.name || 'Tenant'} ({lease.status})</option>)}</select></label>
+              <label>Handover type<select disabled={Boolean(editingHandoverId)} value={handoverForm.handoverType} onChange={(e) => changeHandover('handoverType', e.target.value)}><option>Move-in</option><option>Move-out</option></select></label>
+              <label>Date<input type="date" required disabled={Boolean(editingHandoverId)} value={handoverForm.handoverDate} onChange={(e) => changeHandover('handoverDate', e.target.value)} /></label>
+              <label className="full-span">Lease<select required disabled={Boolean(editingHandoverId)} value={handoverForm.leaseId} onChange={(e) => chooseLease(e.target.value)}><option value="">Choose a lease</option>{leases.map((lease) => <option key={lease.id} value={lease.id}>Unit {lease.unit_number} — {tenants.find((tenant) => String(tenant.id) === String(lease.tenant_id))?.name || 'Tenant'} ({lease.status})</option>)}</select></label>
               <label>Tenant<input readOnly value={tenants.find((tenant) => String(tenant.id) === String(handoverForm.tenantId))?.name || ''} /></label>
               <label>Apartment<input readOnly value={unitName(handoverForm.unitId, selectedLease?.unit_number)} /></label>
               <label>Water meter reading<input type="number" min="0" step="0.001" value={handoverForm.waterReading} onChange={(e) => changeHandover('waterReading', e.target.value)} /></label>
@@ -199,7 +223,7 @@ export default function PropertyOperations({ requestJson }) {
               <label className="full-span">Keys / access items (one per line: Item | Quantity | Notes)<textarea rows="2" value={handoverForm.keysText} onChange={(e) => changeHandover('keysText', e.target.value)} /></label>
               <label className="full-span">Additional notes<textarea rows="3" maxLength="5000" value={handoverForm.notes} onChange={(e) => changeHandover('notes', e.target.value)} /></label>
             </div>
-            <div className="form-actions"><button className="primary-btn" type="submit" disabled={busy || !handoverForm.leaseId}>{busy ? 'Saving…' : 'Save handover draft'}</button></div>
+            <div className="form-actions"><button className="primary-btn" type="submit" disabled={busy || !handoverForm.leaseId}>{busy ? 'Saving…' : editingHandoverId ? 'Save draft changes' : 'Save handover draft'}</button>{editingHandoverId ? <button className="secondary-btn" type="button" disabled={busy} onClick={() => { setEditingHandoverId(''); setHandoverForm(emptyHandover); }}>Cancel edit</button> : null}</div>
           </form>
         </section>
 
@@ -222,7 +246,7 @@ export default function PropertyOperations({ requestJson }) {
 
         <section className="panel">
           <div className="panel-header"><div><p className="eyebrow">Saved records</p><h3>Handover history</h3></div></div>
-          {loading ? <p>Loading handovers…</p> : handovers.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Unit</th><th>Tenant</th><th>Type</th><th>Status</th><th>Tenant acknowledgement</th><th>Action</th></tr></thead><tbody>{handovers.map((item) => <tr key={item.id}><td>{dateLabel(item.handover_date)}</td><td>{unitName(item.unit_id)}</td><td>{item.tenant_name}</td><td>{item.handover_type}</td><td>{item.status}</td><td>{item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</td><td>{item.status === 'Draft' ? <button type="button" className="small-btn" disabled={busy} onClick={() => void completeHandover(item)}>Complete</button> : '—'}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No handovers recorded</strong><p>Create a move-in or move-out handover when an apartment changes occupancy.</p></div>}
+          {loading ? <p>Loading handovers…</p> : handovers.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Unit</th><th>Tenant</th><th>Type</th><th>Status</th><th>Tenant acknowledgement</th><th>Action</th></tr></thead><tbody>{handovers.map((item) => <tr key={item.id}><td>{dateLabel(item.handover_date)}</td><td>{unitName(item.unit_id)}</td><td>{item.tenant_name}</td><td>{item.handover_type}</td><td>{item.status}</td><td>{item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</td><td>{item.status === 'Draft' ? <div className="action-cell"><button type="button" className="small-btn" disabled={busy} onClick={() => beginEditHandover(item)}>Edit draft</button><button type="button" className="small-btn" disabled={busy} onClick={() => void completeHandover(item)}>Complete</button></div> : '—'}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No handovers recorded</strong><p>Create a move-in or move-out handover when an apartment changes occupancy.</p></div>}
         </section>
       </> : <>
         <section className="panel">
