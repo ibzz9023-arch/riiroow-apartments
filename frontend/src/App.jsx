@@ -7,6 +7,7 @@ import PropertyPassport from './PropertyPassport.jsx';
 import PropertyOperations from './PropertyOperations.jsx';
 import TenantHandoverPortal from './TenantHandoverPortal.jsx';
 import ApprovalRequests from './ApprovalRequests.jsx';
+import ManagerDailyPlanner from './ManagerDailyPlanner.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
 import LeaseDocumentEditor from './LeaseDocumentEditor.jsx';
@@ -3791,11 +3792,12 @@ const handleLogin = async (event) => {
     ['paymentNotifications', 'Payment Notifications'],
     ['moveOutRequests', 'Move-out Requests'],
     ['approvalRequests', 'Approval Requests'],
+    ['managerTasks', 'Manager Workspace'],
     ['maintenance', 'Maintenance'],
     ['reports', 'Reports'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'maintenance', 'approvalRequests'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'maintenance', 'approvalRequests', 'managerTasks'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
     if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
@@ -4021,6 +4023,8 @@ const handleLogin = async (event) => {
 
         {loading ? <DashboardLoading /> : (
           <>
+            {activeTab === 'managerTasks' ? <ManagerDailyPlanner requestJson={requestJson} dashboard={dashboard} user={user} /> : null}
+
             {activeTab === 'overview' ? (
               <>
                 <section className="stats-grid">
