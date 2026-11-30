@@ -1,0 +1,243 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import './PropertyOperations.css';
+
+const today = () => new Date().toISOString().slice(0, 10);
+const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
+const emptyHandover = { handoverType: 'Move-in', leaseId: '', tenantId: '', unitId: '', handoverDate: today(), roomText: 'Living room | Good |\nKitchen | Good |\nBedroom | Good |\nBathroom | Good |', inventoryText: '', keysText: '', waterReading: '', electricityReading: '', notes: '' };
+const emptyHistory = { tenantId: '', leaseId: '', entryType: 'Lease Compliance', eventDate: today(), summary: '', details: '', resolutionStatus: 'Open', resolutionNotes: '', sourceReference: '' };
+const linesToItems = (value, fields) => String(value || '').split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+  const parts = line.split('|').map((part) => part.trim());
+  return Object.fromEntries(fields.map((field, index) => [field, parts[index] || '']));
+});
+
+export default function PropertyOperations({ requestJson }) {
+  const [section, setSection] = useState('handovers');
+  const [handovers, setHandovers] = useState([]);
+  const [units, setUnits] = useState([]);
+  const [tenants, setTenants] = useState([]);
+  const [leases, setLeases] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [corrections, setCorrections] = useState([]);
+  const [handoverForm, setHandoverForm] = useState(emptyHandover);
+  const [historyForm, setHistoryForm] = useState(emptyHistory);
+  const [selectedHandover, setSelectedHandover] = useState('');
+  const [evidenceFile, setEvidenceFile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const requestRef = useRef(requestJson);
+  useEffect(() => { requestRef.current = requestJson; }, [requestJson]);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const [handoverData, historyData] = await Promise.all([
+        requestRef.current('/api/handovers'),
+        requestRef.current('/api/tenant-history'),
+      ]);
+      setHandovers(handoverData.handovers || []);
+      setUnits(handoverData.units || []);
+      setTenants(historyData.tenants || handoverData.tenants || []);
+      setLeases(handoverData.leases || []);
+      setHistory(historyData.entries || []);
+      setPayments(historyData.paymentHistory || []);
+      setCorrections(historyData.correctionRequests || []);
+    } catch (loadError) {
+      setError(loadError.message || 'Unable to load property operations.');
+    } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const changeHandover = (field, value) => setHandoverForm((current) => ({ ...current, [field]: value }));
+  const changeHistory = (field, value) => setHistoryForm((current) => ({ ...current, [field]: value }));
+  const selectedLease = leases.find((item) => String(item.id) === String(handoverForm.leaseId));
+  const selectedHistoryTenant = tenants.find((item) => String(item.id) === String(historyForm.tenantId));
+  const availableHistoryLeases = leases.filter((item) => String(item.tenant_id) === String(historyForm.tenantId));
+
+  const chooseLease = (leaseId) => {
+    const lease = leases.find((item) => String(item.id) === String(leaseId));
+    setHandoverForm((current) => ({ ...current, leaseId, tenantId: lease?.tenant_id || '', unitId: lease?.unit_id || '' }));
+  };
+
+  const saveHandover = async (event) => {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    try {
+      const roomConditions = linesToItems(handoverForm.roomText, ['room', 'condition', 'notes']);
+      const inventory = linesToItems(handoverForm.inventoryText, ['item', 'condition', 'notes']);
+      const keysAndAccessItems = linesToItems(handoverForm.keysText, ['item', 'quantity', 'notes']);
+      const meterReadings = {
+        water: handoverForm.waterReading === '' ? null : Number(handoverForm.waterReading),
+        electricity: handoverForm.electricityReading === '' ? null : Number(handoverForm.electricityReading),
+      };
+      const saved = await requestJson('/api/handovers', {
+        method: 'POST',
+        body: {
+          handoverType: handoverForm.handoverType, leaseId: handoverForm.leaseId,
+          tenantId: handoverForm.tenantId, unitId: handoverForm.unitId,
+          handoverDate: handoverForm.handoverDate, roomConditions, inventory,
+          keysAndAccessItems, meterReadings, notes: handoverForm.notes,
+        },
+      });
+      setSelectedHandover(saved.id);
+      setHandoverForm(emptyHandover);
+      setNotice('Handover draft saved. Upload evidence and complete it after review.');
+      await load();
+    } catch (saveError) { setError(saveError.message || 'Unable to save handover.'); }
+    finally { setBusy(false); }
+  };
+
+  const uploadEvidence = async (event) => {
+    event.preventDefault();
+    if (!selectedHandover || !evidenceFile) { setError('Select a saved handover and an evidence file.'); return; }
+    const form = new FormData(); form.append('files', evidenceFile);
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson(`/api/handovers/${encodeURIComponent(selectedHandover)}/evidence`, { method: 'POST', body: form });
+      setEvidenceFile(null);
+      const input = document.getElementById('handover-evidence-file'); if (input) input.value = '';
+      setNotice('Evidence uploaded to private handover storage.');
+    } catch (uploadError) { setError(uploadError.message || 'Unable to upload evidence.'); }
+    finally { setBusy(false); }
+  };
+
+  const completeHandover = async (item) => {
+    if (!window.confirm('Mark this handover as completed? This records the manager acknowledgement. The tenant can acknowledge it separately through their verified QR session.')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson(`/api/handovers/${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { status: 'Completed' } });
+      setNotice('Handover completed. Tenant acknowledgement remains separate.');
+      await load();
+    } catch (saveError) { setError(saveError.message || 'Unable to complete handover.'); }
+    finally { setBusy(false); }
+  };
+
+  const saveHistory = async (event) => {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson('/api/tenant-history', {
+        method: 'POST',
+        body: {
+          tenantId: historyForm.tenantId, leaseId: historyForm.leaseId || null,
+          entryType: historyForm.entryType, eventDate: historyForm.eventDate,
+          summary: historyForm.summary, details: historyForm.details,
+          resolutionStatus: historyForm.resolutionStatus,
+          resolutionNotes: historyForm.resolutionNotes, sourceReference: historyForm.sourceReference,
+        },
+      });
+      setHistoryForm(emptyHistory);
+      setNotice('Factual tenant history entry recorded.');
+      await load();
+    } catch (saveError) { setError(saveError.message || 'Unable to save tenant history.'); }
+    finally { setBusy(false); }
+  };
+
+  const reviewCorrection = async (item, status) => {
+    const reviewerNote = window.prompt(status === 'Accepted' ? 'Add a note describing the correction made to the record:' : 'Explain why the correction request was not accepted:');
+    if (reviewerNote === null) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson(`/api/tenant-history/corrections/${encodeURIComponent(item.id)}`, {
+        method: 'PATCH', body: { status, reviewerNote },
+      });
+      setNotice(`Tenant correction request ${status.toLowerCase()}.`);
+      await load();
+    } catch (reviewError) { setError(reviewError.message || 'Unable to review correction request.'); }
+    finally { setBusy(false); }
+  };
+
+  const unitName = (id, number) => {
+    const unit = units.find((item) => String(item.id) === String(id));
+    return unit ? `Unit ${unit.unit_number}` : number ? `Unit ${number}` : '—';
+  };
+  const paymentLabel = (item) => item.paid_date ? (item.paid_date <= item.due_date ? 'On time / early' : 'Paid late') : 'No paid date recorded';
+
+  return (
+    <div className="property-operations">
+      <section className="panel">
+        <div className="panel-header">
+          <div><p className="eyebrow">Property operations</p><h2>Handover & Tenant History</h2><p>Document apartment condition and maintain factual, reviewable tenant records.</p></div>
+          <button className="secondary-btn" type="button" onClick={() => void load()} disabled={loading || busy}>Refresh</button>
+        </div>
+        {error ? <p className="error-text" role="alert">{error}</p> : null}
+        {notice ? <p className="success-text" role="status">{notice}</p> : null}
+        <div className="operations-tabs">
+          <button type="button" className={section === 'handovers' ? 'active' : ''} onClick={() => setSection('handovers')}>Digital Handover</button>
+          <button type="button" className={section === 'history' ? 'active' : ''} onClick={() => setSection('history')}>Tenant History</button>
+        </div>
+      </section>
+
+      {section === 'handovers' ? <>
+        <section className="panel">
+          <div className="panel-header"><div><p className="eyebrow">Move-in / move-out</p><h3>Create apartment handover</h3><p>Record the actual condition at the handover date. A move-out record does not terminate a lease.</p></div></div>
+          <form className="crud-form" onSubmit={saveHandover}>
+            <div className="form-grid">
+              <label>Handover type<select value={handoverForm.handoverType} onChange={(e) => changeHandover('handoverType', e.target.value)}><option>Move-in</option><option>Move-out</option></select></label>
+              <label>Date<input type="date" required value={handoverForm.handoverDate} onChange={(e) => changeHandover('handoverDate', e.target.value)} /></label>
+              <label className="full-span">Lease<select required value={handoverForm.leaseId} onChange={(e) => chooseLease(e.target.value)}><option value="">Choose a lease</option>{leases.map((lease) => <option key={lease.id} value={lease.id}>Unit {lease.unit_number} — {tenants.find((tenant) => String(tenant.id) === String(lease.tenant_id))?.name || 'Tenant'} ({lease.status})</option>)}</select></label>
+              <label>Tenant<input readOnly value={tenants.find((tenant) => String(tenant.id) === String(handoverForm.tenantId))?.name || ''} /></label>
+              <label>Apartment<input readOnly value={unitName(handoverForm.unitId, selectedLease?.unit_number)} /></label>
+              <label>Water meter reading<input type="number" min="0" step="0.001" value={handoverForm.waterReading} onChange={(e) => changeHandover('waterReading', e.target.value)} /></label>
+              <label>Electricity meter reading<input type="number" min="0" step="0.001" value={handoverForm.electricityReading} onChange={(e) => changeHandover('electricityReading', e.target.value)} /></label>
+              <label className="full-span">Room condition (one room per line: Room | Condition | Notes)<textarea rows="5" value={handoverForm.roomText} onChange={(e) => changeHandover('roomText', e.target.value)} /></label>
+              <label className="full-span">Inventory (one item per line: Item | Condition | Notes)<textarea rows="3" value={handoverForm.inventoryText} onChange={(e) => changeHandover('inventoryText', e.target.value)} /></label>
+              <label className="full-span">Keys / access items (one per line: Item | Quantity | Notes)<textarea rows="2" value={handoverForm.keysText} onChange={(e) => changeHandover('keysText', e.target.value)} /></label>
+              <label className="full-span">Additional notes<textarea rows="3" maxLength="5000" value={handoverForm.notes} onChange={(e) => changeHandover('notes', e.target.value)} /></label>
+            </div>
+            <div className="form-actions"><button className="primary-btn" type="submit" disabled={busy || !handoverForm.leaseId}>{busy ? 'Saving…' : 'Save handover draft'}</button></div>
+          </form>
+        </section>
+
+        <section className="panel">
+          <div className="panel-header"><div><p className="eyebrow">Private evidence</p><h3>Upload handover photos or documents</h3><p>JPG, PNG, WebP or PDF; maximum 10 MB per file. Links are private and time-limited.</p></div></div>
+          <form className="crud-form" onSubmit={uploadEvidence}>
+            <div className="form-grid">
+              <label>Saved handover<select required value={selectedHandover} onChange={(e) => setSelectedHandover(e.target.value)}><option value="">Choose handover</option>{handovers.map((item) => <option key={item.id} value={item.id}>{unitName(item.unit_id)} — {item.handover_type} — {dateLabel(item.handover_date)}</option>)}</select></label>
+              <label>Evidence file<input id="handover-evidence-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setEvidenceFile(e.target.files?.[0] || null)} /></label>
+            </div>
+            <div className="form-actions"><button className="primary-btn" type="submit" disabled={busy || !selectedHandover || !evidenceFile}>Upload private evidence</button></div>
+          </form>
+        </section>
+
+        <section className="panel">
+          <div className="panel-header"><div><p className="eyebrow">Saved records</p><h3>Handover history</h3></div></div>
+          {loading ? <p>Loading handovers…</p> : handovers.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Unit</th><th>Tenant</th><th>Type</th><th>Status</th><th>Tenant acknowledgement</th><th>Action</th></tr></thead><tbody>{handovers.map((item) => <tr key={item.id}><td>{dateLabel(item.handover_date)}</td><td>{unitName(item.unit_id)}</td><td>{item.tenant_name}</td><td>{item.handover_type}</td><td>{item.status}</td><td>{item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</td><td>{item.status === 'Draft' ? <button type="button" className="small-btn" disabled={busy} onClick={() => void completeHandover(item)}>Complete</button> : '—'}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No handovers recorded</strong><p>Create a move-in or move-out handover when an apartment changes occupancy.</p></div>}
+        </section>
+      </> : <>
+        <section className="panel">
+          <div className="panel-header"><div><p className="eyebrow">Documented events</p><h3>Record factual tenant history</h3><p>Do not use subjective scores or unsupported allegations. Keep evidence and resolution notes.</p></div></div>
+          <form className="crud-form" onSubmit={saveHistory}>
+            <div className="form-grid">
+              <label>Tenant<select required value={historyForm.tenantId} onChange={(e) => setHistoryForm((current) => ({ ...current, tenantId: e.target.value, leaseId: '' }))}><option value="">Choose tenant</option>{tenants.map((item) => <option key={item.id} value={item.id}>{item.name} — {unitName(item.unit_id, item.unit_number)}</option>)}</select></label>
+              <label>Related lease (optional)<select value={historyForm.leaseId} onChange={(e) => changeHistory('leaseId', e.target.value)}><option value="">No specific lease</option>{availableHistoryLeases.map((item) => <option key={item.id} value={item.id}>Unit {item.unit_number} — {dateLabel(item.start_date)}</option>)}</select></label>
+              <label>Entry type<select value={historyForm.entryType} onChange={(e) => changeHistory('entryType', e.target.value)}><option>Lease Compliance</option><option>Documented Dispute</option><option>Communication</option><option>Other</option></select></label>
+              <label>Event date<input type="date" required value={historyForm.eventDate} onChange={(e) => changeHistory('eventDate', e.target.value)} /></label>
+              <label className="full-span">Factual summary<input required maxLength="200" value={historyForm.summary} onChange={(e) => changeHistory('summary', e.target.value)} /></label>
+              <label className="full-span">Details / evidence reference<textarea rows="3" maxLength="4000" value={historyForm.details} onChange={(e) => changeHistory('details', e.target.value)} /></label>
+              <label>Resolution status<select value={historyForm.resolutionStatus} onChange={(e) => changeHistory('resolutionStatus', e.target.value)}><option>Open</option><option>Resolved</option><option>Not Applicable</option></select></label>
+              <label>Source reference<input maxLength="200" placeholder="e.g. document ID or case reference" value={historyForm.sourceReference} onChange={(e) => changeHistory('sourceReference', e.target.value)} /></label>
+              <label className="full-span">Resolution notes<textarea rows="2" maxLength="2000" value={historyForm.resolutionNotes} onChange={(e) => changeHistory('resolutionNotes', e.target.value)} /></label>
+            </div>
+            <div className="form-actions"><button className="primary-btn" type="submit" disabled={busy || !selectedHistoryTenant}>{busy ? 'Saving…' : 'Record tenant history'}</button></div>
+          </form>
+        </section>
+
+        <section className="panel">
+          <div className="panel-header"><div><p className="eyebrow">Tenant correction process</p><h3>Correction requests awaiting review</h3></div></div>
+          {corrections.length ? <div className="table-wrap"><table><thead><tr><th>Tenant</th><th>Requested correction</th><th>Submitted</th><th>Action</th></tr></thead><tbody>{corrections.map((item) => <tr key={item.id}><td>{item.tenant_name}</td><td>{item.requested_correction}</td><td>{dateLabel(item.submitted_at)}</td><td className="action-cell"><button className="small-btn" disabled={busy} onClick={() => void reviewCorrection(item, 'Accepted')}>Accept</button><button className="small-btn" disabled={busy} onClick={() => void reviewCorrection(item, 'Rejected')}>Reject</button></td></tr>)}</tbody></table></div> : <p className="muted">No correction requests are awaiting review.</p>}
+        </section>
+
+        <section className="panel">
+          <div className="panel-header"><div><p className="eyebrow">Payment punctuality</p><h3>Payment history (from existing ledger)</h3><p>Derived from existing due dates and paid dates; no payment records are changed and no overall score is calculated.</p></div></div>
+          {payments.length ? <div className="table-wrap"><table><thead><tr><th>Tenant</th><th>Due date</th><th>Paid date</th><th>Status</th><th>Timing</th></tr></thead><tbody>{payments.map((item, index) => <tr key={`${item.tenant_id}-${item.due_date}-${index}`}><td>{tenants.find((tenant) => String(tenant.id) === String(item.tenant_id))?.name || 'Tenant'}</td><td>{dateLabel(item.due_date)}</td><td>{dateLabel(item.paid_date)}</td><td>{item.status}</td><td>{paymentLabel(item)}</td></tr>)}</tbody></table></div> : <p className="muted">No payment timing records available.</p>}
+        </section>
+
+        <section className="panel">
+          <div className="panel-header"><div><p className="eyebrow">Tenant record</p><h3>Documented history entries</h3></div></div>
+          {history.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Tenant</th><th>Type</th><th>Summary</th><th>Resolution</th></tr></thead><tbody>{history.map((item) => <tr key={item.id}><td>{dateLabel(item.event_date)}</td><td>{item.tenant_name}</td><td>{item.entry_type}</td><td><strong>{item.summary}</strong><br /><span className="muted">{item.details}</span></td><td>{item.resolution_status}<br /><span className="muted">{item.resolution_notes}</span></td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No documented tenant history</strong><p>Entries appear here when a factual event is recorded.</p></div>}
+        </section>
+      </>}
+    </div>
+  );
+}
