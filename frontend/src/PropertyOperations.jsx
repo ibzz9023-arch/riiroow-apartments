@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './PropertyOperations.css';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'); };
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
 const emptyHandover = { handoverType: 'Move-in', leaseId: '', tenantId: '', unitId: '', handoverDate: today(), roomText: 'Living room | Good |\nKitchen | Good |\nBedroom | Good |\nBathroom | Good |', inventoryText: '', keysText: '', waterReading: '', electricityReading: '', notes: '' };
 const emptyHistory = { tenantId: '', leaseId: '', entryType: 'Lease Compliance', eventDate: today(), summary: '', details: '', resolutionStatus: 'Open', resolutionNotes: '', sourceReference: '' };
