@@ -30,12 +30,12 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: npm ci --no-audit --no-fund
-      - name: Run backend tests
-        working-directory: backend
-        run: npm test
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci --no-audit --no-fund
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
       - name: Build frontend
         working-directory: frontend
         run: npm run build
