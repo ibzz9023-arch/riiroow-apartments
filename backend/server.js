@@ -1236,7 +1236,7 @@ app.post(
 
 app.delete(
   '/api/leases/:id/documents/:documentId/file',
-  requireRoles('Admin', 'Manager'),
+  requireRoles('Admin'),
   async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
