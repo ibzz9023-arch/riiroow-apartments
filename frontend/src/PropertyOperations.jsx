@@ -185,6 +185,20 @@ export default function PropertyOperations({ requestJson }) {
     finally { setBusy(false); }
   };
 
+  const updateHistoryResolution = async (item, resolutionStatus) => {
+    const resolutionNotes = window.prompt('Add a factual resolution note (leave blank if not applicable):', item.resolution_notes || '');
+    if (resolutionNotes === null) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson(`/api/tenant-history/${encodeURIComponent(item.id)}`, {
+        method: 'PATCH', body: { resolutionStatus, resolutionNotes },
+      });
+      setNotice('Tenant history resolution updated.');
+      await load();
+    } catch (updateError) { setError(updateError.message || 'Unable to update tenant history.'); }
+    finally { setBusy(false); }
+  };
+
   const unitName = (id, number) => {
     const unit = units.find((item) => String(item.id) === String(id));
     return unit ? `Unit ${unit.unit_number}` : number ? `Unit ${number}` : '—';
@@ -279,7 +293,7 @@ export default function PropertyOperations({ requestJson }) {
 
         <section className="panel">
           <div className="panel-header"><div><p className="eyebrow">Tenant record</p><h3>Documented history entries</h3></div></div>
-          {history.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Tenant</th><th>Type</th><th>Summary</th><th>Resolution</th></tr></thead><tbody>{history.map((item) => <tr key={item.id}><td>{dateLabel(item.event_date)}</td><td>{item.tenant_name}</td><td>{item.entry_type}</td><td><strong>{item.summary}</strong><br /><span className="muted">{item.details}</span></td><td>{item.resolution_status}<br /><span className="muted">{item.resolution_notes}</span></td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No documented tenant history</strong><p>Entries appear here when a factual event is recorded.</p></div>}
+          {history.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Tenant</th><th>Type</th><th>Summary</th><th>Resolution</th></tr></thead><tbody>{history.map((item) => <tr key={item.id}><td>{dateLabel(item.event_date)}</td><td>{item.tenant_name}</td><td>{item.entry_type}</td><td><strong>{item.summary}</strong><br /><span className="muted">{item.details}</span></td><td><select aria-label={`Resolution for ${item.summary}`} value={item.resolution_status} disabled={busy} onChange={(event) => void updateHistoryResolution(item, event.target.value)}><option>Open</option><option>Resolved</option><option>Not Applicable</option></select><br /><span className="muted">{item.resolution_notes}</span></td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No documented tenant history</strong><p>Entries appear here when a factual event is recorded.</p></div>}
         </section>
       </>}
     </div>
