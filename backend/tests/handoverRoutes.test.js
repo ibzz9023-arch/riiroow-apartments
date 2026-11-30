@@ -54,7 +54,10 @@ const createMockClient = (seed = {}) => {
           let selected;
           if (insertRows) {
             selected = insertRows.map((item, index) => {
-              const row = { id: item.id || `new-${table}-${tableRows.length + index + 1}`, created_at: new Date().toISOString(), ...item };
+              const defaults = table === 'property_handovers'
+                ? { status: 'Draft', room_conditions: [], inventory: [], meter_readings: {}, keys_and_access_items: [], notes: '' }
+                : table === 'tenant_history_correction_requests' ? { status: 'Pending Review', reviewer_note: '' } : {};
+              const row = { id: item.id || `new-${table}-${tableRows.length + index + 1}`, created_at: new Date().toISOString(), ...defaults, ...item };
               tableRows.push(row);
               return row;
             });
