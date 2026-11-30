@@ -379,3 +379,45 @@ const updateArchiveState = (archived) => async (req, res) => {
 
 documentArchiveRouter.post('/:groupId/archive', updateArchiveState(true));
 documentArchiveRouter.post('/:groupId/restore', updateArchiveState(false));
+
+// Permanent deletion is deliberately restricted to Admin. It removes every version
+// from the archive bucket and metadata table, while retaining a deletion audit event.
+documentArchiveRouter.delete('/:groupId', requireRoles('Admin'), async (req, res) => {
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const rows = await getGroupRows(propertyId, req.params.groupId);
+    if (!rows.length) return res.status(404).json({ error: 'Document not found.' });
+
+    const storagePaths = rows.map((row) => row.storage_path).filter(Boolean);
+    const { error: storageError } = await supabaseServiceRole.storage
+      .from(DOCUMENT_ARCHIVE_BUCKET).remove(storagePaths);
+    if (storageError) throw storageError;
+
+    const { data: deletedRows, error: deleteError } = await supabaseServiceRole
+      .from('property_documents')
+      .delete()
+      .eq('property_id', propertyId)
+      .eq('document_group_id', req.params.groupId)
+      .select('id');
+    if (deleteError) throw deleteError;
+    if ((deletedRows || []).length !== rows.length) {
+      throw new Error('The document version records could not all be deleted.');
+    }
+
+    await recordActivity(propertyId, req.params.groupId, req, 'deleted', {
+      title: rows[0].title,
+      versionCount: rows.length,
+      deletedVersions: rows.map((row) => ({
+        documentId: row.id,
+        version: Number(row.version_number),
+        fileName: row.original_name,
+      })),
+    });
+    return res.json({ success: true, deletedVersions: rows.length });
+  } catch (error) {
+    console.error('Document archive permanent deletion failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to permanently delete this document.' });
+  }
+});

@@ -5306,7 +5306,7 @@ const handleLogin = async (event) => {
             ) : null}
 
             {activeTab === 'documents' && ['admin', 'manager'].includes(role) ? (
-              <DocumentArchive requestJson={requestJson} token={token} />
+              <DocumentArchive requestJson={requestJson} token={token} role={role} />
             ) : null}
 
             {activeTab === 'paymentNotifications' ? (

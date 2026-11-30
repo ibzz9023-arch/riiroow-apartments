@@ -9,7 +9,7 @@ const formatSize = (value) => {
 };
 const formatDate = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
 
-export default function DocumentArchive({ requestJson, token }) {
+export default function DocumentArchive({ requestJson, token, role }) {
   const [documents, setDocuments] = useState([]);
   const [leaseDocuments, setLeaseDocuments] = useState([]);
   const [archiveStats, setArchiveStats] = useState({ activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
@@ -186,6 +186,26 @@ export default function DocumentArchive({ requestJson, token }) {
     }
   };
 
+  const permanentlyDelete = async (document) => {
+    const versionCount = Number(document.versionCount || 1);
+    if (!window.confirm(
+      `Permanently delete "${document.title}" and all ${versionCount} stored version${versionCount === 1 ? '' : 's'}? This cannot be undone. Existing lease documents are not affected.`
+    )) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await requestJson(`/api/document-archive/${encodeURIComponent(document.id)}`, { method: 'DELETE' });
+      if (historyDocumentId === document.id) {
+        setHistory(null); setActivity(null); setHistoryDocumentId('');
+      }
+      setNotice(`Document permanently deleted, including ${result.deletedVersions || versionCount} version${(result.deletedVersions || versionCount) === 1 ? '' : 's'}.`);
+      await loadDocuments();
+    } catch (deleteError) {
+      setError(deleteError.message || 'Unable to permanently delete this document.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const startNewVersion = (document) => {
     setVersionOf(document.id);
     setTitle(document.title);
@@ -259,6 +279,7 @@ export default function DocumentArchive({ requestJson, token }) {
                   <button type="button" className="small-btn" onClick={() => openHistory(document)}>History</button>
                   {!document.archived ? <button type="button" className="small-btn" onClick={() => startNewVersion(document)}>New version</button> : null}
                   <button type="button" className="small-btn" onClick={() => changeArchiveState(document)} disabled={busy}>{document.archived ? 'Restore' : 'Archive'}</button>
+                  {role === 'admin' ? <button type="button" className="small-btn danger" onClick={() => permanentlyDelete(document)} disabled={busy}>Delete</button> : null}
                 </div>
               </article>
             ))}
