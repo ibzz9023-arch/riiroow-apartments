@@ -1238,7 +1238,7 @@ app.post(
 
 app.delete(
   '/api/leases/:id/documents/:documentId/file',
-  requireRoles('Admin'),
+  requireRoles('Admin', 'Manager'),
   async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
@@ -1254,6 +1254,14 @@ app.delete(
         .maybeSingle();
       if (documentError) throw documentError;
       if (!document) return res.status(404).json({ error: 'Lease document not found.' });
+
+      // Managers may remove generated signed PDFs only; Admin retains full document deletion access.
+      if (
+        String(req.auth.role).toLowerCase() === 'manager' &&
+        document.document_type !== 'signed_lease'
+      ) {
+        return res.status(403).json({ error: 'Managers may delete automatically generated signed lease PDFs only.' });
+      }
 
       const bucket = supabaseServiceRole.storage.from(LEASE_DOCUMENT_BUCKET);
       const { data: storedFile, error: downloadError } = await bucket.download(document.storage_path);
