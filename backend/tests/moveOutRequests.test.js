@@ -292,3 +292,41 @@ test('manager review returns not found for an unknown request', async () => {
 
   assert.equal(result.status, 404);
 });
+
+
+test('manager confirms an actual move-out date only after approval and preserves the lease', async () => {
+  tables.move_out_requests.push({
+    id: 'request-to-confirm',
+    lease_id: firstLease.id,
+    status: 'Approved',
+    requested_move_out_date: tomorrow(),
+  });
+  const actualMoveOutDate = new Date().toISOString().slice(0, 10);
+  const result = await reviewMoveOutRequest({
+    requestId: 'request-to-confirm',
+    action: 'Move-out Confirmed',
+    actualMoveOutDate,
+    reviewedBy: 'manager-1',
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.request.status, 'Move-out Confirmed');
+  assert.equal(result.body.request.actual_move_out_date, actualMoveOutDate);
+  assert.ok(result.body.request.confirmed_at);
+  assert.equal(tables.leases[0].status, 'Active');
+});
+
+test('manager cannot confirm an actual move-out before approving the request', async () => {
+  tables.move_out_requests.push({
+    id: 'request-still-pending',
+    lease_id: firstLease.id,
+    status: 'Pending Review',
+    requested_move_out_date: tomorrow(),
+  });
+  const result = await reviewMoveOutRequest({
+    requestId: 'request-still-pending',
+    action: 'Move-out Confirmed',
+    actualMoveOutDate: new Date().toISOString().slice(0, 10),
+  });
+  assert.equal(result.status, 409);
+  assert.equal(tables.move_out_requests[0].status, 'Pending Review');
+});
