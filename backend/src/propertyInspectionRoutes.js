@@ -109,10 +109,11 @@ router.get('/:id/report.pdf',async(req,res)=>{try{
  const inspection=await loadInspection(req.params.id);if(!inspection)return res.status(404).json({error:'Inspection not found.'});
  const [{data:items,error:ie},{data:evidence,error:ee},{data:tenant,error:te}]=await Promise.all([
   supabaseServiceRole.from('property_inspection_items').select('*').eq('inspection_id',inspection.id).order('sort_order'),
-  supabaseServiceRole.from('property_inspection_evidence').select('file_name,caption,mime_type,created_at').eq('inspection_id',inspection.id).order('created_at'),
+  supabaseServiceRole.from('property_inspection_evidence').select('file_name,caption,mime_type,storage_path,created_at').eq('inspection_id',inspection.id).order('created_at'),
   inspection.tenant_id?supabaseServiceRole.from('tenants').select('name').eq('id',inspection.tenant_id).maybeSingle():Promise.resolve({data:null,error:null})
  ]);
  for(const e of [ie,ee,te])if(e)throw e;
+ const photoBuffers=[];for(const file of evidence||[]){if(String(file.mime_type||'').startsWith('image/')){const downloaded=await supabaseServiceRole.storage.from(BUCKET).download(file.storage_path);if(!downloaded.error)photoBuffers.push({file,buffer:Buffer.from(await downloaded.data.arrayBuffer())});}}
  const doc=new PDFDocument({size:'A4',margin:48,info:{Title:`Property Inspection — Unit ${inspection.unit_number}`,Author:'Riiroow Apartments'}});
  res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition',`attachment; filename="Riiroow-Inspection-Unit-${inspection.unit_number}-${inspection.inspection_date}.pdf"`);
  doc.pipe(res);doc.fontSize(20).fillColor('#172b4d').text('RIIROOW APARTMENTS');doc.moveDown(.3);doc.fontSize(16).fillColor('#111827').text('PROPERTY INSPECTION REPORT');doc.moveDown();
@@ -121,6 +122,7 @@ router.get('/:id/report.pdf',async(req,res)=>{try{
  const counts=(items||[]).reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{});doc.fontSize(11).text('Inspection summary',{underline:true});doc.fontSize(10).text(`Good: ${counts.Good||0} | Needs attention: ${counts['Needs Attention']||0} | Damaged: ${counts.Damaged||0} | N/A: ${counts['Not Applicable']||0}`);doc.moveDown();
  for(const item of items||[]){if(doc.y>720)doc.addPage();doc.fontSize(11).fillColor('#172b4d').text(`${item.area} — ${item.item_name}`);doc.fontSize(9).fillColor('#111827').text(`Condition: ${item.status} | Severity: ${item.severity}`);if(item.notes)doc.text(`Notes: ${item.notes}`);if(item.recommended_action)doc.text(`Recommended action: ${item.recommended_action}`);doc.moveDown(.4);}
  if((evidence||[]).length){if(doc.y>680)doc.addPage();doc.fontSize(11).text('Attached evidence',{underline:true});for(const file of evidence)doc.fontSize(9).text(`${file.file_name}${file.caption?' — '+file.caption:''}`);}
+ for(const photo of photoBuffers){if(doc.y>570)doc.addPage();doc.moveDown(.5);doc.fontSize(9).fillColor('#374151').text(photo.file.caption||photo.file.file_name);try{doc.image(photo.buffer,{fit:[480,300],align:'center'});doc.moveDown(.5);}catch{doc.fontSize(8).text('Image preview could not be embedded; original evidence remains securely stored.');}}
  doc.moveDown(2);doc.fontSize(9).fillColor('#6b7280').text('This report records the condition observed during this inspection. Photographs and original evidence remain stored securely in Riiroow.');doc.end();
 }catch(e){console.error('Inspection PDF failed:',e);if(!res.headersSent)res.status(e.statusCode||500).json({error:e.statusCode?e.message:'Unable to generate inspection report.'});}});
 

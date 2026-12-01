@@ -4026,7 +4026,7 @@ const handleLogin = async (event) => {
         {loading ? <DashboardLoading /> : (
           <>
             {activeTab === 'managerTasks' ? <ManagerDailyPlanner requestJson={requestJson} dashboard={dashboard} user={user} /> : null}
-            {activeTab === 'propertyInspections' && ['admin', 'manager'].includes(role) ? <PropertyInspections requestJson={requestJson} units={units} tenants={tenants} leases={leases} user={user} /> : null}
+            {activeTab === 'propertyInspections' && ['admin', 'manager'].includes(role) ? <PropertyInspections requestJson={requestJson} requestDocumentDownload={requestDocumentDownload} units={units} tenants={tenants} leases={leases} user={user} /> : null}
 
             {activeTab === 'overview' ? (
               <>
