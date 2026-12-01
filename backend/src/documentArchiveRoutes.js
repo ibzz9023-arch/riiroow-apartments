@@ -448,7 +448,8 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
         console.warn('Vault signed URL unavailable for file:', file.id, previewResult.error?.message || downloadResult.error?.message);
         return null;
       }
-      return { ...file, previewUrl: previewResult.data.signedUrl, downloadUrl: downloadResult.data.signedUrl };
+      const { bucket, storagePath, ...publicFile } = file;
+      return { ...publicFile, previewUrl: previewResult.data.signedUrl, downloadUrl: downloadResult.data.signedUrl };
     }));
     return res.json({ files: files.filter(Boolean), categories: DOCUMENT_ARCHIVE_CATEGORIES, expiresIn: 600 });
   } catch (error) {
