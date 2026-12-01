@@ -185,7 +185,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
           <div className="property-vault-breadcrumb">{selectedPath.join(' / ')}</div>
           {loading ? <p>Loading files…</p> : visibleFiles.length ? visibleFiles.map((item) => <article className="property-vault-file" key={item.source + item.id}>
             <span className="property-vault-file-icon">{item.mimeType === 'application/pdf' ? '📕' : '🖼️'}</span>
-            <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {item.generated ? 'Generated from saved records' : sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}{item.archived ? ' · Archived' : ''}</p></div>
+            <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {item.generated ? 'Generated from saved records' : Number(item.fileSize) === 0 ? 'Empty original file (0 B)' : sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}{item.archived ? ' · Archived' : ''}</p></div>
             {item.mimeType === 'application/pdf' ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : 'Open PDF'}</button> : null}
             <button className="small-btn" onClick={() => void download(item)}>Download</button>
           </article>) : <p className="document-archive-empty">This folder is empty.</p>}
