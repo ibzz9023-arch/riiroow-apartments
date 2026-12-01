@@ -2206,10 +2206,10 @@ const handleLogin = async (event) => {
     );
 
     const tenantName = tenant?.name || payment.tenantName || '—';
-    const tenantEmail = tenant?.email || '—';
     const tenantPhone = tenant?.phone || '—';
+    const logoUrl = `${window.location.origin}/riiroow-logo.png`;
 
-    const printWindow = window.open('', '_blank', 'width=800,height=900');
+    const printWindow = window.open('', '_blank', 'width=420,height=800');
 
     if (!printWindow) {
       setError('Please allow pop-ups to print the payment receipt.');
@@ -2232,241 +2232,113 @@ const handleLogin = async (event) => {
 <html>
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Riiroow Payment Receipt - ${safe(payment.id)}</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      padding: 32px;
-      background: #fff;
-      color: #171717;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 14px;
-    }
-
-    .receipt {
-      width: 100%;
-      max-width: 760px;
+    * { box-sizing: border-box; }
+    @page { size: 80mm auto; margin: 3mm; }
+    html, body {
+      width: 74mm;
       margin: 0 auto;
-      border: 1px solid #d6d3d1;
-      padding: 34px;
+      padding: 0;
+      background: #fff;
+      color: #000;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10px;
+      line-height: 1.35;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-      border-bottom: 2px solid #171717;
-      padding-bottom: 20px;
-      margin-bottom: 24px;
-    }
-
-    .brand {
-      font-size: 27px;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      margin: 0;
-    }
-
-    .subtitle {
-      margin-top: 6px;
-      color: #666;
-      font-size: 12px;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-    }
-
-    .receipt-title {
-      text-align: right;
-      font-size: 20px;
-      font-weight: 700;
-    }
-
-    .receipt-id {
-      margin-top: 7px;
-      color: #666;
-      font-size: 11px;
-      word-break: break-all;
-    }
-
-    h2 {
-      font-size: 15px;
-      margin: 24px 0 12px;
-      padding-bottom: 7px;
-      border-bottom: 1px solid #ddd;
-    }
-
-    .details {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px 28px;
-    }
-
-    .detail {
-      line-height: 1.5;
-    }
-
-    .label {
-      color: #666;
-      font-size: 11px;
-      text-transform: uppercase;
+    .receipt { width: 100%; padding: 1mm 0 2mm; }
+    .header { text-align: center; padding: 0 0 3mm; border-bottom: 1px dashed #000; }
+    .logo {
       display: block;
-      margin-bottom: 2px;
+      width: 38mm;
+      max-width: 100%;
+      max-height: 20mm;
+      object-fit: contain;
+      margin: 0 auto 2mm;
     }
-
-    .amount-box {
-      margin-top: 18px;
-      border: 1px solid #d6d3d1;
-      padding: 18px;
+    .brand { font-size: 14px; font-weight: 800; letter-spacing: .5px; }
+    .subtitle { margin-top: 1mm; font-size: 9px; text-transform: uppercase; letter-spacing: .7px; }
+    .receipt-title { margin-top: 3mm; font-size: 13px; font-weight: 800; letter-spacing: .5px; }
+    .receipt-id { margin-top: 1mm; font-size: 8px; overflow-wrap: anywhere; }
+    .section { margin-top: 3mm; }
+    .section-title {
+      margin: 0 0 1.5mm;
+      padding-bottom: 1mm;
+      border-bottom: 1px solid #000;
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .4px;
     }
-
-    .amount-row {
+    .line {
       display: flex;
       justify-content: space-between;
-      gap: 20px;
-      padding: 8px 0;
+      align-items: flex-start;
+      gap: 3mm;
+      padding: .7mm 0;
     }
-
-    .amount-row.total {
-      border-top: 2px solid #171717;
-      margin-top: 7px;
-      padding-top: 13px;
-      font-size: 17px;
-      font-weight: 800;
+    .line span:first-child { color: #333; }
+    .line strong { text-align: right; overflow-wrap: anywhere; }
+    .amounts { margin-top: 3mm; padding: 2mm 2.5mm; border: 1px solid #000; }
+    .amounts .line { padding: 1.2mm 0; }
+    .amounts .paid { font-size: 12px; font-weight: 800; border-top: 1px dashed #000; margin-top: 1mm; padding-top: 2mm; }
+    .amounts .paid strong { font-size: 14px; }
+    .balance { font-weight: 700; }
+    .notes { margin-top: 3mm; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .footer { margin-top: 4mm; padding-top: 2mm; border-top: 1px dashed #000; text-align: center; font-size: 8px; }
+    .thank-you { margin-top: 2mm; font-weight: 700; font-size: 9px; }
+    @media screen {
+      body { padding: 4mm 0; }
+      .receipt { margin: 0 auto; }
     }
-
-    .status {
-      font-weight: 700;
-    }
-
-    .notes {
-      background: #f7f7f6;
-      border: 1px solid #e5e5e5;
-      padding: 12px;
-      min-height: 45px;
-      white-space: pre-wrap;
-    }
-
-    .footer {
-      margin-top: 38px;
-      padding-top: 16px;
-      border-top: 1px solid #ccc;
-      text-align: center;
-      color: #666;
-      font-size: 11px;
-      line-height: 1.6;
-    }
-
-    .signature {
-      margin-top: 48px;
-      width: 260px;
-      border-top: 1px solid #222;
-      padding-top: 8px;
-    }
-
     @media print {
-      body {
-        padding: 0;
-      }
-
-      .receipt {
-        max-width: none;
-        border: none;
-        padding: 0;
-      }
-
-      .no-print {
-        display: none;
-      }
+      html, body { width: 74mm; margin: 0; }
+      .receipt { padding: 0; }
     }
   </style>
 </head>
-
 <body>
-  <div class="receipt">
-    <div class="header">
-      <div>
-        <div class="brand">RIIROOW APARTMENT</div>
-        <div class="subtitle">Apartment Management</div>
-      </div>
-      <div>
-        <div class="receipt-title">PAYMENT RECEIPT</div>
-        <div class="receipt-id">Receipt ID: ${safe(payment.id)}</div>
-      </div>
-    </div>
+  <main class="receipt">
+    <header class="header">
+      <img class="logo" src="${safe(logoUrl)}" alt="Riiroow Apartments logo" onerror="this.style.display='none'" />
+      <div class="brand">RIIROOW APARTMENTS</div>
+      <div class="subtitle">Property Management</div>
+      <div class="receipt-title">PAYMENT RECEIPT</div>
+      <div class="receipt-id">Receipt ID: ${safe(payment.id)}</div>
+    </header>
 
-    <h2>Tenant Information</h2>
-    <div class="details">
-      <div class="detail">
-        <span class="label">Tenant Name</span>
-        ${safe(tenantName)}
-      </div>
-      <div class="detail">
-        <span class="label">Unit</span>
-        ${safe(payment.unitNumber ? `Unit ${payment.unitNumber}` : '—')}
-      </div>
-      <div class="detail">
-        <span class="label">Phone</span>
-        ${safe(tenantPhone)}
-      </div>
-      <div class="detail">
-        <span class="label">Email</span>
-        ${safe(tenantEmail)}
-      </div>
-    </div>
+    <section class="section">
+      <h2 class="section-title">Tenant Details</h2>
+      <div class="line"><span>Tenant</span><strong>${safe(tenantName)}</strong></div>
+      <div class="line"><span>Unit</span><strong>${safe(payment.unitNumber ? `Unit ${payment.unitNumber}` : '—')}</strong></div>
+      <div class="line"><span>Phone</span><strong>${safe(tenantPhone)}</strong></div>
+    </section>
 
-    <h2>Payment Information</h2>
-    <div class="details">
-      <div class="detail">
-        <span class="label">Due Date</span>
-        ${safe(payment.dueDate)}
-      </div>
-      <div class="detail">
-        <span class="label">Paid Date</span>
-        ${safe(payment.paidDate || '—')}
-      </div>
-      <div class="detail">
-        <span class="label">Payment Method</span>
-        ${safe(payment.method || '—')}
-      </div>
-      <div class="detail">
-        <span class="label">Status</span>
-        <span class="status">${safe(payment.status || '—')}</span>
-      </div>
-    </div>
+    <section class="section">
+      <h2 class="section-title">Payment Details</h2>
+      <div class="line"><span>Due date</span><strong>${safe(payment.dueDate)}</strong></div>
+      <div class="line"><span>Paid date</span><strong>${safe(payment.paidDate || '—')}</strong></div>
+      <div class="line"><span>Method</span><strong>${safe(payment.method || '—')}</strong></div>
+      <div class="line"><span>Status</span><strong>${safe(payment.status || '—')}</strong></div>
+    </section>
 
-    <div class="amount-box">
-      <div class="amount-row">
-        <span>Amount Due</span>
-        <strong>${safe(amountDue)}</strong>
-      </div>
-      <div class="amount-row">
-        <span>Amount Paid</span>
-        <strong>${safe(amountPaid)}</strong>
-      </div>
-      <div class="amount-row total">
-        <span>Remaining Balance</span>
-        <strong>${safe(remaining)}</strong>
-      </div>
-    </div>
+    <section class="amounts">
+      <div class="line"><span>Amount due</span><strong>${safe(amountDue)}</strong></div>
+      <div class="line paid"><span>AMOUNT PAID</span><strong>${safe(amountPaid)}</strong></div>
+      <div class="line balance"><span>Remaining balance</span><strong>${safe(remaining)}</strong></div>
+    </section>
 
-    <h2>Notes</h2>
-    <div class="notes">${safe(payment.notes || 'No additional notes.')}</div>
+    ${payment.notes ? `<section class="notes"><strong>Note:</strong> ${safe(payment.notes)}</section>` : ''}
 
-    <div class="signature">
-      <strong>Riiroow Apartment Management</strong><br />
-      Authorized Signature
-    </div>
-
-    <div class="footer">
-      Riiroow Apartment Management<br />
-      Payment receipt generated from the Riiroow property management system.
-    </div>
-  </div>
+    <footer class="footer">
+      <div>Thank you for your payment.</div>
+      <div class="thank-you">RIIROOW APARTMENTS MANAGEMENT</div>
+      <div>Computer-generated payment receipt</div>
+    </footer>
+  </main>
 </body>
 </html>`);
 
@@ -2475,7 +2347,7 @@ const handleLogin = async (event) => {
 
     setTimeout(() => {
       printWindow.print();
-    }, 300);
+    }, 600);
   };
 
   const printLease = async (lease) => {
