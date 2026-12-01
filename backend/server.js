@@ -661,7 +661,7 @@ app.get('/api/tenants', requireRoles('Admin', 'Manager', 'Accountant'), async (r
   }
 });
 
-app.post('/api/tenants/:tenantId/photo', requireRoles('Admin', 'Manager'), parseTenantPhotoMultipart, async (req, res) => {
+app.post('/api/tenants/:tenantId/photo', requireRoles('Admin'), parseTenantPhotoMultipart, async (req, res) => {
   let uploadedPath = null;
   let databaseUpdated = false;
 
@@ -771,7 +771,7 @@ app.get('/api/maintenance', requireRoles('Admin', 'Manager', 'Maintenance', 'Acc
   }
 });
 
-app.post('/api/units', requireRoles('Admin', 'Manager'), async (req, res) => {
+app.post('/api/units', requireRoles('Admin'), async (req, res) => {
   try {
     const item = await createEntity('units', {
       unit_number: Number(req.body.unitNumber ?? req.body.unit_number),
