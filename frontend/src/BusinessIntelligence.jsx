@@ -97,6 +97,7 @@ export default function BusinessIntelligence({ requestJson, dashboard }) {
 
   const units = Array.isArray(dashboard?.units) ? dashboard.units : [];
   const leases = Array.isArray(dashboard?.leases) ? dashboard.leases : [];
+  const payments = Array.isArray(dashboard?.payments) ? dashboard.payments : [];
   const stats = dashboard?.stats || {};
   const activeLeaseCount = leases.filter((lease) =>
     String(lease.status || '').toLowerCase() === 'active'
@@ -107,11 +108,40 @@ export default function BusinessIntelligence({ requestJson, dashboard }) {
     ? (currentCashCollected / scheduledMonthlyRent) * 100
     : null;
   const unitRanking = calculateUnitRentRanking(units, leases).slice(0, 6);
-  const forecast = Array.from({ length: 3 }, (_, index) => {
+  const forecast = Array.from({ length: 6 }, (_, index) => {
     const date = new Date(Date.UTC(currentYear, Number(currentMonth.slice(5, 7)) - 1 + index + 1, 1));
-    const month = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
-    return { month, amount: calculateScheduledRent(leases, month) };
+    const month = date.getUTCFullYear() + '-' + String(date.getUTCMonth() + 1).padStart(2, '0');
+    const monthStart = month + '-01';
+    const monthEnd = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+    const activeLeases = leases.filter((lease) => {
+      if (String(lease.status || '').toLowerCase() !== 'active') return false;
+      const startDate = String(lease.startDate ?? lease.start_date ?? '0001-01-01').slice(0, 10);
+      const endDate = String(lease.endDate ?? lease.end_date ?? '9999-12-31').slice(0, 10);
+      return startDate <= monthEnd && endDate >= monthStart;
+    });
+    const expiringLeases = activeLeases.filter((lease) => String(lease.endDate ?? lease.end_date ?? '').slice(0, 7) === month).length;
+    return { month, amount: calculateScheduledRent(leases, month), activeLeaseCount: activeLeases.length, expiringLeaseCount: expiringLeases };
   });
+  const recentCollectionHistory = monthlySummaries.slice(0, monthsToDate)
+    .filter((item) => item.month < currentMonth).slice(-6)
+    .map((item) => ({ month: item.month, amount: Number(item.cashCollected || 0) }));
+  const averageHistoricalCollection = recentCollectionHistory.length
+    ? recentCollectionHistory.reduce((sum, item) => sum + item.amount, 0) / recentCollectionHistory.length
+    : null;
+  const forecastTotal = forecast.reduce((sum, item) => sum + item.amount, 0);
+  const historyStart = new Date(Date.UTC(currentYear, Number(currentMonth.slice(5, 7)) - 1 - 6, 1)).toISOString().slice(0, 7);
+  const historicalDuePayments = payments.filter((payment) => {
+    const dueMonth = String(payment.dueDate ?? payment.due_date ?? '').slice(0, 7);
+    return dueMonth >= historyStart && dueMonth < currentMonth;
+  });
+  const historicalDueAmount = historicalDuePayments.reduce((sum, payment) => sum + Math.max(0, Number(payment.amount || 0)), 0);
+  const historicalPaidAmount = historicalDuePayments.reduce((sum, payment) => sum + Math.max(0, Number(payment.paidAmount ?? payment.paid_amount ?? 0)), 0);
+  const historicalCollectionRate = historicalDueAmount > 0
+    ? Math.min(1, historicalPaidAmount / historicalDueAmount)
+    : null;
+  const forecastExpectedCollectionTotal = historicalCollectionRate === null
+    ? null
+    : forecast.reduce((sum, item) => sum + item.amount * historicalCollectionRate, 0);
   const maxTrendValue = Math.max(
     1,
     ...monthlySummaries.slice(0, monthsToDate).flatMap((item) => [
@@ -201,19 +231,46 @@ export default function BusinessIntelligence({ requestJson, dashboard }) {
             <article className="panel">
               <div className="panel-header">
                 <div>
-                  <h3>Upcoming scheduled rent</h3>
-                  <p className="muted">Estimate from currently active leases</p>
+                  <h3>Rent collection forecast</h3>
+                  <p className="muted">Next six months · active lease terms and expiry dates</p>
                 </div>
+                <span className="tag">6-month scheduled: {money(forecastTotal)}</span>
               </div>
-              <div className="bi-forecast-list">
-                {forecast.map((item) => (
-                  <div className="bi-forecast-row" key={item.month}>
-                    <span>{monthLabel(item.month)} {item.month.slice(0, 4)}</span>
-                    <strong>{money(item.amount)}</strong>
-                  </div>
-                ))}
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Month</th><th>Active leases</th><th>Scheduled rent</th><th>Expected collection</th><th>Leases ending</th></tr></thead>
+                  <tbody>
+                    {forecast.map((item) => (
+                      <tr key={item.month}>
+                        <td><strong>{monthLabel(item.month)} {item.month.slice(0, 4)}</strong></td>
+                        <td>{item.activeLeaseCount}</td>
+                        <td>{money(item.amount)}</td>
+                        <td>{historicalCollectionRate === null ? '—' : money(item.amount * historicalCollectionRate)}</td>
+                        <td>{item.expiringLeaseCount > 0 ? <strong>{item.expiringLeaseCount}</strong> : '—'}</td>
+                      </tr>
+                    ))}
+                    <tr><td><strong>Six-month total</strong></td><td>—</td><td><strong>{money(forecastTotal)}</strong></td><td><strong>{forecastExpectedCollectionTotal === null ? 'Insufficient history' : money(forecastExpectedCollectionTotal)}</strong></td><td>—</td></tr>
+                  </tbody>
+                </table>
               </div>
-              <p className="bi-chart-note">Estimate only. Assumes current lease terms remain unchanged; it is not a guarantee of future collections or profit.</p>
+              <p className="bi-chart-note">Scheduled rent is prorated for lease start and end dates. Expected collection applies the actual paid-to-due ratio from the previous six completed months of payment records. Lease expiries do not assume renewal.</p>
+              <div className="bi-forecast-history">
+                <h4>Recent payment history</h4>
+                {historicalCollectionRate === null ? <p className="muted">A collection estimate will appear when completed payment records are available.</p> : <p className="bi-chart-note">Historical collection rate: {(historicalCollectionRate * 100).toFixed(1)}% of rent due was paid in the previous six completed months. Expected collections are estimates, not guarantees.</p>}
+                {recentCollectionHistory.length ? (
+                  <>
+                    <div className="bi-forecast-list">
+                      {recentCollectionHistory.map((item) => (
+                        <div className="bi-forecast-row" key={item.month}>
+                          <span>{monthLabel(item.month)} {item.month.slice(0, 4)}</span>
+                          <strong>{money(item.amount)}</strong>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="bi-chart-note">Average cash collected across these {recentCollectionHistory.length} completed month(s): {money(averageHistoricalCollection)}. This historical figure is context, not guaranteed future income.</p>
+                  </>
+                ) : <p className="muted">No completed monthly collection history is available for this reporting year yet.</p>}
+              </div>
             </article>
           </section>
 
