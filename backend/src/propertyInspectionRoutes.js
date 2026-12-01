@@ -69,10 +69,12 @@ router.put('/:id',async(req,res)=>{try{
  if(current.status!=='Draft')return res.status(409).json({error:'Only draft inspections can be edited.'});
  const rows=Array.isArray(req.body?.items)?req.body.items:[];
  if(rows.length>100)return res.status(400).json({error:'An inspection can contain no more than 100 checklist items.'});
- const cleanRows=rows.map((x,index)=>({inspection_id:current.id,area:clean(x.area,80),item_name:clean(x.itemName,160),status:STATUSES.has(x.status)?x.status:'Not Applicable',notes:clean(x.notes,1500),severity:SEVERITIES.has(x.severity)?x.severity:'Low',recommended_action:clean(x.recommendedAction,1000),sort_order:index})).filter(x=>x.area&&x.item_name);
+ const {data:existingRows,error:existingError}=await supabaseServiceRole.from('property_inspection_items').select('id').eq('inspection_id',current.id);if(existingError)throw existingError;
+ const existingIds=new Set((existingRows||[]).map(x=>x.id));
+ const cleanRows=rows.map((x,index)=>({...(UUID.test(String(x.id||''))&&existingIds.has(x.id)?{id:x.id}:{}),inspection_id:current.id,area:clean(x.area,80),item_name:clean(x.itemName,160),status:STATUSES.has(x.status)?x.status:'Not Applicable',notes:clean(x.notes,1500),severity:SEVERITIES.has(x.severity)?x.severity:'Low',recommended_action:clean(x.recommendedAction,1000),sort_order:index})).filter(x=>x.area&&x.item_name);
  const updates={summary:clean(req.body?.summary,3000),updated_by:req.auth.sub,updated_at:new Date().toISOString()};
- const {error:delError}=await supabaseServiceRole.from('property_inspection_items').delete().eq('inspection_id',current.id);if(delError)throw delError;
- if(cleanRows.length){const {error}=await supabaseServiceRole.from('property_inspection_items').insert(cleanRows);if(error)throw error;}
+ if(cleanRows.length){const {error}=await supabaseServiceRole.from('property_inspection_items').upsert(cleanRows,{onConflict:'id'});if(error)throw error;}
+ const retainedIds=cleanRows.map(x=>x.id).filter(Boolean);const staleIds=[...existingIds].filter(id=>!retainedIds.includes(id));if(staleIds.length){const {error}=await supabaseServiceRole.from('property_inspection_items').delete().in('id',staleIds);if(error)throw error;}
  if(req.body?.complete===true){if(!cleanRows.length)return res.status(400).json({error:'Add at least one checklist item before completing the inspection.'});updates.status='Completed';updates.completed_at=new Date().toISOString();}
  const {data,error}=await supabaseServiceRole.from('property_inspections').update(updates).eq('id',current.id).eq('status','Draft').select('*').single();if(error)throw error;
  res.json({inspection:data,items:cleanRows});
