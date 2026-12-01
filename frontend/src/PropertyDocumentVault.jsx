@@ -28,14 +28,10 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const [archive, leases, allFiles] = await Promise.all([
-        requestJsonRef.current('/api/document-archive?includeArchived=true'),
-        requestJsonRef.current('/api/document-archive/linked-leases'),
-        requestJsonRef.current('/api/document-archive/all-files'),
-      ]);
-      setDocuments(Array.isArray(archive.documents) ? archive.documents : []);
-      setCategories(Array.isArray(archive.categories) ? archive.categories : []);
-      setLeaseDocuments(Array.isArray(leases.documents) ? leases.documents : []);
+      const allFiles = await requestJsonRef.current('/api/document-archive/all-files');
+      setDocuments([]);
+      setLeaseDocuments([]);
+      setCategories(Array.isArray(allFiles.categories) ? allFiles.categories : []);
       setModuleFiles(Array.isArray(allFiles.files) ? allFiles.files : []);
     } catch (e) { setError(e.message || 'Unable to load Property Document Vault.'); }
     finally { setLoading(false); }
@@ -161,7 +157,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
 
   return <div className="property-vault">
     <section className="panel">
-      <div className="panel-header"><div><p className="eyebrow">Property files</p><h2>Property Document Vault</h2><p>Browse documents and existing attachments from leases, tenants, maintenance, inspections and handovers. Files remain in their original private storage locations.</p></div><button className="secondary-btn" onClick={() => void load()} disabled={loading}>Refresh</button></div>
+      <div className="panel-header"><div><p className="eyebrow">Property files</p><h2>Property Document Vault</h2><p>Browse all stored property files, including every archive version and attachments from leases, tenants, maintenance, inspections and handovers. Files remain in their original private storage locations.</p></div><button className="secondary-btn" onClick={() => void load()} disabled={loading}>Refresh</button></div>
       <div className="property-vault-toolbar"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search files, tenants, units…" aria-label="Search vault" /><span>{visibleFiles.length} files</span></div>
       {error ? <p className="error-text" role="alert">{error}</p> : null}
       <div className="property-vault-layout">
