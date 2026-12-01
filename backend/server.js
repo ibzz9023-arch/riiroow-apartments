@@ -19,6 +19,7 @@ import {
 } from './src/moveOutRequests.js';
 import { financialRouter } from './src/financialRoutes.js';
 import { managerTasksRouter } from './src/managerTasks.js';
+import { propertyInspectionRouter } from './src/propertyInspectionRoutes.js';
 import { documentArchiveRouter } from './src/documentArchiveRoutes.js';
 import { propertyPassportRouter } from './src/propertyPassportRoutes.js';
 import { handoverRouter, tenantHistoryRouter } from './src/handoverRoutes.js';
@@ -104,6 +105,7 @@ app.use('/api/leases', leaseSigningRouter);
 app.use('/api/public/qr', tenantLeaseSigningRouter);
 app.use('/api/financial', financialRouter);
 app.use('/api/manager/tasks', managerTasksRouter);
+app.use('/api/property-inspections', propertyInspectionRouter);
 app.use('/api/document-archive', documentArchiveRouter);
 app.use('/api/property-passport', propertyPassportRouter);
 app.use('/api/handovers', handoverRouter);
