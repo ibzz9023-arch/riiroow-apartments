@@ -495,6 +495,114 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
   }
 });
 
+
+// Permanently remove one Vault file without deleting its parent property record.
+// All lookups are property-scoped; storage objects are removed through the Storage API.
+documentArchiveRouter.delete('/file/:source/:id', requireRoles('Admin'), async (req, res) => {
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const { source, id } = req.params;
+    let bucket = '';
+    let storagePath = '';
+    let deleteRow = null;
+    let groupId = null;
+
+    if (source === 'archive') {
+      const { data, error } = await supabaseServiceRole.from('property_documents')
+        .select('id, document_group_id, storage_path, title, version_number, original_name')
+        .eq('id', id).eq('property_id', propertyId).maybeSingle();
+      if (error) throw error;
+      if (!data) return res.status(404).json({ error: 'Vault file not found.' });
+      bucket = DOCUMENT_ARCHIVE_BUCKET; storagePath = data.storage_path; deleteRow = () =>
+        supabaseServiceRole.from('property_documents').delete().eq('id', id).eq('property_id', propertyId);
+      groupId = data.document_group_id;
+    } else if (source === 'lease') {
+      const { data: leases, error: leaseError } = await supabaseServiceRole.from('leases')
+        .select('id').eq('property_id', propertyId);
+      if (leaseError) throw leaseError;
+      const leaseIds = (leases || []).map((lease) => lease.id);
+      if (!leaseIds.length) return res.status(404).json({ error: 'Vault file not found.' });
+      const { data, error } = await supabaseServiceRole.from('lease_documents')
+        .select('id, lease_id, storage_path').eq('id', id).in('lease_id', leaseIds).maybeSingle();
+      if (error) throw error;
+      if (!data) return res.status(404).json({ error: 'Vault file not found.' });
+      bucket = 'lease-documents'; storagePath = data.storage_path;
+      deleteRow = () => supabaseServiceRole.from('lease_documents').delete().eq('id', id).eq('lease_id', data.lease_id);
+    } else if (source === 'tenant-photo') {
+      const tenantId = id.startsWith('tenant-photo-') ? id.slice('tenant-photo-'.length) : id;
+      const { data, error } = await supabaseServiceRole.from('tenants')
+        .select('id, photo_storage_path').eq('id', tenantId).eq('property_id', propertyId).maybeSingle();
+      if (error) throw error;
+      if (!data?.photo_storage_path) return res.status(404).json({ error: 'Tenant photo not found.' });
+      bucket = 'tenant-photos'; storagePath = data.photo_storage_path;
+      deleteRow = () => supabaseServiceRole.from('tenants').update({ photo_storage_path: null }).eq('id', tenantId).eq('property_id', propertyId);
+    } else if (source === 'maintenance') {
+      const { data: requests, error: requestError } = await supabaseServiceRole.from('maintenance_requests')
+        .select('id').eq('property_id', propertyId);
+      if (requestError) throw requestError;
+      const requestIds = (requests || []).map((request) => request.id);
+      if (!requestIds.length) return res.status(404).json({ error: 'Vault file not found.' });
+      const { data, error } = await supabaseServiceRole.from('maintenance_evidence')
+        .select('id, maintenance_request_id, storage_path').eq('id', id).in('maintenance_request_id', requestIds).maybeSingle();
+      if (error) throw error;
+      if (!data) return res.status(404).json({ error: 'Vault file not found.' });
+      bucket = 'maintenance-evidence'; storagePath = data.storage_path;
+      deleteRow = () => supabaseServiceRole.from('maintenance_evidence').delete().eq('id', id).eq('maintenance_request_id', data.maintenance_request_id);
+    } else if (source === 'maintenance-storage') {
+      const storage = supabaseServiceRole.storage.from('maintenance-evidence');
+      const { data: root, error: listError } = await storage.list('', { limit: 1000, sortBy: { column: 'name', order: 'asc' } });
+      if (listError) throw listError;
+      const candidates = [];
+      for (const entry of root || []) {
+        if (entry.id === null) {
+          const { data: children, error: childError } = await storage.list(entry.name, { limit: 1000, sortBy: { column: 'name', order: 'asc' } });
+          if (childError) throw childError;
+          for (const child of children || []) if (child.id === id) candidates.push(entry.name + '/' + child.name);
+        } else if (entry.id === id) candidates.push(entry.name);
+      }
+      if (candidates.length !== 1) return res.status(404).json({ error: 'Unlinked maintenance file was not found or is ambiguous.' });
+      bucket = 'maintenance-evidence'; storagePath = candidates[0];
+    } else if (source === 'inspection') {
+      const { data: inspections, error: inspectionError } = await supabaseServiceRole.from('property_inspections')
+        .select('id').eq('property_id', propertyId);
+      if (inspectionError) throw inspectionError;
+      const inspectionIds = (inspections || []).map((inspection) => inspection.id);
+      if (!inspectionIds.length) return res.status(404).json({ error: 'Vault file not found.' });
+      const { data, error } = await supabaseServiceRole.from('property_inspection_evidence')
+        .select('id, inspection_id, storage_path').eq('id', id).in('inspection_id', inspectionIds).maybeSingle();
+      if (error) throw error;
+      if (!data) return res.status(404).json({ error: 'Vault file not found.' });
+      bucket = 'property-inspection-evidence'; storagePath = data.storage_path;
+      deleteRow = () => supabaseServiceRole.from('property_inspection_evidence').delete().eq('id', id).eq('inspection_id', data.inspection_id);
+    } else if (source === 'handover') {
+      const { data, error } = await supabaseServiceRole.from('property_handover_evidence')
+        .select('id, storage_path').eq('id', id).eq('property_id', propertyId).maybeSingle();
+      if (error) throw error;
+      if (!data) return res.status(404).json({ error: 'Vault file not found.' });
+      bucket = 'property-handover-evidence'; storagePath = data.storage_path;
+      deleteRow = () => supabaseServiceRole.from('property_handover_evidence').delete().eq('id', id).eq('property_id', propertyId);
+    } else {
+      return res.status(400).json({ error: 'This generated or unsupported Vault item cannot be deleted as a file.' });
+    }
+
+    const { error: storageError } = await supabaseServiceRole.storage.from(bucket).remove([storagePath]);
+    if (storageError) throw storageError;
+    if (deleteRow) {
+      const { error: rowError } = await deleteRow();
+      if (rowError) throw rowError;
+    }
+    if (groupId) {
+      await recordActivity(propertyId, groupId, req, 'file_deleted', { fileId: id, storagePath });
+    }
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Property Vault file deletion failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to delete this Vault file.' });
+  }
+});
+
 documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
   let storagePath = '';
   try {

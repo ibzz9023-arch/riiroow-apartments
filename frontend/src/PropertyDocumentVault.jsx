@@ -153,6 +153,24 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
     finally { setPreviewLoading(false); }
   };
 
+  const deleteFile = async (item) => {
+    if (item.generated) {
+      setError('Generated record PDFs cannot be deleted from the Vault; the underlying record is retained.');
+      return;
+    }
+    const label = item.title || item.originalName || 'this file';
+    setBusy(true); setError('');
+    try {
+      await requestJsonRef.current('/api/document-archive/file/' + encodeURIComponent(item.source) + '/' + encodeURIComponent(item.id), { method: 'DELETE' });
+      if (preview?.title === label) setPreview(null);
+      await load();
+    } catch (e) {
+      setError(e.message || 'Unable to delete this file.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const upload = async (event) => {
     event.preventDefault();
     if (!file || !title.trim()) return;
@@ -191,6 +209,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
             <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {item.generated ? 'Generated from saved records' : Number(item.fileSize) === 0 ? 'Empty original file (0 B)' : sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}{item.archived ? ' · Archived' : ''}</p></div>
             {['application/pdf'].includes(item.mimeType) || String(item.mimeType || '').startsWith('image/') || String(item.mimeType || '').startsWith('video/') || String(item.mimeType || '').startsWith('audio/') ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : String(item.mimeType || '').startsWith('video/') ? 'Open video' : String(item.mimeType || '').startsWith('audio/') ? 'Play voice' : String(item.mimeType || '').startsWith('image/') ? 'Open image' : 'Open PDF'}</button> : null}
             <button className="small-btn" onClick={() => void download(item)}>Download</button>
+            {!item.generated && role === 'Admin' ? <button className="small-btn property-vault-delete-btn" onClick={() => void deleteFile(item)} disabled={busy || loading}>Delete</button> : null}
           </article>) : <p className="document-archive-empty">This folder is empty.</p>}
         </section>
       </div>
