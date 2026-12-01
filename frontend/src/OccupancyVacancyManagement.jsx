@@ -74,6 +74,8 @@ export default function OccupancyVacancyManagement({ units = [], tenants = [], l
       detail = moveOut ? 'Requested move-out: ' + dateLabel(moveOut.requested_move_out_date) : 'Active tenancy';
     } else if (/maintenance|repair|preparation/i.test(String(unit.status || ''))) {
       status = 'Under Preparation'; detail = String(unit.status);
+    } else if (/occupied/i.test(String(unit.status || ''))) {
+      status = 'Occupied'; detail = 'Unit record is marked occupied; review its lease assignment';
     }
     return {
       id, unitNumber: number, floor: unit.floor ?? '—', rent: Number(unit.rent || 0),
@@ -172,7 +174,7 @@ export default function OccupancyVacancyManagement({ units = [], tenants = [], l
             return <tr key={request.id}>
               <td>{dateLabel(request.submitted_at)}</td><td>{request.tenant_name||'—'}</td><td>{request.unit_number??'—'}</td><td>{dateLabel(request.requested_move_out_date)}</td>
               <td><span className={'tag '+(request.status==='Rejected'?'overdue':request.status==='Move-out Confirmed'?'vacant':'pending')}>{request.status||'Pending Review'}</span></td>
-              <td>{request.status==='Move-out Confirmed'?dateLabel(request.actual_move_out_date):approved?<input type="date" max={today} aria-label={'Actual move-out date for Unit '+request.unit_number} value={actualDates[request.id]||today} onChange={e=>setActualDates(old=>({...old,[request.id]:e.target.value}))}/ >:'—'}</td>
+              <td>{request.status==='Move-out Confirmed'?dateLabel(request.actual_move_out_date):approved?<input type="date" max={today} aria-label={'Actual move-out date for Unit '+request.unit_number} value={actualDates[request.id]||today} onChange={e=>setActualDates(old=>({...old,[request.id]:e.target.value}))}/>:'—'}</td>
               <td>{pending||approved?<textarea rows="2" maxLength="1000" aria-label={'Review note for request '+request.id} value={notes[request.id]||''} onChange={e=>setNotes(old=>({...old,[request.id]:e.target.value}))}/>:request.review_note||'—'}</td>
               <td>{pending?<div className="form-actions"><button className="small-btn" disabled={busy} onClick={()=>review(request,'Approved')}>Approve</button><button className="small-btn danger" disabled={busy} onClick={()=>review(request,'Rejected')}>Reject</button></div>:approved?<button className="small-btn" disabled={busy} onClick={()=>review(request,'Move-out Confirmed')}>Confirm move-out</button>:'Reviewed'}{busy?<small>Saving...</small>:null}</td>
             </tr>;
