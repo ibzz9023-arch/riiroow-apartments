@@ -138,13 +138,13 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
   const openPreview = async (item) => {
     setPreviewLoading(true);
     setError('');
-    const isImage = /^image\\/(jpeg|jpg|png)$/i.test(item.mimeType || '') || /\\.(jpe?g|png)$/i.test(item.originalName || item.title || '');
+    const isImage = /^image\/(jpeg|jpg|png)$/i.test(item.mimeType || '') || /\.(jpe?g|png)$/i.test(item.originalName || item.title || '');
     try {
       if (item.previewUrl) {
         setPreview({ url: item.previewUrl, title: item.title || item.originalName || (isImage ? 'Image preview' : 'PDF preview'), kind: isImage ? 'image' : 'pdf', external: true });
       } else {
         const blob = await getFileResponse(item, 'preview');
-        const imageBlob = /^image\\/(jpeg|jpg|png)$/i.test(blob.type);
+        const imageBlob = /^image\/(jpeg|jpg|png)$/i.test(blob.type);
         if (isImage && !imageBlob) throw new Error('This file is not a supported JPG or PNG image.');
         if (!isImage && blob.type !== 'application/pdf') throw new Error('This file is not a PDF.');
         setPreview({ url: URL.createObjectURL(blob), title: item.title || item.originalName || (isImage ? 'Image preview' : 'PDF preview'), kind: isImage ? 'image' : 'pdf' });
@@ -189,7 +189,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
           {loading ? <p>Loading files…</p> : visibleFiles.length ? visibleFiles.map((item) => <article className="property-vault-file" key={item.source + item.id}>
             <span className="property-vault-file-icon">{item.mimeType === 'application/pdf' ? '📕' : '🖼️'}</span>
             <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {item.generated ? 'Generated from saved records' : Number(item.fileSize) === 0 ? 'Empty original file (0 B)' : sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}{item.archived ? ' · Archived' : ''}</p></div>
-            {item.mimeType === 'application/pdf' ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : 'Open PDF'}</button> : /^image\\/(jpeg|jpg|png)$/i.test(item.mimeType || '') || /\\.(jpe?g|png)$/i.test(item.originalName || item.title || '') ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : 'Open image'}</button> : null}
+            {item.mimeType === 'application/pdf' ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : 'Open PDF'}</button> : /^image\/(jpeg|jpg|png)$/i.test(item.mimeType || '') || /\.(jpe?g|png)$/i.test(item.originalName || item.title || '') ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : 'Open image'}</button> : null}
             <button className="small-btn" onClick={() => void download(item)}>Download</button>
           </article>) : <p className="document-archive-empty">This folder is empty.</p>}
         </section>
