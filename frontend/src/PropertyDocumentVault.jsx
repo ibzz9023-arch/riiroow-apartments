@@ -159,7 +159,6 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
       return;
     }
     const label = item.title || item.originalName || 'this file';
-    if (!window.confirm('Permanently delete "' + label + '" from Property Document Vault? This cannot be undone.')) return;
     setBusy(true); setError('');
     try {
       await requestJsonRef.current('/api/document-archive/file/' + encodeURIComponent(item.source) + '/' + encodeURIComponent(item.id), { method: 'DELETE' });
