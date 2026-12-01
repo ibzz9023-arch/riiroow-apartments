@@ -366,20 +366,6 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
       }
     }
 
-    if (leases.length) {
-      const { data, error } = await supabaseServiceRole.from('lease_documents')
-        .select('id, lease_id, original_name, storage_path, mime_type, file_size, created_at')
-        .in('lease_id', leases.map((row) => row.id)).order('created_at', { ascending: false }).limit(3000);
-      if (error) throw error;
-      for (const row of data || []) {
-        const lease = leaseById.get(row.lease_id);
-        const tenant = tenantById.get(lease?.tenant_id);
-        addFile(row, { source: 'lease', bucket: 'lease-documents', path: row.storage_path, name: row.original_name,
-          mimeType: row.mime_type, fileSize: row.file_size, category: 'Lease documents',
-          unitNumber: lease?.unit_number, tenantName: tenant?.name, uploadedAt: row.created_at });
-      }
-    }
-
     if (maintenance.length) {
       const { data, error } = await supabaseServiceRole.from('maintenance_evidence')
         .select('id, maintenance_request_id, file_type, storage_path, original_name, mime_type, file_size, created_at')
