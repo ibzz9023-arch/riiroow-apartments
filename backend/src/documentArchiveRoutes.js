@@ -444,7 +444,7 @@ documentArchiveRouter.get('/:groupId/download', async (req, res) => {
       'Cache-Control': 'private, no-store, max-age=0',
       'X-Content-Type-Options': 'nosniff',
       'Content-Type': document.mime_type,
-      'Content-Disposition': `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
+      'Content-Disposition': `${req.query.inline === 'true' && document.mime_type === 'application/pdf' ? 'inline' : 'attachment'}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
       'Content-Length': String(bytes.length),
     });
     return res.status(200).send(bytes);
