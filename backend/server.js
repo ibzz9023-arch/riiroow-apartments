@@ -1583,6 +1583,7 @@ app.patch(
         notificationId: req.params.id,
         action: req.body?.action,
         reviewNote: req.body?.reviewNote,
+        actualMoveOutDate: req.body?.actualMoveOutDate,
         reviewedBy: req.auth.sub,
       });
 
@@ -1620,7 +1621,7 @@ app.post(
 // Admin: list tenant move-out requests.
 app.get(
   '/api/manager/move-out-requests',
-  requireRoles('Admin'),
+  requireRoles('Admin', 'Manager'),
   async (req, res) => {
     try {
       const result = await listManagerMoveOutRequests();
@@ -1637,7 +1638,7 @@ app.get(
 // Admin: approve or reject a move-out request without terminating its lease.
 app.patch(
   '/api/manager/move-out-requests/:id',
-  requireRoles('Admin'),
+  requireRoles('Admin', 'Manager'),
   async (req, res) => {
     try {
       const result = await reviewMoveOutRequest({
