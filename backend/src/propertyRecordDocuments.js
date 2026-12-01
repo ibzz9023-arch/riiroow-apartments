@@ -112,6 +112,7 @@ propertyRecordDocumentsRouter.get('/:type/:id.pdf', async (req, res) => {
     const propertyId = await getPropertyId();
     if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
     let rowQuery = supabaseServiceRole.from(config.table).select('*').eq('id', req.params.id);
+    let row;
     let linkedLease = null;
     if (type === 'property') rowQuery = rowQuery.eq('id', propertyId);
     else if (type === 'deposit') {
@@ -124,8 +125,7 @@ propertyRecordDocumentsRouter.get('/:type/:id.pdf', async (req, res) => {
       if (depositError) throw depositError;
       if (!depositRow) return res.status(404).json({ error: 'Property record not found.' });
       linkedLease = (leases || []).find(lease => lease.id === depositRow.lease_id) || null;
-      rowQuery = null;
-      var row = { ...depositRow, tenant_id: linkedLease?.tenant_id, unit_id: linkedLease?.unit_id, unit_number: linkedLease?.unit_number };
+      row = { ...depositRow, tenant_id: linkedLease?.tenant_id, unit_id: linkedLease?.unit_id, unit_number: linkedLease?.unit_number };
     }
     if (type !== 'deposit') {
       rowQuery = rowQuery.eq('property_id', propertyId);
