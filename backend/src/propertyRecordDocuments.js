@@ -12,7 +12,7 @@ const TABLES = {
   tenant: { table: 'tenants', category: 'Tenant records', title: row => 'Tenant record · ' + (row.name || 'Tenant'), date: row => row.updated_at || row.created_at },
   lease: { table: 'leases', category: 'Lease records', title: row => 'Lease record · Unit ' + (row.unit_number ?? '—'), date: row => row.updated_at || row.created_at },
   payment: { table: 'payments', category: 'Payment records', title: row => 'Payment record · Unit ' + (row.unit_number ?? '—'), date: row => row.paid_date || row.due_date || row.created_at, adminOnly: true },
-  receipt: { table: 'rent_receipts', category: 'Rent receipts', title: row => 'Rent receipt · Unit ' + (row.unit_number ?? '—'), date: row => row.received_on || row.recorded_at, adminOnly: true },
+  receipt: { table: 'rent_receipts', category: 'Rent receipts', title: row => (row.status === 'voided' ? 'VOIDED · ' : '') + 'Rent receipt · Unit ' + (row.unit_number ?? '—'), date: row => row.received_on || row.recorded_at, adminOnly: true },
   deposit: { table: 'security_deposit_transactions', category: 'Security deposits', title: row => (row.transaction_type || 'Transaction') + ' · Security deposit · Unit ' + (row.unit_number ?? '—'), date: row => row.transaction_date, adminOnly: true },
   maintenance: { table: 'maintenance_requests', category: 'Maintenance records', title: row => row.title || 'Maintenance record', date: row => row.request_date || row.created_at },
   inspection: { table: 'property_inspections', category: 'Inspection reports', title: row => 'Inspection report · Unit ' + (row.unit_number ?? '—'), date: row => row.inspection_date || row.created_at },
