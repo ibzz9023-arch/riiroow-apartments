@@ -26,3 +26,8 @@ CREATE INDEX IF NOT EXISTS manager_tasks_status_due_idx
     ON public.manager_tasks (status, due_date);
 
 ALTER TABLE public.manager_tasks ENABLE ROW LEVEL SECURITY;
+
+-- Only the trusted backend service-role client may access this table directly.
+-- End-user access is mediated by the authenticated Manager/Admin API routes.
+REVOKE ALL ON TABLE public.manager_tasks FROM anon, authenticated;
+GRANT ALL ON TABLE public.manager_tasks TO service_role;
