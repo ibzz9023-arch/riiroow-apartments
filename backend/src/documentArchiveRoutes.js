@@ -436,7 +436,7 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
         name: item.name,
         mimeType,
         fileSize: item.metadata?.size,
-        category: 'Maintenance attachments',
+        category: 'Maintenance',
         uploadedAt: item.created_at || item.updated_at,
         extra: { attachmentType: mimeType.startsWith('video/') ? 'Video' : mimeType.startsWith('audio/') ? 'Voice recording' : mimeType.startsWith('image/') ? 'Photo' : 'File' },
       });
