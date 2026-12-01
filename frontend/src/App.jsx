@@ -5231,6 +5231,10 @@ const handleLogin = async (event) => {
               <DocumentArchive requestJson={requestJson} token={token} role={role} />
             ) : null}
 
+            {activeTab === 'propertyDocumentVault' && ['admin', 'manager'].includes(role) ? (
+              <PropertyDocumentVault requestJson={requestJson} token={token} role={role} />
+            ) : null}
+
             {activeTab === 'paymentNotifications' ? (
               <div className="stacked-sections">
                 <section className="panel">
