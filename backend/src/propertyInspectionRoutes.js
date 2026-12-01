@@ -8,6 +8,7 @@ import { requireRoles } from './authSession.js';
 const router = express.Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET = 'property-inspection-evidence';
+const MAX_EVIDENCE_FILES = 8;
 const TYPES = new Set(['Routine', 'Move-in', 'Move-out', 'Maintenance follow-up', 'Emergency']);
 const MODES = new Set(['Quick', 'Room-by-room']);
 const STATUSES = new Set(['Good', 'Needs Attention', 'Damaged', 'Not Applicable']);
@@ -42,10 +43,12 @@ router.post('/',async(req,res)=>{try{
  if(!UUID.test(unitId)||!TYPES.has(type)||!MODES.has(mode)||!validDate(date))return res.status(400).json({error:'Choose a unit, inspection type, mode and valid date.'});
  const {data:unit,error:unitError}=await supabaseServiceRole.from('units').select('id,unit_number').eq('id',unitId).eq('property_id',propertyId).maybeSingle();
  if(unitError)throw unitError;if(!unit)return res.status(404).json({error:'Selected unit was not found.'});
- const tenantId=b.tenantId&&UUID.test(String(b.tenantId))?b.tenantId:null;
- const leaseId=b.leaseId&&UUID.test(String(b.leaseId))?b.leaseId:null;
+ if(b.tenantId&&!UUID.test(String(b.tenantId)))return res.status(400).json({error:'Choose a valid tenant.'});
+ if(b.leaseId&&!UUID.test(String(b.leaseId)))return res.status(400).json({error:'Choose a valid lease.'});
+ const tenantId=b.tenantId||null;
+ const leaseId=b.leaseId||null;
  if(tenantId){const {data,error}=await supabaseServiceRole.from('tenants').select('id').eq('id',tenantId).eq('property_id',propertyId).maybeSingle();if(error)throw error;if(!data)return res.status(400).json({error:'Selected tenant does not belong to this property.'});}
- if(leaseId){const {data,error}=await supabaseServiceRole.from('leases').select('id,unit_id').eq('id',leaseId).eq('property_id',propertyId).maybeSingle();if(error)throw error;if(!data||String(data.unit_id)!==unitId)return res.status(400).json({error:'Selected lease does not belong to this unit.'});}
+ if(leaseId){const {data,error}=await supabaseServiceRole.from('leases').select('id,unit_id,tenant_id').eq('id',leaseId).eq('property_id',propertyId).maybeSingle();if(error)throw error;if(!data||String(data.unit_id)!==unitId||(tenantId&&String(data.tenant_id)!==String(tenantId)))return res.status(400).json({error:'Selected lease must belong to the selected unit and tenant.'});}
  const payload={property_id:propertyId,unit_id:unitId,unit_number:unit.unit_number,tenant_id:tenantId,lease_id:leaseId,inspection_type:type,inspection_mode:mode,inspection_date:date,status:'Draft',summary:clean(b.summary,3000),manager_id:req.auth.sub,created_by:req.auth.sub,updated_by:req.auth.sub};
  const {data,error}=await supabaseServiceRole.from('property_inspections').insert(payload).select('*').single();if(error)throw error;
  res.status(201).json({inspection:data});
@@ -84,6 +87,7 @@ router.post('/:id/evidence',parseUpload,async(req,res)=>{let storedPath='';try{
  if(!UUID.test(req.params.id)||!req.file)return res.status(400).json({error:'Choose an evidence file.'});
  const inspection=await loadInspection(req.params.id);if(!inspection)return res.status(404).json({error:'Inspection not found.'});
  if(inspection.status!=='Draft')return res.status(409).json({error:'Evidence can only be added to a draft inspection.'});
+ const {count:existingEvidenceCount,error:countError}=await supabaseServiceRole.from('property_inspection_evidence').select('id',{count:'exact',head:true}).eq('inspection_id',inspection.id);if(countError)throw countError;if(existingEvidenceCount>=MAX_EVIDENCE_FILES)return res.status(400).json({error:'An inspection can have no more than eight evidence files.'});
  const mime=req.file.mimetype.toLowerCase(),buf=req.file.buffer;
  const valid=mime==='image/jpeg'?buf[0]===255&&buf[1]===216&&buf[2]===255:mime==='image/png'?buf.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):mime==='image/webp'?buf.toString('ascii',0,4)==='RIFF'&&buf.toString('ascii',8,12)==='WEBP':buf.subarray(0,5).toString('ascii')==='%PDF-';
  if(!valid)return res.status(400).json({error:'The file contents do not match the selected file type.'});
@@ -98,6 +102,7 @@ router.post('/:id/findings/:itemId/maintenance',async(req,res)=>{try{
  if(!UUID.test(req.params.id)||!UUID.test(req.params.itemId))return res.status(400).json({error:'Invalid inspection or checklist item.'});
  const inspection=await loadInspection(req.params.id);if(!inspection)return res.status(404).json({error:'Inspection not found.'});
  const {data:item,error:itemError}=await supabaseServiceRole.from('property_inspection_items').select('*').eq('id',req.params.itemId).eq('inspection_id',inspection.id).maybeSingle();if(itemError)throw itemError;if(!item)return res.status(404).json({error:'Inspection finding not found.'});
+ if(inspection.status!=='Completed')return res.status(409).json({error:'Complete the inspection before creating a maintenance request from a finding.'});
  if(!['Needs Attention','Damaged'].includes(item.status))return res.status(400).json({error:'Only findings marked Needs Attention or Damaged can become maintenance requests.'});
  if(item.maintenance_request_id)return res.status(409).json({error:'A maintenance request has already been created for this finding.'});
  const priority=item.severity==='Critical'?'Emergency':item.severity==='High'?'High':item.severity==='Medium'?'Medium':'Low';
