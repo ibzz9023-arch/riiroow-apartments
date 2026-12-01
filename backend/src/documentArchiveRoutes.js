@@ -410,6 +410,38 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
       }
     }
 
+    // Include private maintenance-bucket objects even when their historical request/evidence
+    // rows are missing. These are presented as unlinked attachments; originals stay in place.
+    const knownMaintenancePaths = new Set(fileRows.filter((file) => file.bucket === 'maintenance-evidence').map((file) => file.storagePath));
+    const maintenanceStorage = supabaseServiceRole.storage.from('maintenance-evidence');
+    const { data: maintenanceRoot, error: maintenanceRootError } = await maintenanceStorage.list('', { limit: 1000, sortBy: { column: 'name', order: 'asc' } });
+    if (maintenanceRootError) throw maintenanceRootError;
+    const maintenanceObjects = [];
+    for (const entry of maintenanceRoot || []) {
+      if (entry.id === null) {
+        const { data: children, error: childrenError } = await maintenanceStorage.list(entry.name, { limit: 1000, sortBy: { column: 'name', order: 'asc' } });
+        if (childrenError) throw childrenError;
+        for (const child of children || []) maintenanceObjects.push({ item: child, path: entry.name + '/' + child.name });
+      } else {
+        maintenanceObjects.push({ item: entry, path: entry.name });
+      }
+    }
+    for (const { item, path: storagePath } of maintenanceObjects) {
+      if (knownMaintenancePaths.has(storagePath) || item.id === null) continue;
+      const mimeType = item.metadata?.mimetype || 'application/octet-stream';
+      addFile(item, {
+        source: 'maintenance-storage',
+        bucket: 'maintenance-evidence',
+        path: storagePath,
+        name: item.name,
+        mimeType,
+        fileSize: item.metadata?.size,
+        category: 'Maintenance attachments',
+        uploadedAt: item.created_at || item.updated_at,
+        extra: { attachmentType: mimeType.startsWith('video/') ? 'Video' : mimeType.startsWith('audio/') ? 'Voice recording' : mimeType.startsWith('image/') ? 'Photo' : 'File' },
+      });
+    }
+
     if (inspections.length) {
       const { data, error } = await supabaseServiceRole.from('property_inspection_evidence')
         .select('id, inspection_id, file_name, storage_path, mime_type, file_size, caption, created_at')
