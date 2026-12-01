@@ -97,6 +97,7 @@ export default function BusinessIntelligence({ requestJson, dashboard }) {
 
   const units = Array.isArray(dashboard?.units) ? dashboard.units : [];
   const leases = Array.isArray(dashboard?.leases) ? dashboard.leases : [];
+  const payments = Array.isArray(dashboard?.payments) ? dashboard.payments : [];
   const stats = dashboard?.stats || {};
   const activeLeaseCount = leases.filter((lease) =>
     String(lease.status || '').toLowerCase() === 'active'
@@ -128,6 +129,19 @@ export default function BusinessIntelligence({ requestJson, dashboard }) {
     ? recentCollectionHistory.reduce((sum, item) => sum + item.amount, 0) / recentCollectionHistory.length
     : null;
   const forecastTotal = forecast.reduce((sum, item) => sum + item.amount, 0);
+  const historyStart = new Date(Date.UTC(currentYear, Number(currentMonth.slice(5, 7)) - 1 - 6, 1)).toISOString().slice(0, 7);
+  const historicalDuePayments = payments.filter((payment) => {
+    const dueMonth = String(payment.dueDate ?? payment.due_date ?? '').slice(0, 7);
+    return dueMonth >= historyStart && dueMonth < currentMonth;
+  });
+  const historicalDueAmount = historicalDuePayments.reduce((sum, payment) => sum + Math.max(0, Number(payment.amount || 0)), 0);
+  const historicalPaidAmount = historicalDuePayments.reduce((sum, payment) => sum + Math.max(0, Number(payment.paidAmount ?? payment.paid_amount ?? 0)), 0);
+  const historicalCollectionRate = historicalDueAmount > 0
+    ? Math.min(1, historicalPaidAmount / historicalDueAmount)
+    : null;
+  const forecastExpectedCollectionTotal = historicalCollectionRate === null
+    ? null
+    : forecast.reduce((sum, item) => sum + item.amount * historicalCollectionRate, 0);
   const maxTrendValue = Math.max(
     1,
     ...monthlySummaries.slice(0, monthsToDate).flatMap((item) => [
@@ -224,23 +238,25 @@ export default function BusinessIntelligence({ requestJson, dashboard }) {
               </div>
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th>Month</th><th>Active leases</th><th>Scheduled rent</th><th>Leases ending</th></tr></thead>
+                  <thead><tr><th>Month</th><th>Active leases</th><th>Scheduled rent</th><th>Expected collection</th><th>Leases ending</th></tr></thead>
                   <tbody>
                     {forecast.map((item) => (
                       <tr key={item.month}>
                         <td><strong>{monthLabel(item.month)} {item.month.slice(0, 4)}</strong></td>
                         <td>{item.activeLeaseCount}</td>
                         <td>{money(item.amount)}</td>
+                        <td>{historicalCollectionRate === null ? '—' : money(item.amount * historicalCollectionRate)}</td>
                         <td>{item.expiringLeaseCount > 0 ? <strong>{item.expiringLeaseCount}</strong> : '—'}</td>
                       </tr>
                     ))}
-                    <tr><td><strong>Six-month total</strong></td><td>—</td><td><strong>{money(forecastTotal)}</strong></td><td>—</td></tr>
+                    <tr><td><strong>Six-month total</strong></td><td>—</td><td><strong>{money(forecastTotal)}</strong></td><td><strong>{forecastExpectedCollectionTotal === null ? 'Insufficient history' : money(forecastExpectedCollectionTotal)}</strong></td><td>—</td></tr>
                   </tbody>
                 </table>
               </div>
-              <p className="bi-chart-note">Scheduled rent is prorated for lease start and end dates. A lease ending during a forecast month is counted for that month only; no renewal is assumed automatically.</p>
+              <p className="bi-chart-note">Scheduled rent is prorated for lease start and end dates. Expected collection applies the actual paid-to-due ratio from the previous six completed months of payment records. Lease expiries do not assume renewal.</p>
               <div className="bi-forecast-history">
                 <h4>Recent payment history</h4>
+                {historicalCollectionRate === null ? <p className="muted">A collection estimate will appear when completed payment records are available.</p> : <p className="bi-chart-note">Historical collection rate: {(historicalCollectionRate * 100).toFixed(1)}% of rent due was paid in the previous six completed months. Expected collections are estimates, not guarantees.</p>}
                 {recentCollectionHistory.length ? (
                   <>
                     <div className="bi-forecast-list">
