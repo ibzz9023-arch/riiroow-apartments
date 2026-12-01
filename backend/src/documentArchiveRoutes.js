@@ -290,6 +290,143 @@ documentArchiveRouter.get('/linked-leases', async (req, res) => {
   }
 });
 
+
+/**
+ * Read-only index of files already stored by the other Riiroow modules.
+ * Signed URLs are short-lived; original private objects are never moved or copied.
+ */
+documentArchiveRouter.get('/all-files', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store, max-age=0');
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+
+    const [tenantsResult, leasesResult, maintenanceResult, inspectionsResult, handoversResult] = await Promise.all([
+      supabaseServiceRole.from('tenants')
+        .select('id, name, unit_number, photo_storage_path, created_at')
+        .eq('property_id', propertyId).order('created_at', { ascending: false }).limit(2000),
+      supabaseServiceRole.from('leases')
+        .select('id, tenant_id, unit_number, created_at')
+        .eq('property_id', propertyId).order('created_at', { ascending: false }).limit(2000),
+      supabaseServiceRole.from('maintenance_requests')
+        .select('id, tenant_id, unit_number, title, property_id')
+        .eq('property_id', propertyId).limit(2000),
+      supabaseServiceRole.from('property_inspections')
+        .select('id, tenant_id, unit_number, inspection_type, property_id')
+        .eq('property_id', propertyId).limit(2000),
+      supabaseServiceRole.from('property_handovers')
+        .select('id, tenant_id, unit_id, handover_type, property_id')
+        .eq('property_id', propertyId).limit(2000),
+    ]);
+    for (const result of [tenantsResult, leasesResult, maintenanceResult, inspectionsResult, handoversResult]) {
+      if (result.error) throw result.error;
+    }
+
+    const tenants = tenantsResult.data || [];
+    const leases = leasesResult.data || [];
+    const maintenance = maintenanceResult.data || [];
+    const inspections = inspectionsResult.data || [];
+    const handovers = handoversResult.data || [];
+    const tenantById = new Map(tenants.map((row) => [row.id, row]));
+    const leaseById = new Map(leases.map((row) => [row.id, row]));
+    const maintenanceById = new Map(maintenance.map((row) => [row.id, row]));
+    const inspectionById = new Map(inspections.map((row) => [row.id, row]));
+    const handoverById = new Map(handovers.map((row) => [row.id, row]));
+    const fileRows = [];
+
+    const addFile = (row, { source, bucket, path, name, mimeType, fileSize, category, unitNumber, tenantName, uploadedAt }) => {
+      if (!path || !name) return;
+      fileRows.push({
+        id: row.id,
+        source,
+        title: name,
+        originalName: name,
+        mimeType: mimeType || 'application/octet-stream',
+        fileSize: Number(fileSize || 0),
+        category,
+        unitNumber: unitNumber || '',
+        tenantName: tenantName || '',
+        uploadedAt: uploadedAt || null,
+        bucket,
+        storagePath: path,
+      });
+    };
+
+    for (const tenant of tenants) {
+      if (tenant.photo_storage_path) {
+        const extension = tenant.photo_storage_path.split('.').pop()?.toLowerCase();
+        const mimeType = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
+        addFile({ id: 'tenant-photo-' + tenant.id }, {
+          source: 'tenant-photo', bucket: 'tenant-photos', path: tenant.photo_storage_path,
+          name: (tenant.name || 'Tenant') + ' · Profile photo.' + (extension || 'jpg'),
+          mimeType, category: 'Tenant photos', unitNumber: tenant.unit_number, tenantName: tenant.name,
+          uploadedAt: tenant.created_at,
+        });
+      }
+    }
+
+    if (maintenance.length) {
+      const { data, error } = await supabaseServiceRole.from('maintenance_evidence')
+        .select('id, maintenance_request_id, file_type, storage_path, original_name, mime_type, file_size, created_at')
+        .in('maintenance_request_id', maintenance.map((row) => row.id)).order('created_at', { ascending: false }).limit(3000);
+      if (error) throw error;
+      for (const row of data || []) {
+        const request = maintenanceById.get(row.maintenance_request_id);
+        const tenant = tenantById.get(request?.tenant_id);
+        addFile(row, { source: 'maintenance', bucket: 'maintenance-evidence', path: row.storage_path, name: row.original_name,
+          mimeType: row.mime_type, fileSize: row.file_size, category: 'Maintenance',
+          unitNumber: request?.unit_number, tenantName: tenant?.name, uploadedAt: row.created_at });
+      }
+    }
+
+    if (inspections.length) {
+      const { data, error } = await supabaseServiceRole.from('property_inspection_evidence')
+        .select('id, inspection_id, file_name, storage_path, mime_type, file_size, caption, created_at')
+        .in('inspection_id', inspections.map((row) => row.id)).order('created_at', { ascending: false }).limit(3000);
+      if (error) throw error;
+      for (const row of data || []) {
+        const inspection = inspectionById.get(row.inspection_id);
+        const tenant = tenantById.get(inspection?.tenant_id);
+        addFile(row, { source: 'inspection', bucket: 'property-inspection-evidence', path: row.storage_path, name: row.file_name,
+          mimeType: row.mime_type, fileSize: row.file_size, category: 'Inspections',
+          unitNumber: inspection?.unit_number, tenantName: tenant?.name, uploadedAt: row.created_at });
+      }
+    }
+
+    if (handovers.length) {
+      const { data, error } = await supabaseServiceRole.from('property_handover_evidence')
+        .select('id, handover_id, storage_path, original_name, mime_type, file_size, caption, created_at')
+        .eq('property_id', propertyId).order('created_at', { ascending: false }).limit(3000);
+      if (error) throw error;
+      for (const row of data || []) {
+        const handover = handoverById.get(row.handover_id);
+        const tenant = tenantById.get(handover?.tenant_id);
+        addFile(row, { source: 'handover', bucket: 'property-handover-evidence', path: row.storage_path, name: row.original_name,
+          mimeType: row.mime_type, fileSize: row.file_size, category: 'Move-in / Move-out handovers',
+          unitNumber: tenant?.unit_number, tenantName: tenant?.name, uploadedAt: row.created_at });
+      }
+    }
+
+    const files = await Promise.all(fileRows.map(async (file) => {
+      const storage = supabaseServiceRole.storage.from(file.bucket);
+      const [previewResult, downloadResult] = await Promise.all([
+        storage.createSignedUrl(file.storagePath, 600),
+        storage.createSignedUrl(file.storagePath, 600, { download: file.originalName }),
+      ]);
+      if (previewResult.error || downloadResult.error) {
+        console.warn('Vault signed URL unavailable for file:', file.id, previewResult.error?.message || downloadResult.error?.message);
+        return null;
+      }
+      return { ...file, previewUrl: previewResult.data.signedUrl, downloadUrl: downloadResult.data.signedUrl };
+    }));
+    return res.json({ files: files.filter(Boolean), expiresIn: 600 });
+  } catch (error) {
+    console.error('Property Vault all-files index failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to load files from the property modules.' });
+  }
+});
+
 documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
   let storagePath = '';
   try {
