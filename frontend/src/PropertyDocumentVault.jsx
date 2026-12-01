@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './PropertyDocumentVault.css';
 
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
 const sizeLabel = (value) => { const n = Number(value || 0); return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; };
 
 export default function PropertyDocumentVault({ requestJson, token, role }) {
-  const [documents, setDocuments] = useState([]);
+  const requestJsonRef = useRef(requestJson);\n  requestJsonRef.current = requestJson;\n  const [documents, setDocuments] = useState([]);
   const [leaseDocuments, setLeaseDocuments] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedPath, setSelectedPath] = useState(['All files']);
@@ -24,15 +24,15 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
     setLoading(true); setError('');
     try {
       const [archive, leases] = await Promise.all([
-        requestJson('/api/document-archive?includeArchived=false'),
-        requestJson('/api/document-archive/linked-leases'),
+        requestJsonRef.current('/api/document-archive?includeArchived=false'),
+        requestJsonRef.current('/api/document-archive/linked-leases'),
       ]);
       setDocuments(Array.isArray(archive.documents) ? archive.documents : []);
       setCategories(Array.isArray(archive.categories) ? archive.categories : []);
       setLeaseDocuments(Array.isArray(leases.documents) ? leases.documents : []);
     } catch (e) { setError(e.message || 'Unable to load Property Document Vault.'); }
     finally { setLoading(false); }
-  }, [requestJson]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -99,7 +99,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
     body.append('relatedUnitNumber', unit.trim()); body.append('relatedTenantName', tenant.trim()); body.append('description', description.trim());
     setBusy(true); setError('');
     try {
-      await requestJson('/api/document-archive', { method: 'POST', body });
+      await requestJsonRef.current('/api/document-archive', { method: 'POST', body });
       setFile(null); setTitle(''); setUnit(''); setTenant(''); setDescription('');
       event.target.reset(); await load();
     } catch (e) { setError(e.message || 'Upload failed.'); }
