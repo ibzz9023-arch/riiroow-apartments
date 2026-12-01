@@ -661,7 +661,7 @@ app.get('/api/tenants', requireRoles('Admin', 'Manager', 'Accountant'), async (r
   }
 });
 
-app.post('/api/tenants/:tenantId/photo', requireRoles('Admin'), parseTenantPhotoMultipart, async (req, res) => {
+app.post('/api/tenants/:tenantId/photo', requireRoles('Admin', 'Manager'), parseTenantPhotoMultipart, async (req, res) => {
   let uploadedPath = null;
   let databaseUpdated = false;
 
@@ -771,7 +771,7 @@ app.get('/api/maintenance', requireRoles('Admin', 'Manager', 'Maintenance', 'Acc
   }
 });
 
-app.post('/api/units', requireRoles('Admin'), async (req, res) => {
+app.post('/api/units', requireRoles('Admin', 'Manager'), async (req, res) => {
   try {
     const item = await createEntity('units', {
       unit_number: Number(req.body.unitNumber ?? req.body.unit_number),
@@ -1583,8 +1583,8 @@ app.patch(
         notificationId: req.params.id,
         action: req.body?.action,
         reviewNote: req.body?.reviewNote,
-        actualMoveOutDate: req.body?.actualMoveOutDate,
         reviewedBy: req.auth.sub,
+        actualMoveOutDate: req.body?.actualMoveOutDate,
       });
 
       return res.status(result.status).json(result.body);
@@ -1621,7 +1621,7 @@ app.post(
 // Admin: list tenant move-out requests.
 app.get(
   '/api/manager/move-out-requests',
-  requireRoles('Admin', 'Manager'),
+  requireRoles('Admin'),
   async (req, res) => {
     try {
       const result = await listManagerMoveOutRequests();
@@ -1638,7 +1638,7 @@ app.get(
 // Admin: approve or reject a move-out request without terminating its lease.
 app.patch(
   '/api/manager/move-out-requests/:id',
-  requireRoles('Admin', 'Manager'),
+  requireRoles('Admin'),
   async (req, res) => {
     try {
       const result = await reviewMoveOutRequest({
