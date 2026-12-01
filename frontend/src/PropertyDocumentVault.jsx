@@ -138,16 +138,16 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
   const openPreview = async (item) => {
     setPreviewLoading(true);
     setError('');
-    const isImage = /^image\/(jpeg|jpg|png)$/i.test(item.mimeType || '') || /\.(jpe?g|png)$/i.test(item.originalName || item.title || '');
+    const mime = String(item.mimeType || '').toLowerCase();
+    const kind = mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'pdf';
     try {
       if (item.previewUrl) {
-        setPreview({ url: item.previewUrl, title: item.title || item.originalName || (isImage ? 'Image preview' : 'PDF preview'), kind: isImage ? 'image' : 'pdf', external: true });
+        setPreview({ url: item.previewUrl, title: item.title || item.originalName || (kind === 'audio' ? 'Voice recording' : kind + ' preview'), kind, external: true });
       } else {
         const blob = await getFileResponse(item, 'preview');
-        const imageBlob = /^image\/(jpeg|jpg|png)$/i.test(blob.type);
-        if (isImage && !imageBlob) throw new Error('This file is not a supported JPG or PNG image.');
-        if (!isImage && blob.type !== 'application/pdf') throw new Error('This file is not a PDF.');
-        setPreview({ url: URL.createObjectURL(blob), title: item.title || item.originalName || (isImage ? 'Image preview' : 'PDF preview'), kind: isImage ? 'image' : 'pdf' });
+        const actualKind = blob.type.startsWith('image/') ? 'image' : blob.type.startsWith('video/') ? 'video' : blob.type.startsWith('audio/') ? 'audio' : blob.type === 'application/pdf' ? 'pdf' : 'unknown';
+        if (actualKind !== kind) throw new Error('The file type does not match the stored attachment information.');
+        setPreview({ url: URL.createObjectURL(blob), title: item.title || item.originalName || (kind === 'audio' ? 'Voice recording' : kind + ' preview'), kind });
       }
     } catch (e) { setError(e.message || 'Unable to open file preview.'); }
     finally { setPreviewLoading(false); }
@@ -187,9 +187,9 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
         <section className="property-vault-files">
           <div className="property-vault-breadcrumb">{selectedPath.join(' / ')}</div>
           {loading ? <p>Loading files…</p> : visibleFiles.length ? visibleFiles.map((item) => <article className="property-vault-file" key={item.source + item.id}>
-            <span className="property-vault-file-icon">{item.mimeType === 'application/pdf' ? '📕' : '🖼️'}</span>
+            <span className="property-vault-file-icon">{item.mimeType === 'application/pdf' ? '📕' : String(item.mimeType || '').startsWith('video/') ? '🎞️' : String(item.mimeType || '').startsWith('audio/') ? '🎙️' : '🖼️'}</span>
             <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {item.generated ? 'Generated from saved records' : Number(item.fileSize) === 0 ? 'Empty original file (0 B)' : sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}{item.archived ? ' · Archived' : ''}</p></div>
-            {item.mimeType === 'application/pdf' ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : 'Open PDF'}</button> : /^image\/(jpeg|jpg|png)$/i.test(item.mimeType || '') || /\.(jpe?g|png)$/i.test(item.originalName || item.title || '') ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : 'Open image'}</button> : null}
+            {['application/pdf'].includes(item.mimeType) || String(item.mimeType || '').startsWith('image/') || String(item.mimeType || '').startsWith('video/') || String(item.mimeType || '').startsWith('audio/') ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : String(item.mimeType || '').startsWith('video/') ? 'Open video' : String(item.mimeType || '').startsWith('audio/') ? 'Play voice' : String(item.mimeType || '').startsWith('image/') ? 'Open image' : 'Open PDF'}</button> : null}
             <button className="small-btn" onClick={() => void download(item)}>Download</button>
           </article>) : <p className="document-archive-empty">This folder is empty.</p>}
         </section>
@@ -198,7 +198,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
     {preview ? <div className="property-vault-preview-backdrop" role="presentation" onClick={() => setPreview(null)}>
       <section className="property-vault-preview" role="dialog" aria-modal="true" aria-label={preview.title} onClick={(event) => event.stopPropagation()}>
         <header><strong>{preview.title}</strong><button type="button" className="secondary-btn" onClick={() => setPreview(null)}>Close</button></header>
-        {preview.kind === 'image' ? <div className="property-vault-image-preview"><img src={preview.url} alt={preview.title} /></div> : <iframe title={preview.title} src={preview.url} />}
+        {preview.kind === 'image' ? <div className="property-vault-image-preview"><img src={preview.url} alt={preview.title} /></div> : preview.kind === 'video' ? <div className="property-vault-image-preview"><video src={preview.url} controls playsInline /></div> : preview.kind === 'audio' ? <div className="property-vault-audio-preview"><audio src={preview.url} controls /></div> : <iframe title={preview.title} src={preview.url} />}
       </section>
     </div> : null}
     {role === 'admin' || role === 'manager' ? <section className="panel">

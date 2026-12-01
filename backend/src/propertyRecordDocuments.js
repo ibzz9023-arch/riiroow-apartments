@@ -12,6 +12,8 @@ const TABLES = {
   tenant: { table: 'tenants', category: 'Tenant records', title: row => 'Tenant record · ' + (row.name || 'Tenant'), date: row => row.updated_at || row.created_at },
   lease: { table: 'leases', category: 'Lease records', title: row => 'Lease record · Unit ' + (row.unit_number ?? '—'), date: row => row.updated_at || row.created_at },
   payment: { table: 'payments', category: 'Payment records', title: row => 'Payment record · Unit ' + (row.unit_number ?? '—'), date: row => row.paid_date || row.due_date || row.created_at, adminOnly: true },
+  receipt: { table: 'rent_receipts', category: 'Rent receipts', title: row => (row.status === 'voided' ? 'VOIDED · ' : '') + 'Rent receipt · Unit ' + (row.unit_number ?? '—'), date: row => row.received_on || row.recorded_at, adminOnly: true },
+  deposit: { table: 'security_deposit_transactions', category: 'Security deposits', title: row => (row.transaction_type || 'Transaction') + ' · Security deposit · Unit ' + (row.unit_number ?? '—'), date: row => row.transaction_date, adminOnly: true },
   maintenance: { table: 'maintenance_requests', category: 'Maintenance records', title: row => row.title || 'Maintenance record', date: row => row.request_date || row.created_at },
   inspection: { table: 'property_inspections', category: 'Inspection reports', title: row => 'Inspection report · Unit ' + (row.unit_number ?? '—'), date: row => row.inspection_date || row.created_at },
   handover: { table: 'property_handovers', category: 'Handover records', title: row => (row.handover_type || 'Property') + ' handover · Unit ' + (row.unit_number ?? '—'), date: row => row.handover_date || row.created_at },
@@ -40,6 +42,19 @@ const getPropertyId = async () => {
 const loadRecords = async (propertyId, role) => {
   const types = Object.entries(TABLES).filter(([, config]) => !config.adminOnly || role === 'Admin');
   const results = await Promise.all(types.map(async ([type, config]) => {
+    if (type === 'deposit' || type === 'receipt') {
+      const { data: leases, error: leaseError } = await supabaseServiceRole.from('leases')
+        .select('id, tenant_id, unit_id, unit_number').eq('property_id', propertyId);
+      if (leaseError) throw leaseError;
+      if (!leases?.length) return [type, []];
+      const leaseById = new Map(leases.map(lease => [lease.id, lease]));
+      let query = supabaseServiceRole.from(config.table).select('*');
+      if (type === 'deposit') query = query.in('lease_id', leases.map(lease => lease.id)).order('transaction_date', { ascending: false });
+      else query = query.eq('property_id', propertyId).order('received_on', { ascending: false });
+      const { data, error } = await query.limit(1000);
+      if (error) throw error;
+      return [type, (data || []).map(row => ({ ...row, tenant_id: row.tenant_id || leaseById.get(row.lease_id)?.tenant_id, unit_id: leaseById.get(row.lease_id)?.unit_id, unit_number: leaseById.get(row.lease_id)?.unit_number }))];
+    }
     let query = supabaseServiceRole.from(config.table).select('*');
     if (type === 'property') query = query.eq('id', propertyId);
     else query = query.eq('property_id', propertyId);
@@ -96,13 +111,36 @@ propertyRecordDocumentsRouter.get('/:type/:id.pdf', async (req, res) => {
     if (!config || (config.adminOnly && req.auth.role !== 'Admin')) return res.status(404).json({ error: 'Property record document not found.' });
     const propertyId = await getPropertyId();
     if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
-    let query = supabaseServiceRole.from(config.table).select('*').eq('id', req.params.id);
-    if (type === 'property') query = query.eq('id', propertyId);
-    else query = query.eq('property_id', propertyId);
-    const { data: row, error } = await query.maybeSingle();
-    if (error) throw error;
-    if (!row) return res.status(404).json({ error: 'Property record not found.' });
+    let rowQuery = supabaseServiceRole.from(config.table).select('*').eq('id', req.params.id);
+    let row;
+    let linkedLease = null;
+    if (type === 'property') rowQuery = rowQuery.eq('id', propertyId);
+    else if (type === 'deposit') {
+      const { data: leases, error: leaseError } = await supabaseServiceRole.from('leases')
+        .select('id, tenant_id, unit_id, unit_number').eq('property_id', propertyId);
+      if (leaseError) throw leaseError;
+      const leaseIds = (leases || []).map(lease => lease.id);
+      if (!leaseIds.length) return res.status(404).json({ error: 'Property record not found.' });
+      const { data: depositRow, error: depositError } = await rowQuery.in('lease_id', leaseIds).maybeSingle();
+      if (depositError) throw depositError;
+      if (!depositRow) return res.status(404).json({ error: 'Property record not found.' });
+      linkedLease = (leases || []).find(lease => lease.id === depositRow.lease_id) || null;
+      row = { ...depositRow, tenant_id: linkedLease?.tenant_id, unit_id: linkedLease?.unit_id, unit_number: linkedLease?.unit_number };
+    }
+    if (type !== 'deposit') {
+      rowQuery = rowQuery.eq('property_id', propertyId);
+      const { data: foundRow, error } = await rowQuery.maybeSingle();
+      if (error) throw error;
+      if (!foundRow) return res.status(404).json({ error: 'Property record not found.' });
+      row = foundRow;
+    }
 
+    if (type === 'receipt' && row.lease_id) {
+      const { data: lease, error: leaseError } = await supabaseServiceRole.from('leases')
+        .select('unit_id, unit_number').eq('id', row.lease_id).eq('property_id', propertyId).maybeSingle();
+      if (leaseError) throw leaseError;
+      if (lease) row = { ...row, unit_id: lease.unit_id, unit_number: lease.unit_number };
+    }
     const [{ data: tenant }, { data: unit }] = await Promise.all([
       row.tenant_id ? supabaseServiceRole.from('tenants').select('name, phone, email, unit_number').eq('id', row.tenant_id).eq('property_id', propertyId).maybeSingle() : Promise.resolve({ data: null }),
       row.unit_id ? supabaseServiceRole.from('units').select('unit_number, floor, bedrooms, bathrooms').eq('id', row.unit_id).eq('property_id', propertyId).maybeSingle() : Promise.resolve({ data: null }),
