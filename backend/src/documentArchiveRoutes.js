@@ -335,7 +335,7 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
     const handoverById = new Map(handovers.map((row) => [row.id, row]));
     const fileRows = [];
 
-    const addFile = (row, { source, bucket, path, name, mimeType, fileSize, category, unitNumber, tenantName, uploadedAt }) => {
+    const addFile = (row, { source, bucket, path, name, mimeType, fileSize, category, unitNumber, tenantName, uploadedAt, extra = {} }) => {
       if (!path || !name) return;
       fileRows.push({
         id: row.id,
@@ -350,8 +350,38 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
         uploadedAt: uploadedAt || null,
         bucket,
         storagePath: path,
+        ...extra,
       });
     };
+
+    const [{ data: archiveRows, error: archiveError }, { data: leaseDocumentRows, error: leaseDocumentError }] = await Promise.all([
+      supabaseServiceRole.from('property_documents')
+        .select('id, document_group_id, version_number, title, category, original_name, storage_path, mime_type, file_size, related_unit_number, related_tenant_name, archived_at, created_at')
+        .eq('property_id', propertyId).order('created_at', { ascending: false }).limit(5000),
+      leases.length
+        ? supabaseServiceRole.from('lease_documents')
+          .select('id, lease_id, original_name, storage_path, mime_type, file_size, created_at')
+          .in('lease_id', leases.map((row) => row.id)).order('created_at', { ascending: false }).limit(3000)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (archiveError) throw archiveError;
+    if (leaseDocumentError) throw leaseDocumentError;
+
+    for (const row of archiveRows || []) {
+      addFile(row, { source: 'archive', bucket: DOCUMENT_ARCHIVE_BUCKET, path: row.storage_path, name: row.title || row.original_name,
+        mimeType: row.mime_type, fileSize: row.file_size, category: row.category || 'Other',
+        unitNumber: row.related_unit_number, tenantName: row.related_tenant_name, uploadedAt: row.created_at,
+        extra: { originalName: row.original_name, version: Number(row.version_number), archived: Boolean(row.archived_at), documentGroupId: row.document_group_id } });
+    }
+
+    for (const row of leaseDocumentRows || []) {
+      const lease = leaseById.get(row.lease_id);
+      const tenant = tenantById.get(lease?.tenant_id);
+      addFile(row, { source: 'lease', bucket: 'lease-documents', path: row.storage_path, name: row.original_name,
+        mimeType: row.mime_type, fileSize: row.file_size, category: 'Lease documents',
+        unitNumber: lease?.unit_number, tenantName: tenant?.name, uploadedAt: row.created_at,
+        extra: { leaseId: row.lease_id, originalName: row.original_name } });
+    }
 
     for (const tenant of tenants) {
       if (tenant.photo_storage_path) {
@@ -420,7 +450,7 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
       }
       return { ...file, previewUrl: previewResult.data.signedUrl, downloadUrl: downloadResult.data.signedUrl };
     }));
-    return res.json({ files: files.filter(Boolean), expiresIn: 600 });
+    return res.json({ files: files.filter(Boolean), categories: DOCUMENT_ARCHIVE_CATEGORIES, expiresIn: 600 });
   } catch (error) {
     console.error('Property Vault all-files index failed:', error?.message || error);
     return res.status(500).json({ error: 'Unable to load files from the property modules.' });
