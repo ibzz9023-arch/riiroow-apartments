@@ -5,7 +5,8 @@ const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyl
 const sizeLabel = (value) => { const n = Number(value || 0); return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; };
 
 export default function PropertyDocumentVault({ requestJson, token, role }) {
-  const requestJsonRef = useRef(requestJson);\n  requestJsonRef.current = requestJson;\n  const [documents, setDocuments] = useState([]);
+  const requestJsonRef = useRef(requestJson);
+  requestJsonRef.current = requestJson;\n  const [documents, setDocuments] = useState([]);
   const [leaseDocuments, setLeaseDocuments] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedPath, setSelectedPath] = useState(['All files']);
