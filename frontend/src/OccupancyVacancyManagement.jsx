@@ -15,7 +15,8 @@ const daysBetween = (from, to) => {
 };
 const csvCell = (value) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
 
-export default function OccupancyVacancyManagement({ units = [], tenants = [], leases = [], requestJson }) {
+export default function OccupancyVacancyManagement({ units = [], tenants = [], leases = [], requestJson, role = 'admin' }) {
+  const canReviewMoveOut = String(role).toLowerCase() === 'admin';
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -29,15 +30,23 @@ export default function OccupancyVacancyManagement({ units = [], tenants = [], l
   const today = todayInMogadishu();
 
   const load = useCallback(async () => {
+    if (!canReviewMoveOut) { setLoading(false); return; }
     setLoading(true); setError('');
     try {
       const result = await requestJson('/api/manager/move-out-requests');
       setRequests(Array.isArray(result?.requests) ? result.requests : []);
     } catch (e) { setError(e.message || 'Unable to load move-out records.'); }
     finally { setLoading(false); }
-  }, [requestJson]);
+  }, [requestJson, canReviewMoveOut]);
   useEffect(() => { void load(); }, [load]);
 
+  const confirmedByLease = useMemo(() => {
+    const map = new Map();
+    [...requests].filter(x => x.status === 'Move-out Confirmed' && x.actual_move_out_date)
+      .sort((a,b) => String(b.actual_move_out_date).localeCompare(String(a.actual_move_out_date)))
+      .forEach(x => { if (!map.has(String(x.lease_id))) map.set(String(x.lease_id), x); });
+    return map;
+  }, [requests]);
   const confirmedByUnit = useMemo(() => {
     const map = new Map();
     [...requests].filter(x => x.status === 'Move-out Confirmed' && x.actual_move_out_date)
@@ -45,33 +54,48 @@ export default function OccupancyVacancyManagement({ units = [], tenants = [], l
       .forEach(x => { if (!map.has(String(x.unit_id))) map.set(String(x.unit_id), x); });
     return map;
   }, [requests]);
-  const noticeByUnit = useMemo(() => {
+  const noticeByLease = useMemo(() => {
     const map = new Map();
     [...requests].filter(x => ['Pending Review','Approved'].includes(x.status))
       .sort((a,b) => String(b.submitted_at).localeCompare(String(a.submitted_at)))
-      .forEach(x => { if (!map.has(String(x.unit_id))) map.set(String(x.unit_id), x); });
+      .forEach(x => { if (!map.has(String(x.lease_id))) map.set(String(x.lease_id), x); });
     return map;
   }, [requests]);
 
   const rows = useMemo(() => units.map(unit => {
     const id = String(unit.id), number = unit.unitNumber ?? unit.unit_number;
-    const confirmed = confirmedByUnit.get(id);
-    const moveOut = noticeByUnit.get(id);
-    const lease = leases.find(item => {
-      const unitId = item.unitId ?? item.unit_id;
+    const unitLeases = leases.filter(item => String(item.unitId ?? item.unit_id) === id);
+    const lease = unitLeases.find(item => {
       const status = String(item.status || '').toLowerCase();
-      const end = item.endDate ?? item.end_date;
-      return String(unitId) === id && status === 'active' && (!end || String(end).slice(0,10) >= today);
+      const start = String(item.startDate ?? item.start_date ?? '').slice(0,10);
+      const end = String(item.endDate ?? item.end_date ?? '').slice(0,10);
+      return status === 'active' && (!start || start <= today) && (!end || end >= today);
     });
+    const upcomingLease = unitLeases.filter(item => {
+      const status = String(item.status || '').toLowerCase();
+      const start = String(item.startDate ?? item.start_date ?? '').slice(0,10);
+      const end = String(item.endDate ?? item.end_date ?? '').slice(0,10);
+      return status === 'active' && start > today && (!end || end >= start);
+    }).sort((a,b) => String(a.startDate ?? a.start_date).localeCompare(String(b.startDate ?? b.start_date)))[0];
+    // Match move-out records to their lease so an old tenant's confirmation cannot
+    // incorrectly mark a newly re-let apartment as vacant.
+    const confirmed = lease ? confirmedByLease.get(String(lease.id)) : (upcomingLease ? null : confirmedByUnit.get(id));
+    const moveOut = lease ? noticeByLease.get(String(lease.id)) : null;
     const tenant = tenants.find(item => String(item.id) === String(lease?.tenantId ?? lease?.tenant_id))
-      || tenants.find(item => Number(item.unitNumber ?? item.unit_number) === Number(number) && String(item.status || '').toLowerCase() === 'active');
+      || (unitLeases.length === 0 ? tenants.find(item => Number(item.unitNumber ?? item.unit_number) === Number(number) && String(item.status || '').toLowerCase() === 'active') : null)
+      || (upcomingLease ? tenants.find(item => String(item.id) === String(upcomingLease.tenantId ?? upcomingLease.tenant_id)) : null);
     let status = 'Vacant', detail = 'Available for a new lease', vacantSince = '';
     if (confirmed && String(confirmed.actual_move_out_date).slice(0,10) <= today) {
       vacantSince = confirmed.actual_move_out_date;
-      detail = 'Actual move-out confirmed by management';
-    } else if (lease || tenant) {
+      detail = 'Actual move-out confirmed by management; lease history is preserved';
+    } else if (lease) {
       status = moveOut ? (moveOut.status === 'Approved' ? 'Move-out Approved' : 'Notice Given') : 'Occupied';
       detail = moveOut ? 'Requested move-out: ' + dateLabel(moveOut.requested_move_out_date) : 'Active tenancy';
+    } else if (upcomingLease) {
+      status = 'Upcoming Occupancy';
+      detail = 'Lease begins ' + dateLabel(upcomingLease.startDate ?? upcomingLease.start_date);
+    } else if (unitLeases.length === 0 && tenant) {
+      status = 'Occupied'; detail = 'Active tenant record';
     } else if (/maintenance|repair|preparation/i.test(String(unit.status || ''))) {
       status = 'Under Preparation'; detail = String(unit.status);
     } else if (/occupied/i.test(String(unit.status || ''))) {
@@ -83,7 +107,7 @@ export default function OccupancyVacancyManagement({ units = [], tenants = [], l
       vacantDays: vacantSince ? daysBetween(vacantSince, today) : null,
       leaseEnd: lease?.endDate ?? lease?.end_date ?? '',
     };
-  }), [units, tenants, leases, confirmedByUnit, noticeByUnit, today]);
+  }), [units, tenants, leases, confirmedByLease, confirmedByUnit, noticeByLease, today]);
 
   const total = rows.length;
   const occupied = rows.filter(x => ['Occupied','Notice Given','Move-out Approved'].includes(x.status)).length;
@@ -92,7 +116,8 @@ export default function OccupancyVacancyManagement({ units = [], tenants = [], l
   const rate = total ? Math.round(occupied / total * 100) : 0;
   const expirations = useMemo(() => leases.map(lease => {
     const end = String(lease.endDate ?? lease.end_date ?? '').slice(0,10);
-    if (String(lease.status || '').toLowerCase() !== 'active' || !end || end < today) return null;
+    const start = String(lease.startDate ?? lease.start_date ?? '').slice(0,10);
+    if (String(lease.status || '').toLowerCase() !== 'active' || !end || end < today || (start && start > today)) return null;
     const days = daysBetween(today, end);
     if (days === null || days > 90) return null;
     const tenant = tenants.find(x => String(x.id) === String(lease.tenantId ?? lease.tenant_id));
@@ -158,14 +183,14 @@ export default function OccupancyVacancyManagement({ units = [], tenants = [], l
       <div className="occupancy-filters">
         <label>Search<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Unit or tenant"/></label>
         <label>Floor<select value={floorFilter} onChange={e=>setFloorFilter(e.target.value)}><option value="All">All floors</option>{floors.map(f=><option key={f} value={f}>{f}</option>)}</select></label>
-        <label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All</option>{['Occupied','Notice Given','Move-out Approved','Vacant','Under Preparation'].map(s=><option key={s}>{s}</option>)}</select></label>
+        <label>Status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All</option>{['Occupied','Notice Given','Move-out Approved','Upcoming Occupancy','Vacant','Under Preparation'].map(s=><option key={s}>{s}</option>)}</select></label>
       </div>
       <div className="table-wrap"><table><thead><tr><th>Unit</th><th>Floor</th><th>Status</th><th>Tenant</th><th>Monthly rent</th><th>Vacant since</th><th>Vacant days</th><th>Lease expiry</th></tr></thead>
         <tbody>{filtered.map(x=><tr key={x.id}><td>{x.unitNumber}</td><td>{x.floor}</td><td><span className={'tag ' + (x.status==='Vacant'?'vacant':x.status.includes('Move-out')||x.status==='Notice Given'?'pending':x.status==='Under Preparation'?'maintenance':'occupied')}>{x.status}</span><small className="occupancy-detail">{x.detail}</small></td><td>{x.tenantName}</td><td>{x.rent ? '$'+x.rent.toLocaleString('en-US') : '—'}</td><td>{dateLabel(x.vacantSince)}</td><td>{x.vacantDays ?? '—'}</td><td>{dateLabel(x.leaseEnd)}</td></tr>)}</tbody>
       </table>{!filtered.length ? <p className="muted">No apartments match the selected filters.</p> : null}</div>
     </section>
 
-    <section className="panel">
+    {canReviewMoveOut ? <section className="panel">
       <div className="panel-header"><div><h3>Move-out review and confirmation</h3><p>Approval is not a move-out confirmation. The unit becomes vacant only after management records the actual move-out date. Lease termination remains separate.</p></div></div>
       {loading ? <p>Loading move-out requests...</p> : requests.length === 0 ? <p className="muted">No move-out requests have been submitted.</p> :
         <div className="table-wrap"><table><thead><tr><th>Submitted</th><th>Tenant</th><th>Unit</th><th>Requested date</th><th>Status</th><th>Actual date</th><th>Review note</th><th>Actions</th></tr></thead>
@@ -179,7 +204,7 @@ export default function OccupancyVacancyManagement({ units = [], tenants = [], l
               <td>{pending?<div className="form-actions"><button className="small-btn" disabled={busy} onClick={()=>review(request,'Approved')}>Approve</button><button className="small-btn danger" disabled={busy} onClick={()=>review(request,'Rejected')}>Reject</button></div>:approved?<button className="small-btn" disabled={busy} onClick={()=>review(request,'Move-out Confirmed')}>Confirm move-out</button>:'Reviewed'}{busy?<small>Saving...</small>:null}</td>
             </tr>;
           })}</tbody></table></div>}
-    </section>
+    </section> : <section className="panel"><p className="muted">Move-out requests and vacancy confirmations are restricted to administrators. Managers can view occupancy and lease-expiry information.</p></section>}
 
     <section className="panel">
       <div className="panel-header"><div><h3>Lease expirations</h3><p>Active leases ending within the next 90 days.</p></div></div>
