@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import PDFDocument from 'pdfkit';
+import { readFile } from 'node:fs/promises';
 import { supabaseServiceRole } from './supabaseClient.js';
 import { requireRoles } from './authSession.js';
 
@@ -123,7 +124,8 @@ router.get('/:id/report.pdf',async(req,res)=>{try{
  const photoBuffers=[];for(const file of evidence||[]){if(String(file.mime_type||'').startsWith('image/')){const downloaded=await supabaseServiceRole.storage.from(BUCKET).download(file.storage_path);if(!downloaded.error)photoBuffers.push({file,buffer:Buffer.from(await downloaded.data.arrayBuffer())});}}
  const doc=new PDFDocument({size:'A4',margin:48,info:{Title:`Property Inspection — Unit ${inspection.unit_number}`,Author:'Riiroow Apartments'}});
  res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition',`attachment; filename="Riiroow-Inspection-Unit-${inspection.unit_number}-${inspection.inspection_date}.pdf"`);
- doc.pipe(res);doc.fontSize(20).fillColor('#172b4d').text('RIIROOW APARTMENTS');doc.moveDown(.3);doc.fontSize(16).fillColor('#111827').text('PROPERTY INSPECTION REPORT');doc.moveDown();
+ const logoPath=new URL('../../frontend/public/riiroow-logo.png',import.meta.url);const logo=await readFile(logoPath);
+ doc.pipe(res);doc.image(logo,(595.28-150)/2,30,{fit:[150,65],align:'center',valign:'center'});doc.y=104;doc.fontSize(20).fillColor('#172b4d').text('RIIROOW APARTMENTS',{align:'center'});doc.moveDown(.3);doc.fontSize(16).fillColor('#111827').text('PROPERTY INSPECTION REPORT',{align:'center'});doc.moveDown();
  doc.fontSize(10).fillColor('#374151').text(`Unit: ${inspection.unit_number}     Type: ${inspection.inspection_type}`).text(`Date: ${inspection.inspection_date}     Mode: ${inspection.inspection_mode}`).text(`Tenant: ${tenant?.name||'Not specified'}     Status: ${inspection.status}`).text(`Manager ID: ${inspection.manager_id||'—'}`);doc.moveDown();
  if(inspection.summary){doc.fontSize(11).fillColor('#111827').text('Summary',{underline:true});doc.fontSize(10).text(inspection.summary);doc.moveDown();}
  const counts=(items||[]).reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{});doc.fontSize(11).text('Inspection summary',{underline:true});doc.fontSize(10).text(`Good: ${counts.Good||0} | Needs attention: ${counts['Needs Attention']||0} | Damaged: ${counts.Damaged||0} | N/A: ${counts['Not Applicable']||0}`);doc.moveDown();
