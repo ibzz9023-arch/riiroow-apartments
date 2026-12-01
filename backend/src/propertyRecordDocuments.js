@@ -43,7 +43,8 @@ const loadRecords = async (propertyId, role) => {
     let query = supabaseServiceRole.from(config.table).select('*');
     if (type === 'property') query = query.eq('id', propertyId);
     else query = query.eq('property_id', propertyId);
-    const { data, error } = await query.order('created_at', { ascending: false }).limit(1000);
+    const orderColumn = type === 'expense' ? 'recorded_at' : 'created_at';
+    const { data, error } = await query.order(orderColumn, { ascending: false }).limit(1000);
     if (error) throw error;
     return [type, data || []];
   }));
