@@ -171,7 +171,7 @@ export const reviewMoveOutRequest = async ({
   }
   const actualDate = String(actualMoveOutDate || '').trim();
   if (normalizedAction === 'Move-out Confirmed') {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(actualDate)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(actualDate)) {
       return response(400, { error: 'Enter the actual move-out date.' });
     }
     const parsedDate = new Date(`${actualDate}T00:00:00.000Z`);
