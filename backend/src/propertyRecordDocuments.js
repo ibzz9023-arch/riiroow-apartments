@@ -42,21 +42,23 @@ const getPropertyId = async () => {
 const loadRecords = async (propertyId, role) => {
   const types = Object.entries(TABLES).filter(([, config]) => !config.adminOnly || role === 'Admin');
   const results = await Promise.all(types.map(async ([type, config]) => {
-    if (type === 'deposit') {
+    if (type === 'deposit' || type === 'receipt') {
       const { data: leases, error: leaseError } = await supabaseServiceRole.from('leases')
         .select('id, tenant_id, unit_id, unit_number').eq('property_id', propertyId);
       if (leaseError) throw leaseError;
       if (!leases?.length) return [type, []];
       const leaseById = new Map(leases.map(lease => [lease.id, lease]));
-      const { data, error } = await supabaseServiceRole.from(config.table).select('*')
-        .in('lease_id', leases.map(lease => lease.id)).order('transaction_date', { ascending: false }).limit(1000);
+      let query = supabaseServiceRole.from(config.table).select('*');
+      if (type === 'deposit') query = query.in('lease_id', leases.map(lease => lease.id)).order('transaction_date', { ascending: false });
+      else query = query.eq('property_id', propertyId).order('received_on', { ascending: false });
+      const { data, error } = await query.limit(1000);
       if (error) throw error;
-      return [type, (data || []).map(row => ({ ...row, tenant_id: leaseById.get(row.lease_id)?.tenant_id, unit_id: leaseById.get(row.lease_id)?.unit_id, unit_number: leaseById.get(row.lease_id)?.unit_number }))];
+      return [type, (data || []).map(row => ({ ...row, tenant_id: row.tenant_id || leaseById.get(row.lease_id)?.tenant_id, unit_id: leaseById.get(row.lease_id)?.unit_id, unit_number: leaseById.get(row.lease_id)?.unit_number }))];
     }
     let query = supabaseServiceRole.from(config.table).select('*');
     if (type === 'property') query = query.eq('id', propertyId);
     else query = query.eq('property_id', propertyId);
-    const orderColumn = type === 'expense' ? 'recorded_at' : type === 'receipt' ? 'received_on' : 'created_at';
+    const orderColumn = type === 'expense' ? 'recorded_at' : 'created_at';
     const { data, error } = await query.order(orderColumn, { ascending: false }).limit(1000);
     if (error) throw error;
     return [type, data || []];
@@ -109,13 +111,36 @@ propertyRecordDocumentsRouter.get('/:type/:id.pdf', async (req, res) => {
     if (!config || (config.adminOnly && req.auth.role !== 'Admin')) return res.status(404).json({ error: 'Property record document not found.' });
     const propertyId = await getPropertyId();
     if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
-    let query = supabaseServiceRole.from(config.table).select('*').eq('id', req.params.id);
-    if (type === 'property') query = query.eq('id', propertyId);
-    else query = query.eq('property_id', propertyId);
-    const { data: row, error } = await query.maybeSingle();
-    if (error) throw error;
-    if (!row) return res.status(404).json({ error: 'Property record not found.' });
+    let rowQuery = supabaseServiceRole.from(config.table).select('*').eq('id', req.params.id);
+    let linkedLease = null;
+    if (type === 'property') rowQuery = rowQuery.eq('id', propertyId);
+    else if (type === 'deposit') {
+      const { data: leases, error: leaseError } = await supabaseServiceRole.from('leases')
+        .select('id, tenant_id, unit_id, unit_number').eq('property_id', propertyId);
+      if (leaseError) throw leaseError;
+      const leaseIds = (leases || []).map(lease => lease.id);
+      if (!leaseIds.length) return res.status(404).json({ error: 'Property record not found.' });
+      const { data: depositRow, error: depositError } = await rowQuery.in('lease_id', leaseIds).maybeSingle();
+      if (depositError) throw depositError;
+      if (!depositRow) return res.status(404).json({ error: 'Property record not found.' });
+      linkedLease = (leases || []).find(lease => lease.id === depositRow.lease_id) || null;
+      rowQuery = null;
+      var row = { ...depositRow, tenant_id: linkedLease?.tenant_id, unit_id: linkedLease?.unit_id, unit_number: linkedLease?.unit_number };
+    }
+    if (type !== 'deposit') {
+      rowQuery = rowQuery.eq('property_id', propertyId);
+      const { data: foundRow, error } = await rowQuery.maybeSingle();
+      if (error) throw error;
+      if (!foundRow) return res.status(404).json({ error: 'Property record not found.' });
+      row = foundRow;
+    }
 
+    if (type === 'receipt' && row.lease_id) {
+      const { data: lease, error: leaseError } = await supabaseServiceRole.from('leases')
+        .select('unit_id, unit_number').eq('id', row.lease_id).eq('property_id', propertyId).maybeSingle();
+      if (leaseError) throw leaseError;
+      if (lease) row = { ...row, unit_id: lease.unit_id, unit_number: lease.unit_number };
+    }
     const [{ data: tenant }, { data: unit }] = await Promise.all([
       row.tenant_id ? supabaseServiceRole.from('tenants').select('name, phone, email, unit_number').eq('id', row.tenant_id).eq('property_id', propertyId).maybeSingle() : Promise.resolve({ data: null }),
       row.unit_id ? supabaseServiceRole.from('units').select('unit_number, floor, bedrooms, bathrooms').eq('id', row.unit_id).eq('property_id', propertyId).maybeSingle() : Promise.resolve({ data: null }),
