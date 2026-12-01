@@ -318,7 +318,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
       {search.trim().length >= 2 ? (
         <section className="panel">
           <div className="panel-header">
-            <div><h3>Search existing Riiroow records</h3><p>Related records are shown from their original modules. This search does not copy or alter payment, lease, or tenant data.</p></div>
+            <div><h3>Search existing Riiroow records</h3><p>Related records are shown from their original modules. This search does not copy or alter payment, lease, or tenant data.</p>{role === 'manager' ? <p>Payment ledger and financial expense details remain restricted to Admin.</p> : null}</div>
             <span className="document-archive-badge">{linkedRecords.tenants.length} tenant matches</span>
           </div>
           {linkedRecords.tenants.length ? linkedRecords.tenants.map((tenant) => (
