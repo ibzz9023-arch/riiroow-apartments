@@ -438,19 +438,24 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
       }
     }
 
-    const files = await Promise.all(fileRows.map(async (file) => {
-      const storage = supabaseServiceRole.storage.from(file.bucket);
-      const [previewResult, downloadResult] = await Promise.all([
-        storage.createSignedUrl(file.storagePath, 600),
-        storage.createSignedUrl(file.storagePath, 600, { download: file.originalName }),
-      ]);
-      if (previewResult.error || downloadResult.error) {
-        console.warn('Vault signed URL unavailable for file:', file.id, previewResult.error?.message || downloadResult.error?.message);
-        return null;
-      }
-      const { bucket, storagePath, ...publicFile } = file;
-      return { ...publicFile, previewUrl: previewResult.data.signedUrl, downloadUrl: downloadResult.data.signedUrl };
-    }));
+    const files = [];
+    // Avoid overwhelming Storage when a property has a large historical archive.
+    for (let offset = 0; offset < fileRows.length; offset += 20) {
+      const batch = await Promise.all(fileRows.slice(offset, offset + 20).map(async (file) => {
+        const storage = supabaseServiceRole.storage.from(file.bucket);
+        const [previewResult, downloadResult] = await Promise.all([
+          storage.createSignedUrl(file.storagePath, 600),
+          storage.createSignedUrl(file.storagePath, 600, { download: file.originalName }),
+        ]);
+        if (previewResult.error || downloadResult.error) {
+          console.warn('Vault signed URL unavailable for file:', file.id, previewResult.error?.message || downloadResult.error?.message);
+          return null;
+        }
+        const { bucket, storagePath, ...publicFile } = file;
+        return { ...publicFile, previewUrl: previewResult.data.signedUrl, downloadUrl: downloadResult.data.signedUrl };
+      }));
+      files.push(...batch);
+    }
     return res.json({ files: files.filter(Boolean), categories: DOCUMENT_ARCHIVE_CATEGORIES, expiresIn: 600 });
   } catch (error) {
     console.error('Property Vault all-files index failed:', error?.message || error);
