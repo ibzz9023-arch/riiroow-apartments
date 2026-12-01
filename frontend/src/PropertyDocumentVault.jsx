@@ -9,6 +9,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
   requestJsonRef.current = requestJson;
   const [documents, setDocuments] = useState([]);
   const [leaseDocuments, setLeaseDocuments] = useState([]);
+  const [moduleFiles, setModuleFiles] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedPath, setSelectedPath] = useState(['All files']);
   const [search, setSearch] = useState('');
@@ -27,13 +28,11 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const [archive, leases] = await Promise.all([
-        requestJsonRef.current('/api/document-archive?includeArchived=false'),
-        requestJsonRef.current('/api/document-archive/linked-leases'),
-      ]);
-      setDocuments(Array.isArray(archive.documents) ? archive.documents : []);
-      setCategories(Array.isArray(archive.categories) ? archive.categories : []);
-      setLeaseDocuments(Array.isArray(leases.documents) ? leases.documents : []);
+      const allFiles = await requestJsonRef.current('/api/document-archive/all-files');
+      setDocuments([]);
+      setLeaseDocuments([]);
+      setCategories(Array.isArray(allFiles.categories) ? allFiles.categories : []);
+      setModuleFiles(Array.isArray(allFiles.files) ? allFiles.files : []);
     } catch (e) { setError(e.message || 'Unable to load Property Document Vault.'); }
     finally { setLoading(false); }
   }, []);
@@ -54,13 +53,20 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
       if (tenantName) result.get(cat).get(unitName).add(tenantName);
     }
     if (!result.has('Lease documents')) result.set('Lease documents', new Map());
+    for (const doc of moduleFiles) {
+      const cat = doc.category || 'Other files';
+      if (!result.has(cat)) result.set(cat, new Map());
+      const unitName = doc.unitNumber ? 'Unit ' + doc.unitNumber : 'General';
+      if (!result.get(cat).has(unitName)) result.get(cat).set(unitName, new Set());
+      if (doc.tenantName) result.get(cat).get(unitName).add(doc.tenantName);
+    }
     for (const doc of leaseDocuments) {
       const unitName = doc.unitNumber ? 'Unit ' + doc.unitNumber : 'General';
       if (!result.get('Lease documents').has(unitName)) result.get('Lease documents').set(unitName, new Set());
       if (doc.tenantName) result.get('Lease documents').get(unitName).add(doc.tenantName);
     }
     return result;
-  }, [categories, documents, leaseDocuments]);
+  }, [categories, documents, leaseDocuments, moduleFiles]);
 
   const visibleFiles = useMemo(() => {
     const [folder, unitFolder, tenantFolder] = selectedPath;
@@ -73,6 +79,13 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
       if (tenantFolder && (d.relatedTenantName || '') !== tenantFolder) return false;
       return true;
     }).map((d) => ({ ...d, source: 'archive' }));
+    const linkedModuleFiles = moduleFiles.filter((d) => {
+      if (!matches(d)) return false;
+      if (folder !== 'All files' && folder !== d.category) return false;
+      if (unitFolder && ('Unit ' + (d.unitNumber || 'General')) !== unitFolder) return false;
+      if (tenantFolder && (d.tenantName || '') !== tenantFolder) return false;
+      return true;
+    }).map((d) => ({ ...d, source: d.source || 'module' }));
     const leaseFiles = leaseDocuments.filter((d) => {
       if (!matches(d)) return false;
       if (folder !== 'All files' && folder !== 'Lease documents') return false;
@@ -80,10 +93,11 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
       if (tenantFolder && (d.tenantName || '') !== tenantFolder) return false;
       return true;
     }).map((d) => ({ ...d, source: 'lease' }));
-    return [...archivedFiles, ...leaseFiles].sort((a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0));
-  }, [documents, leaseDocuments, selectedPath, search]);
+    return [...archivedFiles, ...leaseFiles, ...linkedModuleFiles].sort((a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0));
+  }, [documents, leaseDocuments, moduleFiles, selectedPath, search]);
 
   const getFileResponse = async (item, action) => {
+    if (item.previewUrl || item.downloadUrl) return fetch(action === 'preview' ? item.previewUrl : item.downloadUrl);
     const api = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
     const path = item.source === 'lease'
       ? `/api/leases/${encodeURIComponent(item.leaseId)}/documents/${encodeURIComponent(item.id)}/${action === 'preview' ? 'file' : 'download'}`
@@ -95,7 +109,11 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
 
   const download = async (item) => {
     try {
-      const url = URL.createObjectURL(await getFileResponse(item, 'download'));
+      if (item.downloadUrl) {
+        const anchor = document.createElement('a'); anchor.href = item.downloadUrl; anchor.target = '_blank'; anchor.rel = 'noopener';
+        document.body.appendChild(anchor); anchor.click(); anchor.remove(); return;
+      }
+      const url = URL.createObjectURL(await (await getFileResponse(item, 'download')).blob());
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = item.originalName || item.title;
@@ -110,9 +128,14 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
     setPreviewLoading(true);
     setError('');
     try {
-      const blob = await getFileResponse(item, 'preview');
-      if (blob.type !== 'application/pdf') throw new Error('This file is not a PDF.');
-      setPreview({ url: URL.createObjectURL(blob), title: item.title || item.originalName || 'PDF preview' });
+      if (item.previewUrl) {
+        setPreview({ url: item.previewUrl, title: item.title || item.originalName || 'PDF preview', external: true });
+      } else {
+        const response = await getFileResponse(item, 'preview');
+        const blob = await response.blob();
+        if (blob.type !== 'application/pdf') throw new Error('This file is not a PDF.');
+        setPreview({ url: URL.createObjectURL(blob), title: item.title || item.originalName || 'PDF preview' });
+      }
     } catch (e) { setError(e.message || 'Unable to open PDF.'); }
     finally { setPreviewLoading(false); }
   };
@@ -134,7 +157,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
 
   return <div className="property-vault">
     <section className="panel">
-      <div className="panel-header"><div><p className="eyebrow">Property files</p><h2>Property Document Vault</h2><p>Browse existing documents in folders. Files remain in their current private Supabase storage locations.</p></div><button className="secondary-btn" onClick={() => void load()} disabled={loading}>Refresh</button></div>
+      <div className="panel-header"><div><p className="eyebrow">Property files</p><h2>Property Document Vault</h2><p>Browse all stored property files, including every archive version and attachments from leases, tenants, maintenance, inspections and handovers. Files remain in their original private storage locations.</p></div><button className="secondary-btn" onClick={() => void load()} disabled={loading}>Refresh</button></div>
       <div className="property-vault-toolbar"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search files, tenants, units…" aria-label="Search vault" /><span>{visibleFiles.length} files</span></div>
       {error ? <p className="error-text" role="alert">{error}</p> : null}
       <div className="property-vault-layout">
@@ -152,7 +175,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
           <div className="property-vault-breadcrumb">{selectedPath.join(' / ')}</div>
           {loading ? <p>Loading files…</p> : visibleFiles.length ? visibleFiles.map((item) => <article className="property-vault-file" key={item.source + item.id}>
             <span className="property-vault-file-icon">{item.mimeType === 'application/pdf' ? '📕' : '🖼️'}</span>
-            <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}</p></div>
+            <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}{item.archived ? ' · Archived' : ''}</p></div>
             {item.mimeType === 'application/pdf' ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : 'Open PDF'}</button> : null}
             <button className="small-btn" onClick={() => void download(item)}>Download</button>
           </article>) : <p className="document-archive-empty">This folder is empty.</p>}
