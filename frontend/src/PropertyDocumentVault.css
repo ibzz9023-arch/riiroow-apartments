@@ -7,3 +7,5 @@
 .property-vault-image-preview{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:18px;background:#171717}.property-vault-image-preview img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
 
 .property-vault-image-preview video{display:block;max-width:100%;max-height:100%;width:100%;height:auto}.property-vault-audio-preview{flex:1;display:flex;align-items:center;justify-content:center;padding:32px;min-height:180px}.property-vault-audio-preview audio{width:min(640px,100%)}
+
+.property-vault-delete-btn{color:#b42318;border-color:#f0b4ae}.property-vault-delete-btn:hover{background:#fff1f0}
