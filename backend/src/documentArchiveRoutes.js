@@ -531,12 +531,13 @@ documentArchiveRouter.delete('/file/:source/:id', requireRoles('Admin'), async (
       bucket = 'lease-documents'; storagePath = data.storage_path;
       deleteRow = () => supabaseServiceRole.from('lease_documents').delete().eq('id', id).eq('lease_id', data.lease_id);
     } else if (source === 'tenant-photo') {
+      const tenantId = id.startsWith('tenant-photo-') ? id.slice('tenant-photo-'.length) : id;
       const { data, error } = await supabaseServiceRole.from('tenants')
-        .select('id, photo_storage_path').eq('id', id).eq('property_id', propertyId).maybeSingle();
+        .select('id, photo_storage_path').eq('id', tenantId).eq('property_id', propertyId).maybeSingle();
       if (error) throw error;
       if (!data?.photo_storage_path) return res.status(404).json({ error: 'Tenant photo not found.' });
       bucket = 'tenant-photos'; storagePath = data.photo_storage_path;
-      deleteRow = () => supabaseServiceRole.from('tenants').update({ photo_storage_path: null }).eq('id', id).eq('property_id', propertyId);
+      deleteRow = () => supabaseServiceRole.from('tenants').update({ photo_storage_path: null }).eq('id', tenantId).eq('property_id', propertyId);
     } else if (source === 'maintenance') {
       const { data: requests, error: requestError } = await supabaseServiceRole.from('maintenance_requests')
         .select('id').eq('property_id', propertyId);
