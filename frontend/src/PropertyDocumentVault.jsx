@@ -1,0 +1,150 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './PropertyDocumentVault.css';
+
+const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
+const sizeLabel = (value) => { const n = Number(value || 0); return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; };
+
+export default function PropertyDocumentVault({ requestJson, token, role }) {
+  const requestJsonRef = useRef(requestJson);
+  requestJsonRef.current = requestJson;
+  const [documents, setDocuments] = useState([]);
+  const [leaseDocuments, setLeaseDocuments] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [selectedPath, setSelectedPath] = useState(['All files']);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(null);
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('Other');
+  const [unit, setUnit] = useState('');
+  const [tenant, setTenant] = useState('');
+  const [description, setDescription] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const [archive, leases] = await Promise.all([
+        requestJsonRef.current('/api/document-archive?includeArchived=false'),
+        requestJsonRef.current('/api/document-archive/linked-leases'),
+      ]);
+      setDocuments(Array.isArray(archive.documents) ? archive.documents : []);
+      setCategories(Array.isArray(archive.categories) ? archive.categories : []);
+      setLeaseDocuments(Array.isArray(leases.documents) ? leases.documents : []);
+    } catch (e) { setError(e.message || 'Unable to load Property Document Vault.'); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const folders = useMemo(() => {
+    const result = new Map();
+    for (const name of categories) result.set(name, new Map());
+    for (const doc of documents) {
+      const cat = doc.category || 'Other';
+      if (!result.has(cat)) result.set(cat, new Map());
+      const unitName = doc.relatedUnitNumber ? 'Unit ' + doc.relatedUnitNumber : 'General';
+      const tenantName = doc.relatedTenantName || '';
+      if (!result.get(cat).has(unitName)) result.get(cat).set(unitName, new Set());
+      if (tenantName) result.get(cat).get(unitName).add(tenantName);
+    }
+    if (!result.has('Lease documents')) result.set('Lease documents', new Map());
+    for (const doc of leaseDocuments) {
+      const unitName = doc.unitNumber ? 'Unit ' + doc.unitNumber : 'General';
+      if (!result.get('Lease documents').has(unitName)) result.get('Lease documents').set(unitName, new Set());
+      if (doc.tenantName) result.get('Lease documents').get(unitName).add(doc.tenantName);
+    }
+    return result;
+  }, [categories, documents, leaseDocuments]);
+
+  const visibleFiles = useMemo(() => {
+    const [folder, unitFolder, tenantFolder] = selectedPath;
+    const term = search.trim().toLowerCase();
+    const matches = (item) => !term || [item.title, item.originalName, item.category, item.relatedTenantName, item.relatedUnitNumber, item.tenantName, item.unitNumber].join(' ').toLowerCase().includes(term);
+    const archivedFiles = documents.filter((d) => {
+      if (!matches(d)) return false;
+      if (folder !== 'All files' && d.category !== folder) return false;
+      if (unitFolder && ('Unit ' + (d.relatedUnitNumber || 'General')) !== unitFolder) return false;
+      if (tenantFolder && (d.relatedTenantName || '') !== tenantFolder) return false;
+      return true;
+    }).map((d) => ({ ...d, source: 'archive' }));
+    const leaseFiles = leaseDocuments.filter((d) => {
+      if (!matches(d)) return false;
+      if (folder !== 'All files' && folder !== 'Lease documents') return false;
+      if (unitFolder && ('Unit ' + (d.unitNumber || 'General')) !== unitFolder) return false;
+      if (tenantFolder && (d.tenantName || '') !== tenantFolder) return false;
+      return true;
+    }).map((d) => ({ ...d, source: 'lease' }));
+    return [...archivedFiles, ...leaseFiles].sort((a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0));
+  }, [documents, leaseDocuments, selectedPath, search]);
+
+  const download = async (item) => {
+    try {
+      const api = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+      const path = item.source === 'lease'
+        ? `/api/leases/${encodeURIComponent(item.leaseId)}/documents/${encodeURIComponent(item.id)}/download`
+        : `/api/document-archive/${encodeURIComponent(item.id)}/download?version=${encodeURIComponent(item.version)}`;
+      const response = await fetch(api + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Download failed.'); }
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = item.originalName || item.title; anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { setError(e.message || 'Unable to download file.'); }
+  };
+
+  const upload = async (event) => {
+    event.preventDefault();
+    if (!file || !title.trim()) return;
+    const body = new FormData();
+    body.append('document', file); body.append('title', title.trim()); body.append('category', category);
+    body.append('relatedUnitNumber', unit.trim()); body.append('relatedTenantName', tenant.trim()); body.append('description', description.trim());
+    setBusy(true); setError('');
+    try {
+      await requestJsonRef.current('/api/document-archive', { method: 'POST', body });
+      setFile(null); setTitle(''); setUnit(''); setTenant(''); setDescription('');
+      event.target.reset(); await load();
+    } catch (e) { setError(e.message || 'Upload failed.'); }
+    finally { setBusy(false); }
+  };
+
+  return <div className="property-vault">
+    <section className="panel">
+      <div className="panel-header"><div><p className="eyebrow">Property files</p><h2>Property Document Vault</h2><p>Browse existing documents in folders. Files remain in their current private Supabase storage locations.</p></div><button className="secondary-btn" onClick={() => void load()} disabled={loading}>Refresh</button></div>
+      <div className="property-vault-toolbar"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search files, tenants, units…" aria-label="Search vault" /><span>{visibleFiles.length} files</span></div>
+      {error ? <p className="error-text" role="alert">{error}</p> : null}
+      <div className="property-vault-layout">
+        <aside className="property-vault-folders">
+          <button className={selectedPath[0] === 'All files' ? 'active' : ''} onClick={() => setSelectedPath(['All files'])}>▣ All files</button>
+          {[...folders.entries()].map(([folder, units]) => <div key={folder}>
+            <button className={selectedPath[0] === folder && !selectedPath[1] ? 'active' : ''} onClick={() => setSelectedPath([folder])}>📁 {folder}</button>
+            {[...units.entries()].map(([unitName, tenants]) => <div className="property-vault-subfolder" key={folder + unitName}>
+              <button className={selectedPath[0] === folder && selectedPath[1] === unitName && !selectedPath[2] ? 'active' : ''} onClick={() => setSelectedPath([folder, unitName])}>📂 {unitName}</button>
+              {[...tenants].sort().map((name) => <button className={'property-vault-tenant ' + (selectedPath[0] === folder && selectedPath[1] === unitName && selectedPath[2] === name ? 'active' : '')} key={name} onClick={() => setSelectedPath([folder, unitName, name])}>👤 {name}</button>)}
+            </div>)}
+          </div>)}
+        </aside>
+        <section className="property-vault-files">
+          <div className="property-vault-breadcrumb">{selectedPath.join(' / ')}</div>
+          {loading ? <p>Loading files…</p> : visibleFiles.length ? visibleFiles.map((item) => <article className="property-vault-file" key={item.source + item.id}>
+            <span className="property-vault-file-icon">{item.mimeType === 'application/pdf' ? '📕' : '🖼️'}</span>
+            <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}</p></div>
+            <button className="small-btn" onClick={() => void download(item)}>Download</button>
+          </article>) : <p className="document-archive-empty">This folder is empty.</p>}
+        </section>
+      </div>
+    </section>
+    {role === 'admin' || role === 'manager' ? <section className="panel">
+      <h3>Upload a file</h3><p className="muted">The folder location is generated from the selected category, unit and tenant metadata. PDF, JPG and PNG files up to 10 MB are supported.</p>
+      <form className="document-archive-form" onSubmit={upload}>
+        <label>File title<input value={title} onChange={(e) => setTitle(e.target.value)} required /></label>
+        <label>Folder / category<select value={category} onChange={(e) => setCategory(e.target.value)}>{categories.map((name) => <option key={name}>{name}</option>)}</select></label>
+        <label>Unit subfolder<input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="e.g. 101" /></label>
+        <label>Tenant subfolder<input value={tenant} onChange={(e) => setTenant(e.target.value)} placeholder="Tenant name (optional)" /></label>
+        <label className="document-archive-wide">Description<input value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+        <label className="document-archive-wide">Choose file<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] || null)} required /></label>
+        <div className="document-archive-wide"><button className="primary-btn" disabled={busy}>{busy ? 'Uploading…' : 'Upload to Vault'}</button></div>
+      </form>
+    </section> : null}
+  </div>;
+}

@@ -3,6 +3,7 @@ import { supabase, hasSupabase } from './supabaseClient';
 import FinancialManagement from './FinancialManagement.jsx';
 import BusinessIntelligence from './BusinessIntelligence.jsx';
 import DocumentArchive from './DocumentArchive.jsx';
+import PropertyDocumentVault from './PropertyDocumentVault.jsx';
 import PropertyPassport from './PropertyPassport.jsx';
 import PropertyOperations from './PropertyOperations.jsx';
 import TenantHandoverPortal from './TenantHandoverPortal.jsx';
@@ -3664,6 +3665,7 @@ const handleLogin = async (event) => {
     ['propertyPassport', 'Property Passport'],
     ['propertyOperations', 'Handover & Tenant History'],
     ['documents', 'Document & Records'],
+    ['propertyDocumentVault', 'Property Document Vault'],
     ['paymentNotifications', 'Payment Notifications'],
     ['moveOutRequests', 'Move-out Requests'],
     ['approvalRequests', 'Approval Requests'],
@@ -3675,7 +3677,7 @@ const handleLogin = async (event) => {
     ['reports', 'Reports'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'propertyDocumentVault', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
     if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
@@ -5227,6 +5229,10 @@ const handleLogin = async (event) => {
 
             {activeTab === 'documents' && ['admin', 'manager'].includes(role) ? (
               <DocumentArchive requestJson={requestJson} token={token} role={role} />
+            ) : null}
+
+            {activeTab === 'propertyDocumentVault' && ['admin', 'manager'].includes(role) ? (
+              <PropertyDocumentVault requestJson={requestJson} token={token} role={role} />
             ) : null}
 
             {activeTab === 'paymentNotifications' ? (
