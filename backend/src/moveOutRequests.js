@@ -161,12 +161,26 @@ export const reviewMoveOutRequest = async ({
   action,
   reviewNote,
   reviewedBy,
+  actualMoveOutDate,
 }) => {
   const normalizedAction = String(action || '').trim();
-  if (!['Approved', 'Rejected'].includes(normalizedAction)) {
+  if (!['Approved', 'Rejected', 'Move-out Confirmed'].includes(normalizedAction)) {
     return response(400, {
-      error: 'Action must be Approved or Rejected.',
+      error: 'Action must be Approved, Rejected or Move-out Confirmed.',
     });
+  }
+  const actualDate = String(actualMoveOutDate || '').trim();
+  if (normalizedAction === 'Move-out Confirmed') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(actualDate)) {
+      return response(400, { error: 'Enter the actual move-out date.' });
+    }
+    const parsedDate = new Date(`${actualDate}T00:00:00.000Z`);
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Mogadishu', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== actualDate || actualDate > today) {
+      return response(400, { error: 'The actual move-out date must be valid and no later than today.' });
+    }
   }
 
   const note = String(reviewNote || '').trim();
@@ -181,16 +195,26 @@ export const reviewMoveOutRequest = async ({
     return response(400, { error: 'A move-out request ID is required.' });
   }
 
+  const updatePayload = normalizedAction === 'Move-out Confirmed'
+    ? {
+        status: normalizedAction,
+        actual_move_out_date: actualDate,
+        confirmed_at: new Date().toISOString(),
+        confirmed_by: reviewedBy || null,
+        review_note: note || null,
+      }
+    : {
+        status: normalizedAction,
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: reviewedBy || null,
+        review_note: note || null,
+      };
+  const requiredStatus = normalizedAction === 'Move-out Confirmed' ? 'Approved' : 'Pending Review';
   const { data, error } = await supabaseServiceRole
     .from('move_out_requests')
-    .update({
-      status: normalizedAction,
-      reviewed_at: new Date().toISOString(),
-      reviewed_by: reviewedBy || null,
-      review_note: note || null,
-    })
+    .update(updatePayload)
     .eq('id', id)
-    .eq('status', 'Pending Review')
+    .eq('status', requiredStatus)
     .select('*')
     .maybeSingle();
 
@@ -219,7 +243,7 @@ export const reviewMoveOutRequest = async ({
     }
 
     return response(409, {
-      error: 'This move-out request has already been reviewed.',
+      error: 'This move-out request is not in the required state for this action.',
       status: existing.status,
     });
   }

@@ -1645,6 +1645,7 @@ app.patch(
         action: req.body?.action,
         reviewNote: req.body?.reviewNote,
         reviewedBy: req.auth.sub,
+        actualMoveOutDate: req.body?.actualMoveOutDate,
       });
 
       return res.status(result.status).json(result.body);

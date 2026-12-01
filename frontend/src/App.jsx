@@ -10,6 +10,7 @@ import ApprovalRequests from './ApprovalRequests.jsx';
 import ManagerDailyPlanner from './ManagerDailyPlanner.jsx';
 import PropertyInspections from './PropertyInspections.jsx';
 import MaintenancePerformanceTracker from './MaintenancePerformanceTracker.jsx';
+import OccupancyVacancyManagement from './OccupancyVacancyManagement.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
 import LeaseDocumentEditor from './LeaseDocumentEditor.jsx';
@@ -3796,12 +3797,13 @@ const handleLogin = async (event) => {
     ['approvalRequests', 'Approval Requests'],
     ['managerTasks', 'Manager Workspace'],
     ['propertyInspections', 'Property Inspections'],
+    ['occupancyVacancy', 'Occupancy & Vacancy'],
     ['maintenancePerformance', 'Maintenance Performance'],
     ['maintenance', 'Maintenance'],
     ['reports', 'Reports'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
     if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
@@ -4030,6 +4032,7 @@ const handleLogin = async (event) => {
             {activeTab === 'managerTasks' ? <ManagerDailyPlanner requestJson={requestJson} dashboard={dashboard} user={user} /> : null}
             {activeTab === 'propertyInspections' && ['admin', 'manager'].includes(role) ? <PropertyInspections requestJson={requestJson} requestDocumentDownload={requestDocumentDownload} units={units} tenants={tenants} leases={leases} user={user} /> : null}
             {activeTab === 'maintenancePerformance' && ['admin', 'manager'].includes(role) ? <MaintenancePerformanceTracker maintenance={maintenance} /> : null}
+            {activeTab === 'occupancyVacancy' && ['admin', 'manager'].includes(role) ? <OccupancyVacancyManagement units={units} tenants={tenants} leases={leases} requestJson={requestJson} role={role} /> : null}
 
             {activeTab === 'overview' ? (
               <>
