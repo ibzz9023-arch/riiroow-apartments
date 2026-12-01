@@ -29,7 +29,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
     setLoading(true); setError('');
     try {
       const [archive, leases, allFiles] = await Promise.all([
-        requestJsonRef.current('/api/document-archive?includeArchived=false'),
+        requestJsonRef.current('/api/document-archive?includeArchived=true'),
         requestJsonRef.current('/api/document-archive/linked-leases'),
         requestJsonRef.current('/api/document-archive/all-files'),
       ]);
@@ -179,7 +179,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
           <div className="property-vault-breadcrumb">{selectedPath.join(' / ')}</div>
           {loading ? <p>Loading files…</p> : visibleFiles.length ? visibleFiles.map((item) => <article className="property-vault-file" key={item.source + item.id}>
             <span className="property-vault-file-icon">{item.mimeType === 'application/pdf' ? '📕' : '🖼️'}</span>
-            <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}</p></div>
+            <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}{item.archived ? ' · Archived' : ''}</p></div>
             {item.mimeType === 'application/pdf' ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : 'Open PDF'}</button> : null}
             <button className="small-btn" onClick={() => void download(item)}>Download</button>
           </article>) : <p className="document-archive-empty">This folder is empty.</p>}
