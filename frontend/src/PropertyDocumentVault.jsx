@@ -6,7 +6,8 @@ const sizeLabel = (value) => { const n = Number(value || 0); return n < 1024 ? n
 
 export default function PropertyDocumentVault({ requestJson, token, role }) {
   const requestJsonRef = useRef(requestJson);
-  requestJsonRef.current = requestJson;\n  const [documents, setDocuments] = useState([]);
+  requestJsonRef.current = requestJson;
+  const [documents, setDocuments] = useState([]);
   const [leaseDocuments, setLeaseDocuments] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedPath, setSelectedPath] = useState(['All files']);
