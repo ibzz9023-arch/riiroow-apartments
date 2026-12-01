@@ -85,7 +85,11 @@ export default function OccupancyVacancyManagement({ units = [], tenants = [], l
       || (unitLeases.length === 0 ? tenants.find(item => Number(item.unitNumber ?? item.unit_number) === Number(number) && String(item.status || '').toLowerCase() === 'active') : null)
       || (upcomingLease ? tenants.find(item => String(item.id) === String(upcomingLease.tenantId ?? upcomingLease.tenant_id)) : null);
     let status = 'Vacant', detail = 'Available for a new lease', vacantSince = '';
-    if (confirmed && String(confirmed.actual_move_out_date).slice(0,10) <= today) {
+    if (confirmed && String(confirmed.actual_move_out_date).slice(0,10) <= today && /maintenance|repair|preparation/i.test(String(unit.status || ''))) {
+      status = 'Under Preparation';
+      vacantSince = confirmed.actual_move_out_date;
+      detail = 'Actual move-out confirmed; unit preparation is still required';
+    } else if (confirmed && String(confirmed.actual_move_out_date).slice(0,10) <= today) {
       vacantSince = confirmed.actual_move_out_date;
       detail = 'Actual move-out confirmed by management; lease history is preserved';
     } else if (lease) {
@@ -165,7 +169,7 @@ export default function OccupancyVacancyManagement({ units = [], tenants = [], l
     <section className="panel">
       <div className="panel-header">
         <div><p className="eyebrow">Property performance</p><h2>Occupancy &amp; Vacancy Management</h2><p>Monitor availability, confirmed move-outs and lease expirations.</p></div>
-        <div className="form-actions"><button type="button" className="secondary-btn" onClick={exportCsv}>Export CSV</button><button type="button" className="secondary-btn" onClick={load} disabled={loading}>Refresh</button></div>
+        <div className="form-actions"><button type="button" className="secondary-btn" onClick={exportCsv}>Export CSV</button>{canReviewMoveOut ? <button type="button" className="secondary-btn" onClick={load} disabled={loading}>Refresh</button> : null}</div>
       </div>
       {error ? <p className="error-text" role="alert">{error}</p> : null}
       {notice ? <p className="success-text" role="status">{notice}</p> : null}
