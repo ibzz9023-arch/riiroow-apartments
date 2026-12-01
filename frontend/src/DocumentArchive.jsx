@@ -12,6 +12,7 @@ const formatDate = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateSty
 export default function DocumentArchive({ requestJson, token, role }) {
   const [documents, setDocuments] = useState([]);
   const [leaseDocuments, setLeaseDocuments] = useState([]);
+  const [linkedRecords, setLinkedRecords] = useState({ tenants: [], expenses: [] });
   const [archiveStats, setArchiveStats] = useState({ activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
@@ -44,12 +45,20 @@ export default function DocumentArchive({ requestJson, token, role }) {
       if (search.trim()) params.set('search', search.trim());
       if (category) params.set('category', category);
       if (includeArchived) params.set('includeArchived', 'true');
-      const [data, linked] = await Promise.all([
+      const linkedRecordsRequest = search.trim().length >= 2
+        ? requestJsonRef.current(`/api/document-archive/linked-records?search=${encodeURIComponent(search.trim())}`)
+        : Promise.resolve({ tenants: [], expenses: [] });
+      const [data, linked, records] = await Promise.all([
         requestJsonRef.current(`/api/document-archive?${params.toString()}`),
         requestJsonRef.current('/api/document-archive/linked-leases'),
+        linkedRecordsRequest,
       ]);
       setDocuments(Array.isArray(data.documents) ? data.documents : []);
       setLeaseDocuments(Array.isArray(linked.documents) ? linked.documents : []);
+      setLinkedRecords({
+        tenants: Array.isArray(records.tenants) ? records.tenants : [],
+        expenses: Array.isArray(records.expenses) ? records.expenses : [],
+      });
       setArchiveStats(data.stats || { activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
       setCategories(Array.isArray(data.categories) ? data.categories : []);
     } catch (loadError) {
@@ -59,7 +68,10 @@ export default function DocumentArchive({ requestJson, token, role }) {
     }
   }, [search, category, includeArchived]);
 
-  useEffect(() => { loadDocuments(); }, [loadDocuments]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => loadDocuments(), 300);
+    return () => window.clearTimeout(timer);
+  }, [loadDocuments]);
 
   const stats = useMemo(() => ({
     total: archiveStats.activeDocuments,
@@ -302,6 +314,50 @@ export default function DocumentArchive({ requestJson, token, role }) {
           </div>
         ) : <p className="document-archive-empty">No documents match these filters yet.</p>}
       </section>
+
+      {search.trim().length >= 2 ? (
+        <section className="panel">
+          <div className="panel-header">
+            <div><h3>Search existing Riiroow records</h3><p>Related records are shown from their original modules. This search does not copy or alter payment, lease, or tenant data.</p>{role === 'manager' ? <p>Payment ledger and financial expense details remain restricted to Admin.</p> : null}</div>
+            <span className="document-archive-badge">{linkedRecords.tenants.length} tenant matches</span>
+          </div>
+          {linkedRecords.tenants.length ? linkedRecords.tenants.map((tenant) => (
+            <article className="document-archive-linked-tenant" key={tenant.id}>
+              <div className="document-archive-title-row">
+                <h4>{tenant.name}</h4>
+                <span className="document-archive-badge">Unit {tenant.unitNumber || '—'}</span>
+                {tenant.status ? <span className="document-archive-badge">{tenant.status}</span> : null}
+              </div>
+              {tenant.phone ? <p className="document-archive-linked-meta">Phone: {tenant.phone}</p> : null}
+              {tenant.records.length ? (
+                <div className="document-archive-linked-records">
+                  {tenant.records.map((record) => (
+                    <div className="document-archive-linked-record" key={record.type + record.id}>
+                      <div>
+                        <strong>{record.title}</strong>
+                        <p>{record.type} · {formatDate(record.date)}{record.status ? ' · ' + record.status : ''}</p>
+                        {record.details ? <p>{record.details}</p> : null}
+                      </div>
+                      <span className="document-archive-badge">Linked record</span>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="document-archive-empty">No linked leases, payments, maintenance, inspections or handovers were found for this tenant.</p>}
+            </article>
+          )) : <p className="document-archive-empty">No tenant or unit matches. Try a tenant name or unit number.</p>}
+          {linkedRecords.expenses.length ? (
+            <div className="document-archive-linked-records">
+              <h4>Matching property expenses</h4>
+              {linkedRecords.expenses.map((expense) => (
+                <div className="document-archive-linked-record" key={expense.id}>
+                  <div><strong>{expense.title}</strong><p>{formatDate(expense.date)}{expense.status ? ' · ' + expense.status : ''}</p><p>{expense.details}</p></div>
+                  <span className="document-archive-badge">Financial record</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="panel">
         <div className="panel-header">

@@ -147,6 +147,104 @@ documentArchiveRouter.get('/', async (req, res) => {
   }
 });
 
+documentArchiveRouter.get('/linked-records', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const term = String(req.query.search || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    if (term.length < 2) return res.json({ tenants: [], expenses: [] });
+    const normalized = term.toLocaleLowerCase();
+    const numericUnit = /^\d{1,6}$/.test(term) ? Number(term) : null;
+    const { data: tenantRows, error: tenantError } = await supabaseServiceRole
+      .from('tenants').select('id, name, unit_number, status, phone')
+      .eq('property_id', propertyId).order('name').limit(2000);
+    if (tenantError) throw tenantError;
+    const tenants = (tenantRows || []).filter((tenant) =>
+      [tenant.name, tenant.phone, tenant.unit_number, tenant.status].some((value) =>
+        String(value ?? '').toLocaleLowerCase().includes(normalized)
+      ) || (numericUnit !== null && Number(tenant.unit_number) === numericUnit)
+    ).slice(0, 100);
+    const tenantIds = tenants.map((tenant) => tenant.id);
+    const canSeeFinancialRecords = req.auth.role === 'Admin';
+    const relatedQuery = (table, select) => {
+      let query = supabaseServiceRole.from(table).select(select).eq('property_id', propertyId);
+      if (tenantIds.length) query = query.in('tenant_id', tenantIds);
+      else if (numericUnit !== null && ['leases', 'payments', 'maintenance_requests', 'property_inspections'].includes(table)) query = query.eq('unit_number', numericUnit);
+      else return Promise.resolve({ data: [], error: null });
+      return query.order('created_at', { ascending: false }).limit(500);
+    };
+    const [leasesResult, paymentsResult, maintenanceResult, inspectionsResult, handoversResult, expensesResult] = await Promise.all([
+      relatedQuery('leases', 'id, tenant_id, unit_number, start_date, end_date, status, monthly_rent, created_at'),
+      canSeeFinancialRecords
+        ? relatedQuery('payments', 'id, tenant_id, unit_number, amount, paid_amount, due_date, paid_date, status, verification_status, method, created_at')
+        : Promise.resolve({ data: [], error: null }),
+      relatedQuery('maintenance_requests', 'id, tenant_id, unit_number, title, description, priority, status, request_date, created_at'),
+      relatedQuery('property_inspections', 'id, tenant_id, unit_number, inspection_type, inspection_date, status, summary, created_at'),
+      tenantIds.length
+        ? supabaseServiceRole.from('property_handovers').select('id, tenant_id, handover_type, handover_date, status, notes, created_at').eq('property_id', propertyId).in('tenant_id', tenantIds).order('created_at', { ascending: false }).limit(500)
+        : Promise.resolve({ data: [], error: null }),
+      canSeeFinancialRecords
+        ? supabaseServiceRole.from('financial_expenses').select('id, description, amount, currency, expense_on, paid_on, status, transaction_reference, receipt_storage_path, created_at')
+          .eq('property_id', propertyId).ilike('description', '%' + term.replace(/[%_,]/g, ' ') + '%').order('created_at', { ascending: false }).limit(100)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    for (const result of [leasesResult, paymentsResult, maintenanceResult, inspectionsResult, handoversResult, expensesResult]) {
+      if (result.error) throw result.error;
+    }
+    const recordsByTenant = new Map(tenantIds.map((id) => [id, []]));
+    const unitOnlyRecords = [];
+    const addRecord = (tenantId, record) => {
+      if (tenantId && recordsByTenant.has(tenantId)) recordsByTenant.get(tenantId).push(record);
+      else if (numericUnit !== null) unitOnlyRecords.push(record);
+    };
+    for (const item of leasesResult.data || []) addRecord(item.tenant_id, {
+      id: item.id, type: 'Lease', title: 'Lease · Unit ' + (item.unit_number ?? '—'),
+      date: item.start_date || item.created_at, status: item.status,
+      details: 'Term: ' + (item.start_date || '—') + ' to ' + (item.end_date || '—') + ' · Monthly rent: USD ' + Number(item.monthly_rent || 0).toLocaleString('en-US'),
+    });
+    for (const item of paymentsResult.data || []) addRecord(item.tenant_id, {
+      id: item.id, type: 'Payment', title: 'Payment · Unit ' + (item.unit_number ?? '—'),
+      date: item.paid_date || item.due_date || item.created_at, status: item.verification_status || item.status,
+      details: 'Paid: USD ' + Number(item.paid_amount ?? item.amount ?? 0).toLocaleString('en-US') + ' · Method: ' + (item.method || '—') + ' · Due: ' + (item.due_date || '—'),
+    });
+    for (const item of maintenanceResult.data || []) addRecord(item.tenant_id, {
+      id: item.id, type: 'Maintenance', title: item.title || 'Maintenance request',
+      date: item.request_date || item.created_at, status: item.status,
+      details: (item.priority || 'Normal') + ' priority · ' + String(item.description || '').slice(0, 180),
+    });
+    for (const item of inspectionsResult.data || []) addRecord(item.tenant_id, {
+      id: item.id, type: 'Inspection', title: (item.inspection_type || 'Property') + ' inspection · Unit ' + (item.unit_number ?? '—'),
+      date: item.inspection_date || item.created_at, status: item.status,
+      details: String(item.summary || '').slice(0, 180),
+    });
+    for (const item of handoversResult.data || []) addRecord(item.tenant_id, {
+      id: item.id, type: 'Handover', title: (item.handover_type || 'Property') + ' handover',
+      date: item.handover_date || item.created_at, status: item.status,
+      details: String(item.notes || '').slice(0, 180),
+    });
+    const matchedTenants = tenants.map((tenant) => ({
+      id: tenant.id, name: tenant.name, unitNumber: tenant.unit_number, status: tenant.status,
+      phone: tenant.phone || '',
+      records: (recordsByTenant.get(tenant.id) || []).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
+    }));
+    if (numericUnit !== null && unitOnlyRecords.length) matchedTenants.push({
+      id: 'unit-' + numericUnit, name: 'Unit ' + numericUnit, unitNumber: numericUnit,
+      status: '', phone: '', records: unitOnlyRecords,
+    });
+    const expenses = (expensesResult.data || []).map((item) => ({
+      id: item.id, type: 'Expense', title: item.description || 'Property expense',
+      date: item.paid_on || item.expense_on || item.created_at, status: item.status,
+      details: (item.currency || 'USD') + ' ' + Number(item.amount || 0).toLocaleString('en-US') + ' · ' + (item.transaction_reference || 'No reference') + ' · Receipt ' + (item.receipt_storage_path ? 'attached' : 'not attached'),
+    }));
+    return res.json({ tenants: matchedTenants, expenses });
+  } catch (error) {
+    console.error('Document archive linked-record search failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to search existing property records.' });
+  }
+});
+
 documentArchiveRouter.get('/linked-leases', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
