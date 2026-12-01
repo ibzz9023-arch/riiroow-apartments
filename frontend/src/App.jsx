@@ -8,6 +8,7 @@ import PropertyOperations from './PropertyOperations.jsx';
 import TenantHandoverPortal from './TenantHandoverPortal.jsx';
 import ApprovalRequests from './ApprovalRequests.jsx';
 import ManagerDailyPlanner from './ManagerDailyPlanner.jsx';
+import PropertyInspections from './PropertyInspections.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
 import LeaseDocumentEditor from './LeaseDocumentEditor.jsx';
@@ -3793,11 +3794,12 @@ const handleLogin = async (event) => {
     ['moveOutRequests', 'Move-out Requests'],
     ['approvalRequests', 'Approval Requests'],
     ['managerTasks', 'Manager Workspace'],
+    ['propertyInspections', 'Property Inspections'],
     ['maintenance', 'Maintenance'],
     ['reports', 'Reports'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'maintenance', 'approvalRequests', 'managerTasks'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'maintenance', 'approvalRequests', 'managerTasks', 'propertyInspections'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
     if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
@@ -4024,6 +4026,7 @@ const handleLogin = async (event) => {
         {loading ? <DashboardLoading /> : (
           <>
             {activeTab === 'managerTasks' ? <ManagerDailyPlanner requestJson={requestJson} dashboard={dashboard} user={user} /> : null}
+            {activeTab === 'propertyInspections' && ['admin', 'manager'].includes(role) ? <PropertyInspections requestJson={requestJson} requestDocumentDownload={requestDocumentDownload} units={units} tenants={tenants} leases={leases} user={user} /> : null}
 
             {activeTab === 'overview' ? (
               <>
