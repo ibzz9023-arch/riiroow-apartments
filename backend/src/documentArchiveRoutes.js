@@ -168,6 +168,7 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
       ) || (numericUnit !== null && Number(tenant.unit_number) === numericUnit)
     ).slice(0, 100);
     const tenantIds = tenants.map((tenant) => tenant.id);
+    const canSeeFinancialRecords = req.auth.role === 'Admin';
 
     const relatedQuery = (table, select) => {
       let query = supabaseServiceRole.from(table).select(select).eq('property_id', propertyId);
@@ -178,14 +179,18 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
     };
     const [leasesResult, paymentsResult, maintenanceResult, inspectionsResult, handoversResult, expensesResult] = await Promise.all([
       relatedQuery('leases', 'id, tenant_id, unit_number, start_date, end_date, status, monthly_rent, created_at'),
-      relatedQuery('payments', 'id, tenant_id, unit_number, amount, paid_amount, due_date, paid_date, status, verification_status, method, lease_id, created_at'),
+      canSeeFinancialRecords
+        ? relatedQuery('payments', 'id, tenant_id, unit_number, amount, paid_amount, due_date, paid_date, status, verification_status, method, lease_id, created_at')
+        : Promise.resolve({ data: [], error: null }),
       relatedQuery('maintenance_requests', 'id, tenant_id, unit_number, title, description, priority, status, request_date, completion_date, created_at'),
       relatedQuery('property_inspections', 'id, tenant_id, unit_number, inspection_type, inspection_date, status, summary, created_at'),
       tenantIds.length
         ? supabaseServiceRole.from('property_handovers').select('id, tenant_id, handover_type, handover_date, status, notes, created_at').eq('property_id', propertyId).in('tenant_id', tenantIds).order('created_at', { ascending: false }).limit(500)
         : Promise.resolve({ data: [], error: null }),
-      supabaseServiceRole.from('financial_expenses').select('id, description, amount, currency, expense_on, paid_on, status, transaction_reference, receipt_storage_path, created_at')
-        .eq('property_id', propertyId).ilike('description', '%' + term.replace(/[%_,]/g, ' ') + '%').order('created_at', { ascending: false }).limit(100),
+      canSeeFinancialRecords
+        ? supabaseServiceRole.from('financial_expenses').select('id, description, amount, currency, expense_on, paid_on, status, transaction_reference, receipt_storage_path, created_at')
+          .eq('property_id', propertyId).ilike('description', '%' + term.replace(/[%_,]/g, ' ') + '%').order('created_at', { ascending: false }).limit(100)
+        : Promise.resolve({ data: [], error: null }),
     ]);
     for (const result of [leasesResult, paymentsResult, maintenanceResult, inspectionsResult, handoversResult, expensesResult]) {
       if (result.error) throw result.error;
