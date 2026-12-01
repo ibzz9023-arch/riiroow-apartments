@@ -21,6 +21,8 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
   const [unit, setUnit] = useState('');
   const [tenant, setTenant] = useState('');
   const [description, setDescription] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -37,6 +39,8 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => () => { if (preview?.url) URL.revokeObjectURL(preview.url); }, [preview]);
 
   const folders = useMemo(() => {
     const result = new Map();
@@ -79,18 +83,38 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
     return [...archivedFiles, ...leaseFiles].sort((a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0));
   }, [documents, leaseDocuments, selectedPath, search]);
 
+  const getFileResponse = async (item, action) => {
+    const api = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+    const path = item.source === 'lease'
+      ? `/api/leases/${encodeURIComponent(item.leaseId)}/documents/${encodeURIComponent(item.id)}/${action === 'preview' ? 'file' : 'download'}`
+      : `/api/document-archive/${encodeURIComponent(item.id)}/download?version=${encodeURIComponent(item.version)}${action === 'preview' ? '&inline=true' : ''}`;
+    const response = await fetch(api + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+    if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || (action === 'preview' ? 'Preview failed.' : 'Download failed.')); }
+    return response.blob();
+  };
+
   const download = async (item) => {
     try {
-      const api = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-      const path = item.source === 'lease'
-        ? `/api/leases/${encodeURIComponent(item.leaseId)}/documents/${encodeURIComponent(item.id)}/download`
-        : `/api/document-archive/${encodeURIComponent(item.id)}/download?version=${encodeURIComponent(item.version)}`;
-      const response = await fetch(api + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
-      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Download failed.'); }
-      const url = URL.createObjectURL(await response.blob());
-      const anchor = document.createElement('a'); anchor.href = url; anchor.download = item.originalName || item.title; anchor.click();
-      URL.revokeObjectURL(url);
+      const url = URL.createObjectURL(await getFileResponse(item, 'download'));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = item.originalName || item.title;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) { setError(e.message || 'Unable to download file.'); }
+  };
+
+  const openPreview = async (item) => {
+    setPreviewLoading(true);
+    setError('');
+    try {
+      const blob = await getFileResponse(item, 'preview');
+      if (blob.type !== 'application/pdf') throw new Error('This file is not a PDF.');
+      setPreview({ url: URL.createObjectURL(blob), title: item.title || item.originalName || 'PDF preview' });
+    } catch (e) { setError(e.message || 'Unable to open PDF.'); }
+    finally { setPreviewLoading(false); }
   };
 
   const upload = async (event) => {
@@ -129,11 +153,18 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
           {loading ? <p>Loading files…</p> : visibleFiles.length ? visibleFiles.map((item) => <article className="property-vault-file" key={item.source + item.id}>
             <span className="property-vault-file-icon">{item.mimeType === 'application/pdf' ? '📕' : '🖼️'}</span>
             <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}</p></div>
+            {item.mimeType === 'application/pdf' ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : 'Open PDF'}</button> : null}
             <button className="small-btn" onClick={() => void download(item)}>Download</button>
           </article>) : <p className="document-archive-empty">This folder is empty.</p>}
         </section>
       </div>
     </section>
+    {preview ? <div className="property-vault-preview-backdrop" role="presentation" onClick={() => setPreview(null)}>
+      <section className="property-vault-preview" role="dialog" aria-modal="true" aria-label={preview.title} onClick={(event) => event.stopPropagation()}>
+        <header><strong>{preview.title}</strong><button type="button" className="secondary-btn" onClick={() => setPreview(null)}>Close</button></header>
+        <iframe title={preview.title} src={preview.url} />
+      </section>
+    </div> : null}
     {role === 'admin' || role === 'manager' ? <section className="panel">
       <h3>Upload a file</h3><p className="muted">The folder location is generated from the selected category, unit and tenant metadata. PDF, JPG and PNG files up to 10 MB are supported.</p>
       <form className="document-archive-form" onSubmit={upload}>
