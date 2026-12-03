@@ -182,6 +182,19 @@ export const createHandoverRouter = ({
         updates.keys_and_access_items = cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']);
       }
       if ('notes' in body) updates.notes = clean(body.notes, 5000);
+      if ('leaseId' in body || 'tenantId' in body) {
+        const leaseId = body.leaseId;
+        if (!UUID.test(String(leaseId || ''))) throw fail('Choose a valid lease.');
+        const { data: lease, error: leaseError } = await client.from('leases')
+          .select('id, tenant_id, unit_id').eq('id', leaseId).eq('property_id', propertyId).maybeSingle();
+        if (leaseError) throw leaseError;
+        if (!lease || (body.tenantId && String(lease.tenant_id) !== String(body.tenantId))) {
+          throw fail('The selected lease and tenant do not match.');
+        }
+        updates.lease_id = lease.id;
+        updates.tenant_id = lease.tenant_id;
+        updates.unit_id = lease.unit_id;
+      }
       if ('handoverType' in body) {
         const handoverType = clean(body.handoverType, 20);
         if (!HANDOVER_TYPES.includes(handoverType)) throw fail('Invalid handover type.');
