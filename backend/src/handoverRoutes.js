@@ -182,6 +182,29 @@ export const createHandoverRouter = ({
         updates.keys_and_access_items = cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']);
       }
       if ('notes' in body) updates.notes = clean(body.notes, 5000);
+      if ('leaseId' in body || 'tenantId' in body) {
+        const leaseId = body.leaseId;
+        if (!UUID.test(String(leaseId || ''))) throw fail('Choose a valid lease.');
+        const { data: lease, error: leaseError } = await client.from('leases')
+          .select('id, tenant_id, unit_id').eq('id', leaseId).eq('property_id', propertyId).maybeSingle();
+        if (leaseError) throw leaseError;
+        if (!lease || (body.tenantId && String(lease.tenant_id) !== String(body.tenantId))) {
+          throw fail('The selected lease and tenant do not match.');
+        }
+        updates.lease_id = lease.id;
+        updates.tenant_id = lease.tenant_id;
+        updates.unit_id = lease.unit_id;
+      }
+      if ('handoverType' in body) {
+        const handoverType = clean(body.handoverType, 20);
+        if (!HANDOVER_TYPES.includes(handoverType)) throw fail('Invalid handover type.');
+        updates.handover_type = handoverType;
+      }
+      if ('handoverDate' in body) {
+        const handoverDate = validDate(body.handoverDate);
+        if (!handoverDate) throw fail('Invalid handover date.');
+        updates.handover_date = handoverDate;
+      }
       if ('status' in body) {
         const status = clean(body.status, 20);
         if (!HANDOVER_STATUSES.includes(status)) throw fail('Invalid handover status.');
@@ -192,10 +215,27 @@ export const createHandoverRouter = ({
       updates.updated_by = req.auth.sub;
       updates.updated_at = new Date().toISOString();
       const { data, error } = await client.from('property_handovers').update(updates)
-        .eq('id', req.params.handoverId).eq('property_id', propertyId).eq('status', 'Draft')
+        .eq('id', req.params.handoverId).eq('property_id', propertyId)
         .select('*').maybeSingle();
       if (error) throw error;
-      if (!data) return res.status(409).json({ error: 'Only a draft handover can be changed. Create a new record for later corrections.' });
+      if (!data) return res.status(404).json({ error: 'Handover not found.' });
+
+      // A generated original PDF reflects the saved record at generation time.
+      // Remove only that generated original after edits so it can be regenerated;
+      // separately uploaded edited PDF versions remain in the archive.
+      const { data: originalPdf, error: originalPdfError } = await client.from('property_handover_evidence')
+        .select('id, storage_path').eq('property_id', propertyId).eq('handover_id', data.id)
+        .eq('caption', 'HANDOVER_DOCUMENT:ORIGINAL').maybeSingle();
+      if (originalPdfError) throw originalPdfError;
+      if (originalPdf) {
+        const { error: removeRowError } = await client.from('property_handover_evidence').delete()
+          .eq('id', originalPdf.id).eq('property_id', propertyId);
+        if (removeRowError) throw removeRowError;
+        if (originalPdf.storage_path) {
+          const { error: removeFileError } = await client.storage.from(BUCKET).remove([originalPdf.storage_path]);
+          if (removeFileError) console.error('Updated handover original PDF cleanup failed:', removeFileError.message);
+        }
+      }
       return res.json(data);
     } catch (error) {
       console.error('Handover update failed:', error?.message || error);
@@ -203,6 +243,42 @@ export const createHandoverRouter = ({
     }
   });
 
+
+  router.delete('/:handoverId', staff, async (req, res) => {
+    try {
+      if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
+      const propertyId = await propertyIdFor(client);
+      const { data: handover, error: handoverError } = await client.from('property_handovers')
+        .select('id').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
+      if (handoverError) throw handoverError;
+      if (!handover) return res.status(404).json({ error: 'Handover not found.' });
+
+      const { data: evidence, error: evidenceError } = await client.from('property_handover_evidence')
+        .select('id, storage_path').eq('property_id', propertyId).eq('handover_id', handover.id);
+      if (evidenceError) throw evidenceError;
+
+      // Remove database references first so a storage outage never leaves a live
+      // handover whose evidence has already been permanently removed. Storage cleanup
+      // is best-effort after the record and evidence rows are deleted.
+      if ((evidence || []).length) {
+        const { error } = await client.from('property_handover_evidence').delete()
+          .eq('property_id', propertyId).eq('handover_id', handover.id);
+        if (error) throw error;
+      }
+      const { error: deleteError } = await client.from('property_handovers').delete()
+        .eq('id', handover.id).eq('property_id', propertyId);
+      if (deleteError) throw deleteError;
+      const storagePaths = (evidence || []).map((item) => item.storage_path).filter(Boolean);
+      if (storagePaths.length) {
+        const { error: storageError } = await client.storage.from(BUCKET).remove(storagePaths);
+        if (storageError) console.error('Deleted handover evidence storage cleanup failed:', storageError.message);
+      }
+      return res.json({ success: true, deletedId: handover.id });
+    } catch (error) {
+      console.error('Handover delete failed:', error?.message || error);
+      return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete handover.' });
+    }
+  });
 
   // The generated PDF is stored once as the immutable original. Edited PDFs are
   // appended as separately numbered document versions in the existing private evidence bucket.
@@ -671,12 +747,58 @@ export const createTenantHistoryRouter = ({
       if (!UUID.test(String(req.params.entryId || ''))) throw fail('Invalid tenant history reference.');
       const propertyId = await propertyIdFor(client);
       const body = req.body || {};
+      const { data: currentEntry, error: currentEntryError } = await client.from('tenant_history_entries')
+        .select('id, tenant_id, lease_id').eq('id', req.params.entryId).eq('property_id', propertyId).maybeSingle();
+      if (currentEntryError) throw currentEntryError;
+      if (!currentEntry) return res.status(404).json({ error: 'Tenant history entry not found.' });
       const updates = {};
+      let finalTenantId = currentEntry.tenant_id;
+      if ('tenantId' in body) {
+        if (!UUID.test(String(body.tenantId || ''))) throw fail('Choose a valid tenant.');
+        const { data: tenant, error: tenantError } = await client.from('tenants').select('id')
+          .eq('id', body.tenantId).eq('property_id', propertyId).maybeSingle();
+        if (tenantError) throw tenantError;
+        if (!tenant) throw fail('The selected tenant was not found.');
+        finalTenantId = tenant.id;
+        updates.tenant_id = tenant.id;
+      }
+      if ('leaseId' in body) {
+        if (body.leaseId === null || body.leaseId === '') updates.lease_id = null;
+        else {
+          if (!UUID.test(String(body.leaseId))) throw fail('Invalid lease reference.');
+          const { data: lease, error: leaseError } = await client.from('leases').select('id, tenant_id')
+            .eq('id', body.leaseId).eq('property_id', propertyId).maybeSingle();
+          if (leaseError) throw leaseError;
+          if (!lease || String(lease.tenant_id) !== String(finalTenantId)) throw fail('The selected lease does not belong to this tenant.');
+          updates.lease_id = lease.id;
+        }
+      } else if ('tenantId' in body && String(finalTenantId) !== String(currentEntry.tenant_id)) {
+        // A lease belongs to one tenant. Clear the old lease when the tenant changes
+        // unless the request explicitly supplies a matching replacement lease.
+        updates.lease_id = null;
+      }
+      if ('entryType' in body) {
+        const type = clean(body.entryType, 40);
+        if (!ENTRY_TYPES.includes(type)) throw fail('Invalid tenant history entry type.');
+        updates.entry_type = type;
+      }
+      if ('eventDate' in body) {
+        const eventDate = validDate(body.eventDate);
+        if (!eventDate) throw fail('Invalid event date.');
+        updates.event_date = eventDate;
+      }
+      if ('summary' in body) {
+        const summary = clean(body.summary, 200);
+        if (!summary) throw fail('A factual summary is required.');
+        updates.summary = summary;
+      }
+      if ('details' in body) updates.details = clean(body.details, 20000);
       if ('resolutionStatus' in body) {
         if (!RESOLUTION.includes(body.resolutionStatus)) throw fail('Invalid resolution status.');
         updates.resolution_status = body.resolutionStatus;
       }
       if ('resolutionNotes' in body) updates.resolution_notes = clean(body.resolutionNotes, 2000);
+      if ('sourceReference' in body) updates.source_reference = clean(body.sourceReference, 200);
       if (!Object.keys(updates).length) throw fail('No history changes were supplied.');
       updates.updated_by = req.auth.sub;
       updates.updated_at = new Date().toISOString();
@@ -688,6 +810,29 @@ export const createTenantHistoryRouter = ({
     } catch (error) {
       console.error('Tenant history update failed:', error?.message || error);
       return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to update tenant history.' });
+    }
+  });
+
+
+  router.delete('/:entryId', staff, async (req, res) => {
+    try {
+      if (!UUID.test(String(req.params.entryId || ''))) throw fail('Invalid tenant history reference.');
+      const propertyId = await propertyIdFor(client);
+      const { data: entry, error: entryError } = await client.from('tenant_history_entries')
+        .select('id').eq('id', req.params.entryId).eq('property_id', propertyId).maybeSingle();
+      if (entryError) throw entryError;
+      if (!entry) return res.status(404).json({ error: 'Tenant history entry not found.' });
+
+      const { error: requestsError } = await client.from('tenant_history_correction_requests').delete()
+        .eq('property_id', propertyId).eq('history_entry_id', entry.id);
+      if (requestsError) throw requestsError;
+      const { error: deleteError } = await client.from('tenant_history_entries').delete()
+        .eq('id', entry.id).eq('property_id', propertyId);
+      if (deleteError) throw deleteError;
+      return res.json({ success: true, deletedId: entry.id });
+    } catch (error) {
+      console.error('Tenant history delete failed:', error?.message || error);
+      return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete tenant history.' });
     }
   });
 
