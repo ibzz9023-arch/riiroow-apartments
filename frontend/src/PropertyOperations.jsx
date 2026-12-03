@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './PropertyOperations.css';
+import HandoverSignaturePad from './HandoverSignaturePad.jsx';
 
 const today = () => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'); };
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
@@ -217,7 +218,6 @@ export default function PropertyOperations({ requestJson }) {
     } catch (saveError) { setError(saveError.message || 'Unable to save tenant history.'); }
     finally { setBusy(false); }
   };
-
   const beginEditHistory = (item) => {
     setEditingHistoryId(item.id);
     setHistoryForm({
@@ -361,9 +361,25 @@ export default function PropertyOperations({ requestJson }) {
             )) : <p className="muted">No PDF versions saved yet. Generate the original PDF to begin.</p>}
           </div>
         </section>
+        {selectedHandoverRecord?.status === 'Draft' ? (
+          <section className="panel">
+            <div className="panel-header"><div><p className="eyebrow">Digital signing</p><h3>Manager handover signature</h3><p>Generate the original handover PDF first, review it, then sign this record. The tenant signs separately through their verified unit QR portal.</p></div></div>
+            {selectedHandoverRecord.manager_signed_at ? (
+              <p className="success-text">Management signed on {new Date(selectedHandoverRecord.manager_signed_at).toLocaleString()}.</p>
+            ) : (
+              <HandoverSignaturePad
+                requestJson={requestJson}
+                endpoint={`/api/handovers/${encodeURIComponent(selectedHandoverRecord.id)}/signing/manager`}
+                signerType="manager"
+                label="Authorized manager signature"
+                onCompleted={async () => { setNotice('Manager signature securely recorded. The tenant can now review and sign through the verified QR portal.'); await load(); }}
+              />
+            )}
+          </section>
+        ) : null}
         <section className="panel">
           <div className="panel-header"><div><p className="eyebrow">Saved records</p><h3>Handover history</h3></div></div>
-          {loading ? <p>Loading handovers…</p> : handovers.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Unit</th><th>Tenant</th><th>Type</th><th>Status</th><th>Tenant acknowledgement</th><th>Action</th></tr></thead><tbody>{handovers.map((item) => <tr key={item.id}><td>{dateLabel(item.handover_date)}</td><td>{unitName(item.unit_id)}</td><td>{item.tenant_name}</td><td>{item.handover_type}</td><td>{item.status}</td><td>{item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</td><td>{<div className="action-cell"><button type="button" className="small-btn" disabled={busy} onClick={() => beginEditHandover(item)}>Edit</button>{item.status === 'Draft' ? <button type="button" className="small-btn" disabled={busy} onClick={() => void completeHandover(item)}>Complete</button> : null}<button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHandover(item)}>Delete</button></div>}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No handovers recorded</strong><p>Create a move-in or move-out handover when an apartment changes occupancy.</p></div>}
+          {loading ? <p>Loading handovers…</p> : handovers.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Unit</th><th>Tenant</th><th>Type</th><th>Status</th><th>Tenant acknowledgement</th><th>Action</th></tr></thead><tbody>{handovers.map((item) => <tr key={item.id}><td>{dateLabel(item.handover_date)}</td><td>{unitName(item.unit_id)}</td><td>{item.tenant_name}</td><td>{item.handover_type}</td><td>{item.status}</td><td>{item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</td><td>{<div className="action-cell"><button type="button" className="small-btn" disabled={busy} onClick={() => beginEditHandover(item)}>Edit</button>{item.status === 'Draft' ? <button type="button" className="small-btn" disabled={busy} onClick={() => setSelectedHandover(item.id)}>Review / sign</button> : null}<button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHandover(item)}>Delete</button></div>}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No handovers recorded</strong><p>Create a move-in or move-out handover when an apartment changes occupancy.</p></div>}
         </section>
       </> : <>
         <section className="panel">
