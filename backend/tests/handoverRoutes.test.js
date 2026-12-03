@@ -38,6 +38,7 @@ const createMockClient = (seed = {}) => {
       const filters = [];
       let insertRows = null;
       let updateValues = null;
+      let deleteRows = false;
       let maxRows = null;
       const builder = {
         select() { return this; },
@@ -49,6 +50,7 @@ const createMockClient = (seed = {}) => {
         limit(value) { maxRows = value; return this; },
         insert(value) { insertRows = Array.isArray(value) ? value : [value]; return this; },
         update(value) { updateValues = value; return this; },
+        delete() { deleteRows = true; return this; },
         execute(single = false) {
           const tableRows = rows[table] || (rows[table] = []);
           let selected;
@@ -64,6 +66,9 @@ const createMockClient = (seed = {}) => {
           } else {
             selected = tableRows.filter((row) => matches(row, filters));
             if (updateValues) selected.forEach((row) => Object.assign(row, updateValues));
+            if (deleteRows) {
+              for (const row of selected) tableRows.splice(tableRows.indexOf(row), 1);
+            }
           }
           if (maxRows !== null) selected = selected.slice(0, maxRows);
           return Promise.resolve({ data: single ? selected[0] || null : selected, error: null });
@@ -136,7 +141,7 @@ test('staff can create a draft handover linked to a matching lease and tenant', 
   });
 });
 
-test('manager completion records acknowledgement and locks the handover against later edits', async (t) => {
+test('manager completion acknowledgement is preserved while completed handovers remain editable', async (t) => {
   const client = createMockClient({
     property_handovers: [{
       id: HANDOVER_ID, property_id: PROPERTY_ID, lease_id: LEASE_ID, tenant_id: TENANT_ID,
@@ -159,7 +164,8 @@ test('manager completion records acknowledgement and locks the handover against 
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ notes: 'Attempt to alter a completed record.' }),
     });
-    assert.equal(edit.status, 409);
+    assert.equal(edit.status, 200);
+    assert.equal((await edit.json()).notes, 'Attempt to alter a completed record.');
   });
 });
 
@@ -231,5 +237,50 @@ test('tenant history view is scoped to the verified tenant and lease', async (t)
     assert.equal(body.entries.length, 2);
     assert.ok(body.entries.some((entry) => entry.id === ENTRY_ID));
     assert.ok(body.entries.some((entry) => entry.summary === 'Prior lease message'));
+  });
+});
+
+
+test('staff can delete a completed handover and its evidence rows without touching tenant or lease records', async (t) => {
+  const client = createMockClient({
+    property_handovers: [{ id: HANDOVER_ID, property_id: PROPERTY_ID, tenant_id: TENANT_ID, lease_id: LEASE_ID, status: 'Completed', tenant_acknowledged_at: '2026-11-30T11:00:00Z' }],
+    property_handover_evidence: [{ id: 'evidence-1', property_id: PROPERTY_ID, handover_id: HANDOVER_ID, storage_path: 'handover/photo.jpg' }],
+  });
+  await withServer(t, makeApp(client), async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/handovers/${HANDOVER_ID}`, { method: 'DELETE' });
+    assert.equal(response.status, 200);
+    assert.equal(client.rows.property_handovers.length, 0);
+    assert.equal(client.rows.property_handover_evidence.length, 0);
+    assert.equal(client.rows.tenants.length, 1);
+    assert.equal(client.rows.leases.length, 1);
+  });
+});
+
+test('staff can edit all tenant history fields and delete the entry with its correction requests', async (t) => {
+  const client = createMockClient({
+    tenant_history_entries: [{ id: ENTRY_ID, property_id: PROPERTY_ID, tenant_id: TENANT_ID, lease_id: LEASE_ID,
+      entry_type: 'Communication', event_date: '2026-11-30', summary: 'Old summary', details: 'Old details',
+      resolution_status: 'Open', resolution_notes: '', source_reference: '' }],
+    tenant_history_correction_requests: [{ id: 'correction-1', property_id: PROPERTY_ID, history_entry_id: ENTRY_ID, tenant_id: TENANT_ID }],
+  });
+  await withServer(t, makeApp(client), async (baseUrl) => {
+    const edit = await fetch(`${baseUrl}/api/tenant-history/${ENTRY_ID}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tenantId: TENANT_ID, leaseId: LEASE_ID, entryType: 'Lease Compliance',
+        eventDate: '2026-12-01', summary: 'Updated summary', details: 'Updated details',
+        resolutionStatus: 'Resolved', resolutionNotes: 'Completed', sourceReference: 'DOC-1' }),
+    });
+    assert.equal(edit.status, 200);
+    const updated = await edit.json();
+    assert.equal(updated.summary, 'Updated summary');
+    assert.equal(updated.event_date, '2026-12-01');
+    assert.equal(updated.resolution_status, 'Resolved');
+
+    const deleted = await fetch(`${baseUrl}/api/tenant-history/${ENTRY_ID}`, { method: 'DELETE' });
+    assert.equal(deleted.status, 200);
+    assert.equal(client.rows.tenant_history_entries.length, 0);
+    assert.equal(client.rows.tenant_history_correction_requests.length, 0);
+    assert.equal(client.rows.tenants.length, 1);
+    assert.equal(client.rows.leases.length, 1);
   });
 });
