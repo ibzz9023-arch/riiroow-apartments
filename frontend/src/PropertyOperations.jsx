@@ -171,6 +171,19 @@ export default function PropertyOperations({ requestJson }) {
     finally { setBusy(false); }
   };
 
+  const retrySignedHandoverPdf = async () => {
+    if (!selectedDocumentHandover) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await requestJson(`/api/handovers/${encodeURIComponent(selectedDocumentHandover)}/signing/finalize`, { method: 'POST', body: {} });
+      if (!result.document?.url) throw new Error('The signed PDF link was not returned.');
+      await loadDocuments(selectedDocumentHandover);
+      setNotice(result.alreadyArchived ? 'The signed handover PDF is already archived.' : 'The final signed handover PDF has been generated and archived.');
+    } catch (finalizeError) {
+      setError(finalizeError.message || 'Unable to generate the final signed handover PDF.');
+    } finally { setBusy(false); }
+  };
+
   const uploadEditedHandoverPdf = async (event) => {
     event.preventDefault();
     if (!selectedDocumentHandover || !documentFile) { setError('Choose a handover and an edited PDF file.'); return; }
@@ -351,6 +364,17 @@ export default function PropertyOperations({ requestJson }) {
             <label>Handover record<select value={selectedDocumentHandover} onChange={(e) => setSelectedDocumentHandover(e.target.value)}><option value="">Choose handover</option>{handovers.map((item) => <option key={item.id} value={item.id}>{unitName(item.unit_id)} — {item.handover_type} — {dateLabel(item.handover_date)} ({item.status})</option>)}</select></label>
             <div className="form-actions"><button type="button" className="primary-btn" disabled={busy || !selectedDocumentHandover} onClick={() => void downloadHandoverPdf()}>Generate / download original PDF</button></div>
           </div>
+          {(() => {
+            const record = handovers.find((item) => String(item.id) === String(selectedDocumentHandover));
+            const hasSignedPdf = handoverDocuments.some((item) => item.caption === 'HANDOVER_DOCUMENT:SIGNED');
+            return record?.manager_signed_at && record?.tenant_signed_at && !hasSignedPdf ? (
+              <div className="form-actions">
+                <button type="button" className="secondary-btn" disabled={busy} onClick={() => void retrySignedHandoverPdf()}>
+                  Retry final signed PDF generation
+                </button>
+              </div>
+            ) : null;
+          })()}
           <form className="crud-form" onSubmit={uploadEditedHandoverPdf}>
             <div className="form-grid"><label className="full-span">Edited PDF file<input id="handover-edited-pdf" type="file" accept="application/pdf,.pdf" disabled={!selectedDocumentHandover || busy} onChange={(e) => setDocumentFile(e.target.files?.[0] || null)} /></label></div>
             <div className="form-actions"><button className="secondary-btn" type="submit" disabled={busy || !selectedDocumentHandover || !documentFile}>Upload edited PDF as new version</button></div>
