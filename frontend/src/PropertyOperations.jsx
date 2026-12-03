@@ -121,7 +121,7 @@ export default function PropertyOperations({ requestJson }) {
         water: handoverForm.waterReading === '' ? null : Number(handoverForm.waterReading),
         electricity: handoverForm.electricityReading === '' ? null : Number(handoverForm.electricityReading),
       };
-      const payload = { roomConditions, inventory, keysAndAccessItems, meterReadings, notes: handoverForm.notes, handoverType: handoverForm.handoverType, handoverDate: handoverForm.handoverDate };
+      const payload = { roomConditions, inventory, keysAndAccessItems, meterReadings, notes: handoverForm.notes, handoverType: handoverForm.handoverType, handoverDate: handoverForm.handoverDate, leaseId: handoverForm.leaseId, tenantId: handoverForm.tenantId };
       const saved = editingHandoverId
         ? await requestJson(`/api/handovers/${encodeURIComponent(editingHandoverId)}`, { method: 'PATCH', body: payload })
         : await requestJson('/api/handovers', {
@@ -314,7 +314,7 @@ export default function PropertyOperations({ requestJson }) {
             <div className="form-grid">
               <label>Handover type<select value={handoverForm.handoverType} onChange={(e) => changeHandover('handoverType', e.target.value)}><option>Move-in</option><option>Move-out</option></select></label>
               <label>Date<input type="date" required value={handoverForm.handoverDate} onChange={(e) => changeHandover('handoverDate', e.target.value)} /></label>
-              <label className="full-span">Lease<select required disabled={Boolean(editingHandoverId)} value={handoverForm.leaseId} onChange={(e) => chooseLease(e.target.value)}><option value="">Choose a lease</option>{leases.map((lease) => <option key={lease.id} value={lease.id}>Unit {lease.unit_number} — {tenants.find((tenant) => String(tenant.id) === String(lease.tenant_id))?.name || 'Tenant'} ({lease.status})</option>)}</select></label>
+              <label className="full-span">Lease<select required value={handoverForm.leaseId} onChange={(e) => chooseLease(e.target.value)}><option value="">Choose a lease</option>{leases.map((lease) => <option key={lease.id} value={lease.id}>Unit {lease.unit_number} — {tenants.find((tenant) => String(tenant.id) === String(lease.tenant_id))?.name || 'Tenant'} ({lease.status})</option>)}</select></label>
               <label>Tenant<input readOnly value={tenants.find((tenant) => String(tenant.id) === String(handoverForm.tenantId))?.name || ''} /></label>
               <label>Apartment<input readOnly value={unitName(handoverForm.unitId, selectedLease?.unit_number)} /></label>
               <label>Water meter reading<input type="number" min="0" step="0.001" value={handoverForm.waterReading} onChange={(e) => changeHandover('waterReading', e.target.value)} /></label>
