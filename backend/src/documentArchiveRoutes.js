@@ -358,7 +358,7 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
 
     const [{ data: archiveRows, error: archiveError }, { data: leaseDocumentRows, error: leaseDocumentError }] = await Promise.all([
       supabaseServiceRole.from('property_documents')
-        .select('id, document_group_id, version_number, title, category, original_name, storage_path, mime_type, file_size, related_unit_number, related_tenant_name, archived_at, created_at')
+        .select('id, document_group_id, version_number, title, category, original_name, storage_path, mime_type, file_size, related_unit_number, related_tenant_name, tags, archived_at, created_at')
         .eq('property_id', propertyId).order('created_at', { ascending: false }).limit(5000),
       leases.length
         ? supabaseServiceRole.from('lease_documents')
@@ -373,7 +373,7 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
       addFile(row, { source: 'archive', bucket: DOCUMENT_ARCHIVE_BUCKET, path: row.storage_path, name: row.title || row.original_name,
         mimeType: row.mime_type, fileSize: row.file_size, category: row.category || 'Other',
         unitNumber: row.related_unit_number, tenantName: row.related_tenant_name, uploadedAt: row.created_at,
-        extra: { originalName: row.original_name, version: Number(row.version_number), archived: Boolean(row.archived_at), documentGroupId: row.document_group_id } });
+        extra: { originalName: row.original_name, version: Number(row.version_number), archived: Boolean(row.archived_at), documentGroupId: row.document_group_id, generated: Array.isArray(row.tags) && row.tags.includes('generated-template'), documentNumber: (row.tags || []).find((tag) => String(tag).startsWith('RII-DOC-')) || '' } });
     }
 
     for (const row of leaseDocumentRows || []) {
