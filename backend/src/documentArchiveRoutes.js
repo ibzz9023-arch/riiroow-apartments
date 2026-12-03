@@ -711,7 +711,7 @@ documentArchiveRouter.post('/generate', express.json({ limit: '64kb' }), async (
     const unitField = template.fields.find((field) => /unit number|unit \/ access point|property \/ unit/i.test(field.labelEn));
     const tenantField = template.fields.find((field) => /tenant (full )?name/i.test(field.labelEn));
     const relatedUnitNumber = String(supplied.unit_number || (unitField ? supplied[unitField.id] : '') || '').trim().slice(0,40);
-    const relatedTenantName = String(supplied.tenant_name || (tenantField ? supplied[tenantField.id] : '') || '').trim().slice(0,160);
+    const relatedTenantName = String(supplied.tenant_name || (tenantField ? supplied[tenantField.id] : '') || (template.fields.find((field) => /applicant full name/i.test(field.labelEn)) ? supplied[template.fields.find((field) => /applicant full name/i.test(field.labelEn)).id] : '') || '').trim().slice(0,160);
     const { data: saved, error: insertError } = await supabaseServiceRole.from('property_documents').insert([{
       property_id: propertyId, document_group_id: groupId, version_number: 1,
       title: title + ' · ' + documentNumber,
