@@ -723,7 +723,7 @@ documentArchiveRouter.post('/generate', express.json({ limit: '64kb' }), async (
     }]).select('id, document_group_id, version_number, title, category, description, tags, related_unit_number, related_tenant_name, original_name, mime_type, file_size, archived_at, created_at').single();
     if (insertError) throw insertError;
     try {
-      await recordActivity(propertyId, groupId, req, 'generated_from_template', { templateId: template.id, language, emptyFields: emptyCount });
+      await recordActivity(propertyId, groupId, req, 'uploaded', { source: 'generated-template', templateId: template.id, language, emptyFields: emptyCount, documentId: saved.id, documentNumber });
     } catch (activityError) {
       await supabaseServiceRole.from('property_documents').delete().eq('id', saved.id);
       throw activityError;
