@@ -165,6 +165,14 @@ export const createHandoverRouter = ({
       if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
       const propertyId = await propertyIdFor(client);
       const body = req.body || {};
+      const { data: signingState, error: signingStateError } = await client.from('property_handovers')
+        .select('manager_signed_at, tenant_signed_at').eq('id', req.params.handoverId)
+        .eq('property_id', propertyId).maybeSingle();
+      if (signingStateError) throw signingStateError;
+      if (!signingState) return res.status(404).json({ error: 'Handover not found.' });
+      if (signingState.manager_signed_at || signingState.tenant_signed_at) {
+        throw fail('A handover cannot be edited after either party signs it. Create a new record for any correction.', 409);
+      }
       const updates = {};
       if ('roomConditions' in body) {
         if (!Array.isArray(body.roomConditions) || body.roomConditions.length > 100) throw fail('Room condition checklist is invalid.');
@@ -217,8 +225,7 @@ export const createHandoverRouter = ({
       updates.updated_at = new Date().toISOString();
       const { data, error } = await client.from('property_handovers').update(updates)
         .eq('id', req.params.handoverId).eq('property_id', propertyId)
-        .select('*').maybeSingle();      if (error) throw error;
-      if (!data) return res.status(404).json({ error: 'Handover not found.' });
+        .select('*').maybeSingle();      if (error) throw error;      if (!data) return res.status(404).json({ error: 'Handover not found.' });
 
       // A generated original PDF reflects the saved record at generation time.
       // Remove only that generated original after edits so it can be regenerated;
@@ -248,9 +255,12 @@ export const createHandoverRouter = ({
     try {
       if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
       const propertyId = await propertyIdFor(client);      const { data: handover, error: handoverError } = await client.from('property_handovers')
-        .select('id').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
+        .select('id, manager_signed_at, tenant_signed_at').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
       if (handoverError) throw handoverError;
       if (!handover) return res.status(404).json({ error: 'Handover not found.' });
+      if (handover.manager_signed_at || handover.tenant_signed_at) {
+        throw fail('A digitally signed handover is protected from deletion. Contact an administrator for a formal correction process.', 409);
+      }
 
       const { data: evidence, error: evidenceError } = await client.from('property_handover_evidence')
         .select('id, storage_path').eq('property_id', propertyId).eq('handover_id', handover.id);
@@ -437,8 +447,7 @@ export const createHandoverRouter = ({
       const notes = formatValue(handover.notes);
       ensureSpace(54);
       pdf.rect(page.left, y, page.width, 48).lineWidth(0.8).strokeColor('#c7d0dc').stroke();      pdf.font('Helvetica').fontSize(9).fillColor('#222222')
-        .text(notes, page.left + 8, y + 8, { width: page.width - 16, height: 34 });
-      y += 58;
+        .text(notes, page.left + 8, y + 8, { width: page.width - 16, height: 34 });      y += 58;
 
       section('8. Handover Declaration');
       const declaration = handover.handover_type === 'Move-in'
@@ -657,7 +666,6 @@ export const createHandoverRouter = ({
       console.error('Tenant handover acknowledgement failed:', error?.message || error);
       return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to acknowledge this handover.' });    }
   });
-
   router.use(createHandoverSigningRouter({ client, authorize, tenantSession }));
 
   return router;
@@ -877,8 +885,7 @@ export const createTenantHistoryRouter = ({
       if (!requestedCorrection) throw fail('Describe what you believe should be corrected.');      const { data: entry, error: entryError } = await client.from('tenant_history_entries')
         .select('id, property_id, tenant_id, lease_id').eq('id', req.body.historyEntryId)
         .eq('property_id', access.propertyId).eq('tenant_id', access.tenantId).maybeSingle();
-      if (entryError) throw entryError;
-      if (!entry) {
+      if (entryError) throw entryError;      if (!entry) {
         throw fail('That history entry is not available in this tenant session.', 404);
       }
       const { data, error } = await client.from('tenant_history_correction_requests').insert([{
