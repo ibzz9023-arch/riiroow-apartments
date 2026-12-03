@@ -29,6 +29,7 @@ export default function PropertyOperations({ requestJson }) {
   const [handoverEvidence, setHandoverEvidence] = useState([]);
   const [selectedDocumentHandover, setSelectedDocumentHandover] = useState('');
   const [handoverDocuments, setHandoverDocuments] = useState([]);
+  const [previewDocument, setPreviewDocument] = useState(null);
   const [documentFile, setDocumentFile] = useState(null);
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
@@ -164,9 +165,9 @@ export default function PropertyOperations({ requestJson }) {
     try {
       const result = await requestJson(`/api/handovers/${encodeURIComponent(selectedDocumentHandover)}/document`);
       if (!result.document?.url) throw new Error('The PDF download link was not returned.');
-      window.open(result.document.url, '_blank', 'noopener,noreferrer');
+      setPreviewDocument({ id: result.document.id || 'original', url: result.document.url, label: 'Original generated draft PDF' });
       await loadDocuments(selectedDocumentHandover);
-      setNotice('Original Digital Handover PDF is ready to download.');
+      setNotice('Original handover PDF is ready to preview in your browser.');
     } catch (downloadError) { setError(downloadError.message || 'Unable to generate the handover PDF.'); }
     finally { setBusy(false); }
   };
@@ -380,10 +381,18 @@ export default function PropertyOperations({ requestJson }) {
             <div className="form-actions"><button className="secondary-btn" type="submit" disabled={busy || !selectedDocumentHandover || !documentFile}>Upload edited PDF as new version</button></div>
           </form>
           <div className="handover-evidence-list"><h4>Saved PDF versions</h4>
-            {!selectedDocumentHandover ? <p className="muted">Choose a handover record to see its original and edited PDFs.</p> : documentsLoading ? <p>Loading documents…</p> : handoverDocuments.length ? handoverDocuments.map((item) => (
-              <p key={item.id}><a href={item.url} target="_blank" rel="noreferrer">{item.caption === "HANDOVER_DOCUMENT:ORIGINAL" ? "Original generated draft PDF" : item.caption === "HANDOVER_DOCUMENT:SIGNED" ? "Final signed handover PDF" : "Edited PDF — version " + String(item.caption || "").split(":").pop()}</a> <span className="muted">({Math.ceil(item.file_size / 1024)} KB · {dateLabel(item.created_at)})</span></p>
-            )) : <p className="muted">No PDF versions saved yet. Generate the original PDF to begin.</p>}
+            {!selectedDocumentHandover ? <p className="muted">Choose a handover record to see its original and edited PDFs.</p> : documentsLoading ? <p>Loading documents…</p> : handoverDocuments.length ? handoverDocuments.map((item) => {
+              const label = item.caption === "HANDOVER_DOCUMENT:ORIGINAL" ? "Original generated draft PDF" : item.caption === "HANDOVER_DOCUMENT:SIGNED" ? "Final signed handover PDF" : "Edited PDF — version " + String(item.caption || "").split(":").pop();
+              return <p key={item.id}><button type="button" className="small-btn" onClick={() => setPreviewDocument({ id: item.id, url: item.url, label })}>Preview in browser</button> <a href={item.url} target="_blank" rel="noreferrer">{label}</a> <span className="muted">({Math.ceil(item.file_size / 1024)} KB · {dateLabel(item.created_at)})</span></p>;
+            }) : <p className="muted">No PDF versions saved yet. Generate the original PDF to begin.</p>}
           </div>
+          {previewDocument?.url ? <div className="handover-pdf-preview" style={{ marginTop: 16 }}>
+            <div className="form-actions" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong>{previewDocument.label}</strong>
+              <button type="button" className="small-btn" onClick={() => setPreviewDocument(null)}>Close preview</button>
+            </div>
+            <iframe title={previewDocument.label} src={previewDocument.url} style={{ width: '100%', height: 'min(75vh, 900px)', border: '1px solid var(--border-color, #ddd)', borderRadius: 8, background: '#fff' }} />
+          </div> : null}
         </section>
         {selectedHandoverRecord?.status === 'Draft' ? (
           <section className="panel">
