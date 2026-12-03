@@ -141,6 +141,46 @@ test('staff can create a draft handover linked to a matching lease and tenant', 
   });
 });
 
+test('manager cannot sign a handover until its generated draft PDF exists', async (t) => {
+  const client = createMockClient({
+    property_handovers: [{
+      id: HANDOVER_ID, property_id: PROPERTY_ID, lease_id: LEASE_ID, tenant_id: TENANT_ID,
+      unit_id: UNIT_ID, handover_type: 'Move-in', handover_date: '2026-11-30',
+      status: 'Draft', manager_signed_at: null, tenant_signed_at: null,
+    }],
+  });
+  await withServer(t, makeApp(client), async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/handovers/${HANDOVER_ID}/signing/manager`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ signerType: 'manager', confirmed: true, signatureDataUrl: 'not-a-signature' }),
+    });
+    const body = await response.json();
+    assert.equal(response.status, 409);
+    assert.match(body.error, /Generate and review the original handover draft PDF/);
+    assert.equal(client.rows.property_handovers[0].manager_signed_at, null);
+  });
+});
+
+test('manager cannot retry signed PDF generation until both handover signatures exist', async (t) => {
+  const client = createMockClient({
+    property_handovers: [{
+      id: HANDOVER_ID, property_id: PROPERTY_ID, lease_id: LEASE_ID, tenant_id: TENANT_ID,
+      unit_id: UNIT_ID, handover_type: 'Move-in', handover_date: '2026-11-30',
+      status: 'Completed', manager_signed_at: '2026-11-30T10:00:00Z',
+      manager_signature_path: 'manager-signature.png', tenant_signed_at: null, tenant_signature_path: null,
+    }],
+  });
+  await withServer(t, makeApp(client), async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/handovers/${HANDOVER_ID}/signing/finalize`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+    });
+    const body = await response.json();
+    assert.equal(response.status, 409);
+    assert.match(body.error, /Both the manager and tenant must sign/);
+    assert.equal(client.rows.property_handover_evidence.length, 0);
+  });
+});
+
 test('manager completion acknowledgement is preserved while completed handovers remain editable', async (t) => {
   const client = createMockClient({
     property_handovers: [{
@@ -217,8 +257,7 @@ test('tenant correction requests are bound to the verified tenant and property',
     assert.equal(body.request.status, 'Pending Review');
     assert.equal(client.rows.tenant_history_correction_requests[0].property_id, PROPERTY_ID);
     assert.equal(client.rows.tenant_history_correction_requests[0].tenant_id, TENANT_ID);
-    assert.equal(client.rows.tenant_history_correction_requests[0].lease_id, '99999999-9999-9999-9999-999999999999');
-  });
+    assert.equal(client.rows.tenant_history_correction_requests[0].lease_id, '99999999-9999-9999-9999-999999999999');  });
 });
 
 test('tenant history view is scoped to the verified tenant and lease', async (t) => {

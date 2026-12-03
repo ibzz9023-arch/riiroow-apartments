@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import HandoverSignaturePad from './HandoverSignaturePad.jsx';
 
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
 const copy = {
@@ -12,6 +13,7 @@ const copy = {
     correctionTitle: 'Request a correction', correctionIntro: 'If a factual detail is incorrect, identify the record and explain what should be corrected. Management will review your request.',
     record: 'Record', choose: 'Choose a record', requested: 'Requested correction', submit: 'Submit correction request', submitting: 'Submitting…',
     submitted: 'Your correction request has been submitted for management review.', noEvidence: 'No evidence attached.',
+    draftDocument: 'Review the generated handover draft (PDF) before signing', signedDocument: 'Download final signed handover (PDF)', editedDocument: 'Additional edited PDF version', evidence: 'Inspection evidence',
     date: 'Date', type: 'Type', summary: 'Summary', resolution: 'Resolution', reviewed: 'Reviewed',
   },
   so: {
@@ -24,6 +26,7 @@ const copy = {
     correctionTitle: 'Codso sixitaanka diiwaanka', correctionIntro: 'Haddii xog khaldan ku jirto, dooro diiwaanka oo sharax waxa la saxayo. Maamulka ayaa dib u eegaya codsigaaga.',
     record: 'Diiwaanka', choose: 'Dooro diiwaan', requested: 'Sixitaanka la codsanayo', submit: 'Gudbi codsiga sixitaanka', submitting: 'Waa la gudbinayaa…',
     submitted: 'Codsigaaga sixitaanka waxaa loo gudbiyey maamulka.', noEvidence: 'Wax caddayn ah laguma darin.',
+    draftDocument: 'Dib u eeg qabyo-qoraalka wareejinta (PDF) ka hor saxiixa', signedDocument: 'Soo dejiso dukumentiga wareejinta ee la saxiixay (PDF)', editedDocument: 'Nuqul PDF ah oo dheeraad ah', evidence: 'Caddaynta kormeerka',
     date: 'Taariikh', type: 'Nooc', summary: 'Soo koobid', resolution: 'Xallinta', reviewed: 'Dib loo eegay',
   },
   ar: {
@@ -36,6 +39,7 @@ const copy = {
     correctionTitle: 'طلب تصحيح', correctionIntro: 'إذا كانت هناك معلومة غير صحيحة، اختر السجل واشرح ما يجب تصحيحه. ستراجع الإدارة طلبك.',
     record: 'السجل', choose: 'اختر سجلًا', requested: 'التصحيح المطلوب', submit: 'إرسال طلب التصحيح', submitting: 'جارٍ الإرسال…',
     submitted: 'تم إرسال طلب التصحيح إلى الإدارة للمراجعة.', noEvidence: 'لا توجد مرفقات.',
+    draftDocument: 'راجع مسودة التسليم المولدة (PDF) قبل التوقيع', signedDocument: 'تنزيل محضر التسليم النهائي الموقع (PDF)', editedDocument: 'نسخة PDF إضافية معدلة', evidence: 'أدلة الفحص',
     date: 'التاريخ', type: 'النوع', summary: 'الملخص', resolution: 'المعالجة', reviewed: 'تمت المراجعة',
   },
 };
@@ -120,13 +124,41 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
           <p>{t.keys}: {Array.isArray(item.keys_and_access_items) ? item.keys_and_access_items.map((entry) => [entry.item, entry.quantity].filter(Boolean).join(' — ')).filter(Boolean).join(', ') || '—' : '—'}</p>
           <p>{t.water}: {item.meter_readings?.water ?? '—'} · {t.electricity}: {item.meter_readings?.electricity ?? '—'}</p>
           <p>{t.notes}: {item.notes || '—'}</p>
-          <p>{t.managerAck}: {item.manager_acknowledged_at ? dateLabel(item.manager_acknowledged_at) : t.pending}</p>
-          <p>{t.tenantAck}: {item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : t.pending}</p>
-          {item.evidence?.length ? <div><strong>Evidence</strong><div className="handover-evidence-preview">{item.evidence.map((file) => (
-            <a key={file.id} href={file.url} target="_blank" rel="noreferrer">
-              {file.mime_type.startsWith('image/') ? <img src={file.url} alt={file.original_name} loading="lazy" style={{ maxWidth: 120, maxHeight: 100, objectFit: 'cover', display: 'block' }} /> : file.original_name}
-            </a>
-          ))}</div></div> : <p className="muted">{t.noEvidence}</p>}
+          <p>{t.managerAck}: {item.manager_signed_at ? dateLabel(item.manager_signed_at) : t.pending}</p>
+          <p>{t.tenantAck}: {item.tenant_signed_at ? dateLabel(item.tenant_signed_at) : t.pending}</p>
+          {item.evidence?.length ? (
+            <div style={{ marginTop: 12 }}>
+              <strong>{t.evidence}</strong>
+              <div className="handover-evidence-preview">
+                {item.evidence.map((file) => {
+                  const caption = String(file.caption || '');
+                  const isOriginal = caption === 'HANDOVER_DOCUMENT:ORIGINAL';
+                  const isSigned = caption === 'HANDOVER_DOCUMENT:SIGNED';
+                  const isEdited = caption.startsWith('HANDOVER_DOCUMENT:EDITED:');
+                  const isDocument = isOriginal || isSigned || isEdited;
+                  const label = isOriginal ? t.draftDocument : isSigned ? t.signedDocument
+                    : isEdited ? `${t.editedDocument} ${caption.split(':').pop()}` : file.original_name;
+                  return (
+                    <a key={file.id} href={file.url} target="_blank" rel="noreferrer" style={{ display: 'inline-block', margin: '6px 10px 6px 0' }}>
+                      {file.mime_type.startsWith('image/') && !isDocument
+                        ? <img src={file.url} alt={file.original_name} loading="lazy" style={{ maxWidth: 120, maxHeight: 100, objectFit: 'cover', display: 'block' }} />
+                        : label}
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          ) : <p className="muted">{t.noEvidence}</p>}
+          {item.manager_signed_at && !item.tenant_signed_at && item.status === 'Draft' ? (
+            <HandoverSignaturePad
+              requestJson={tenantRequest}
+              endpoint={`/api/handovers/tenant/${encodeURIComponent(unitNumber)}/${encodeURIComponent(item.id)}/signing/tenant`}
+              headers={{ Authorization: `Bearer ${token}` }}
+              signerType="tenant"
+              label="Review the generated PDF above, then sign the property handover"
+              onCompleted={async (result) => { setNotice(result.signedDocumentReady ? 'Your signature is recorded. The signed handover PDF is now archived.' : 'Your signature is recorded. Management can retry final PDF generation from the handover record.'); await load(); }}
+            />
+          ) : null}
           {item.status === 'Completed' && !item.tenant_acknowledged_at ? <button type="button" className="primary-btn" disabled={busy} onClick={() => void acknowledge(item)}>{t.acknowledge}</button> : null}
         </article>
       )) : <p className="muted">{t.noneHandover}</p>}
