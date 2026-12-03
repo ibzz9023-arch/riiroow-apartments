@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import HandoverSignaturePad from './HandoverSignaturePad.jsx';
 
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
 const copy = {
@@ -120,8 +121,18 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
           <p>{t.keys}: {Array.isArray(item.keys_and_access_items) ? item.keys_and_access_items.map((entry) => [entry.item, entry.quantity].filter(Boolean).join(' — ')).filter(Boolean).join(', ') || '—' : '—'}</p>
           <p>{t.water}: {item.meter_readings?.water ?? '—'} · {t.electricity}: {item.meter_readings?.electricity ?? '—'}</p>
           <p>{t.notes}: {item.notes || '—'}</p>
-          <p>{t.managerAck}: {item.manager_acknowledged_at ? dateLabel(item.manager_acknowledged_at) : t.pending}</p>
-          <p>{t.tenantAck}: {item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : t.pending}</p>
+          <p>{t.managerAck}: {item.manager_signed_at ? dateLabel(item.manager_signed_at) : t.pending}</p>
+          <p>{t.tenantAck}: {item.tenant_signed_at ? dateLabel(item.tenant_signed_at) : t.pending}</p>
+          {item.manager_signed_at && !item.tenant_signed_at && item.status === 'Draft' ? (
+            <HandoverSignaturePad
+              requestJson={tenantRequest}
+              endpoint={`/api/handovers/tenant/${encodeURIComponent(unitNumber)}/${encodeURIComponent(item.id)}/signing/tenant`}
+              headers={{ Authorization: `Bearer ${token}` }}
+              signerType="tenant"
+              label="Review and sign property handover"
+              onCompleted={async (result) => { setNotice(result.signedDocumentReady ? 'Your signature is recorded. The signed handover PDF is now archived.' : 'Your signature is recorded. Management will complete the signed PDF archive.'); await load(); }}
+            />
+          ) : null}
           {item.evidence?.length ? <div><strong>Evidence</strong><div className="handover-evidence-preview">{item.evidence.map((file) => (
             <a key={file.id} href={file.url} target="_blank" rel="noreferrer">
               {file.mime_type.startsWith('image/') ? <img src={file.url} alt={file.original_name} loading="lazy" style={{ maxWidth: 120, maxHeight: 100, objectFit: 'cover', display: 'block' }} /> : file.original_name}
