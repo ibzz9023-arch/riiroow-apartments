@@ -522,6 +522,29 @@ export const createHandoverRouter = ({
     }
   });
 
+  router.delete('/:handoverId/documents/:documentId', staff, async (req, res) => {
+    try {
+      if (!UUID.test(String(req.params.handoverId || '')) || !UUID.test(String(req.params.documentId || ''))) throw fail('Invalid handover document reference.');
+      const propertyId = await propertyIdFor(client);
+      const { data: handover, error: handoverError } = await client.from('property_handovers').select('id').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
+      if (handoverError) throw handoverError;
+      if (!handover) return res.status(404).json({ error: 'Handover not found.' });
+      const { data: document, error: documentError } = await client.from('property_handover_evidence').select('id, storage_path, caption').eq('id', req.params.documentId).eq('property_id', propertyId).eq('handover_id', handover.id).like('caption', 'HANDOVER_DOCUMENT:%').maybeSingle();
+      if (documentError) throw documentError;
+      if (!document) return res.status(404).json({ error: 'Handover PDF not found.' });
+      if (document.caption === 'HANDOVER_DOCUMENT:SIGNED') throw fail('The final signed handover PDF is protected. Use the formal correction process instead.', 409);
+      const { error: deleteRowError } = await client.from('property_handover_evidence').delete().eq('id', document.id).eq('property_id', propertyId).eq('handover_id', handover.id);
+      if (deleteRowError) throw deleteRowError;
+      if (document.storage_path) {
+        const { error: storageError } = await client.storage.from(BUCKET).remove([document.storage_path]);
+        if (storageError) console.error('Deleted handover PDF storage cleanup failed:', storageError.message);
+      }
+      return res.json({ success: true, deletedDocumentId: document.id });
+    } catch (error) {
+      console.error('Handover PDF delete failed:', error?.message || error);
+      return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete handover PDF.' });
+    }
+  });
   router.post('/:handoverId/documents', staff, parseEvidenceUpload, async (req, res) => {
     let storagePath = '';
     try {
