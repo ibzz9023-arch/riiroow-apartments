@@ -288,3 +288,27 @@ test('staff can edit all tenant history fields and delete the entry with its cor
     assert.equal(client.rows.leases.length, 1);
   });
 });
+
+
+test('changing a tenant history entry tenant clears its previous tenant lease link', async (t) => {
+  const otherTenantId = '88888888-8888-8888-8888-888888888888';
+  const client = createMockClient({
+    tenants: [
+      { id: TENANT_ID, property_id: PROPERTY_ID, name: 'Tenant One', unit_number: 101 },
+      { id: otherTenantId, property_id: PROPERTY_ID, name: 'Tenant Two', unit_number: 102 },
+    ],
+    tenant_history_entries: [{ id: ENTRY_ID, property_id: PROPERTY_ID, tenant_id: TENANT_ID, lease_id: LEASE_ID,
+      entry_type: 'Communication', event_date: '2026-11-30', summary: 'Old summary', details: '',
+      resolution_status: 'Open', resolution_notes: '', source_reference: '' }],
+  });
+  await withServer(t, makeApp(client), async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/tenant-history/${ENTRY_ID}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tenantId: otherTenantId }),
+    });
+    assert.equal(response.status, 200);
+    const updated = await response.json();
+    assert.equal(updated.tenant_id, otherTenantId);
+    assert.equal(updated.lease_id, null);
+  });
+});
