@@ -136,7 +136,7 @@ export default function PropertyOperations({ requestJson }) {
       setSelectedHandover(saved.id);
       setEditingHandoverId('');
       setHandoverForm(emptyHandover);
-      setNotice(editingHandoverId ? 'Handover draft updated.' : 'Handover draft saved. Upload evidence and complete it after review.');
+      setNotice(editingHandoverId ? 'Handover record updated.' : 'Handover draft saved. Upload evidence and complete it after review.');
       await load();
     } catch (saveError) { setError(saveError.message || 'Unable to save handover.'); }
     finally { setBusy(false); }
