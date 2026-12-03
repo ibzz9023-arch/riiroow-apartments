@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { DOCUMENT_TEMPLATES } from '../../shared/documentTemplates.js';
+import { DOCUMENT_TEMPLATES } from './documentTemplates.js';
 
 export default function DocumentTemplateStudio({ requestJson, role, onGenerated }) {
   const [language, setLanguage] = useState('en');
