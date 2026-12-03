@@ -101,7 +101,7 @@ export default function DocumentTemplateStudio({ requestJson, role, onGenerated 
         </label>
         <label className="document-template-wide">
           {language === 'so' ? 'Ka soo qaado diiwaanka kiraystaha (ikhtiyaari)' : 'Prefill from an existing tenant record (optional)'}
-          <select value={selectedTenantId} onChange={(event) => setSelectedTenantId(event.target.value)}>
+          <select value={selectedTenantId} onChange={(event) => { const id = event.target.value; setSelectedTenantId(id); const tenant = tenantContext.tenants.find((item) => item.id === id); const unit = tenantContext.units.find((item) => String(item.unit_number) === String(tenant?.unit_number)); setSelectedUnitId(unit?.id || ''); }}>
             <option value="">{language === 'so' ? 'Ha dooran kirayste' : 'Do not select a tenant'}</option>
             {tenantContext.tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name} · Unit {tenant.unit_number || '—'}</option>)}
           </select>
