@@ -53,6 +53,7 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [previewDocument, setPreviewDocument] = useState(null);
   const requestRef = useRef(requestJson);
   useEffect(() => { requestRef.current = requestJson; }, [requestJson]);
 
@@ -138,11 +139,22 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
                   const isDocument = isOriginal || isSigned || isEdited;
                   const label = isOriginal ? t.draftDocument : isSigned ? t.signedDocument
                     : isEdited ? `${t.editedDocument} ${caption.split(':').pop()}` : file.original_name;
-                  return (
+                  return isDocument ? (
+                    <div key={file.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '8px 0' }}>
+                      <span>{label}</span>
+                      <button type="button" className="small-btn" onClick={() => setPreviewDocument({ id: file.id, url: file.url, label })}>Preview in browser</button>
+                      <a href={file.url} target="_blank" rel="noreferrer">Open PDF separately</a>
+                      {previewDocument?.id === file.id ? <div style={{ flexBasis: '100%', marginTop: 8 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                          <strong>{label}</strong>
+                          <button type="button" className="small-btn" onClick={() => setPreviewDocument(null)}>Close preview</button>
+                        </div>
+                        <iframe title={label} src={file.url} style={{ width: '100%', height: 'min(75vh, 900px)', border: '1px solid var(--border-color, #ddd)', borderRadius: 8, background: '#fff' }} />
+                      </div> : null}
+                    </div>
+                  ) : (
                     <a key={file.id} href={file.url} target="_blank" rel="noreferrer" style={{ display: 'inline-block', margin: '6px 10px 6px 0' }}>
-                      {file.mime_type.startsWith('image/') && !isDocument
-                        ? <img src={file.url} alt={file.original_name} loading="lazy" style={{ maxWidth: 120, maxHeight: 100, objectFit: 'cover', display: 'block' }} />
-                        : label}
+                      <img src={file.url} alt={file.original_name} loading="lazy" style={{ maxWidth: 120, maxHeight: 100, objectFit: 'cover', display: 'block' }} />
                     </a>
                   );
                 })}
