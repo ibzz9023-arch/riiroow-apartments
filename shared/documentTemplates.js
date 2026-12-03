@@ -24,7 +24,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_4",
         "labelEn": "National ID / passport number",
-        "labelSo": "National Aqoonsi / aqoonsi lambar"
+        "labelSo": "Lambarka aqoonsiga qaranka / baasaboorka"
       },
       {
         "id": "field_5",
@@ -34,17 +34,17 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_6",
         "labelEn": "Employment / occupation",
-        "labelSo": "Shaqo / xirfad"
+        "labelSo": "Shaqada / xirfadda"
       },
       {
         "id": "field_7",
         "labelEn": "Employer / business",
-        "labelSo": "Loo shaqeeye / ganacsi"
+        "labelSo": "Loo-shaqeeyaha / ganacsiga"
       },
       {
         "id": "field_8",
         "labelEn": "Number of occupants",
-        "labelSo": "Lambar of occupants"
+        "labelSo": "Tirada dadka degaya"
       },
       {
         "id": "field_9",
@@ -59,7 +59,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_11",
         "labelEn": "Emergency contact name and phone",
-        "labelSo": "Magaca iyo telefoonka xiriirka degdegga ah"
+        "labelSo": "Magaca iyo lambarka telefoonka xiriirka degdegga ah"
       },
       {
         "id": "field_12",
@@ -93,22 +93,22 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "ID document type",
-        "labelSo": "Aqoonsi dukumenti nooc"
+        "labelSo": "Nooca dukumentiga aqoonsiga"
       },
       {
         "id": "field_4",
         "labelEn": "ID document number (masked)",
-        "labelSo": "Aqoonsi dukumenti lambar (masked)"
+        "labelSo": "Lambarka dukumentiga aqoonsiga (qayb ahaan la qariyay)"
       },
       {
         "id": "field_5",
         "labelEn": "Issuing country",
-        "labelSo": "Bixinta dal"
+        "labelSo": "Dalka bixiyay"
       },
       {
         "id": "field_6",
         "labelEn": "Expiry date",
-        "labelSo": "Dhicitaanka taariikh"
+        "labelSo": "Taariikhda uu dhacayo"
       },
       {
         "id": "field_7",
@@ -157,22 +157,22 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_4",
         "labelEn": "Guarantor ID number (masked)",
-        "labelSo": "Dammaanad-qaade Aqoonsi lambar (masked)"
+        "labelSo": "Lambarka aqoonsiga dammaanad-qaadaha (qayb ahaan la qariyay)"
       },
       {
         "id": "field_5",
         "labelEn": "Guarantor phone",
-        "labelSo": "Dammaanad-qaade telefoon"
+        "labelSo": "Telefoonka dammaanad-qaadaha"
       },
       {
         "id": "field_6",
         "labelEn": "Guarantor address",
-        "labelSo": "Dammaanad-qaade cinwaan"
+        "labelSo": "Cinwaanka dammaanad-qaadaha"
       },
       {
         "id": "field_7",
         "labelEn": "Guaranteed obligations",
-        "labelSo": "Guaranteed obligations"
+        "labelSo": "Waajibaadka la dammaanad qaaday"
       },
       {
         "id": "field_8",
@@ -206,7 +206,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Existing lease reference",
-        "labelSo": "Jira kiro tixraac"
+        "labelSo": "Tixraaca heshiiska kirada ee jira"
       },
       {
         "id": "field_4",
@@ -231,7 +231,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_8",
         "labelEn": "Updated terms",
-        "labelSo": "La cusboonaysiiyay shuruudo"
+        "labelSo": "Shuruudaha la cusboonaysiiyay"
       },
       {
         "id": "field_9",
@@ -260,27 +260,27 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Original lease reference",
-        "labelSo": "Asalka kiro tixraac"
+        "labelSo": "Tixraaca heshiiska kirada asalka ah"
       },
       {
         "id": "field_4",
         "labelEn": "Amendment effective date",
-        "labelSo": "Amendment effective taariikh"
+        "labelSo": "Taariikhda wax-ka-beddelku dhaqan-galayo"
       },
       {
         "id": "field_5",
         "labelEn": "Clause(s) being changed",
-        "labelSo": "Qodob(s) ah la beddelayo"
+        "labelSo": "Qodobka / qodobbada la beddelayo"
       },
       {
         "id": "field_6",
         "labelEn": "Replacement wording",
-        "labelSo": "Beddel qoraal"
+        "labelSo": "Qoraalka beddelka ah"
       },
       {
         "id": "field_7",
         "labelEn": "All other terms remain unchanged",
-        "labelSo": "Dhammaan kale shuruudo sii isbeddelin"
+        "labelSo": "Dhammaan shuruudaha kale sidii hore ayay ahaanayaan"
       },
       {
         "id": "field_8",
@@ -309,32 +309,32 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Information collected",
-        "labelSo": "Xog la ururiyo"
+        "labelSo": "Xogta la ururiyo"
       },
       {
         "id": "field_4",
         "labelEn": "Purpose of use",
-        "labelSo": "Ujeeddo of isticmaal"
+        "labelSo": "Ujeeddada isticmaalka"
       },
       {
         "id": "field_5",
         "labelEn": "Storage and access arrangements",
-        "labelSo": "Kayd and gelitaan habraacyo"
+        "labelSo": "Habka kaydinta iyo gelitaanka xogta"
       },
       {
         "id": "field_6",
         "labelEn": "Retention period",
-        "labelSo": "Hayn muddo"
+        "labelSo": "Muddada xogta la haynayo"
       },
       {
         "id": "field_7",
         "labelEn": "Tenant rights / contact",
-        "labelSo": "Kirayste xuquuq / xiriir"
+        "labelSo": "Xuquuqda kiraystaha / xiriirka"
       },
       {
         "id": "field_8",
         "labelEn": "Consent decision",
-        "labelSo": "Oggolaansho go'aan"
+        "labelSo": "Go'aanka oggolaanshaha"
       },
       {
         "id": "field_9",
@@ -378,52 +378,52 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_6",
         "labelEn": "Living room condition",
-        "labelSo": "Fadhi qol xaalad"
+        "labelSo": "Xaaladda qolka fadhiga"
       },
       {
         "id": "field_7",
         "labelEn": "Bedrooms condition",
-        "labelSo": "Qolal-jiif xaalad"
+        "labelSo": "Xaaladda qolalka jiifka"
       },
       {
         "id": "field_8",
         "labelEn": "Kitchen condition",
-        "labelSo": "Jikada xaalad"
+        "labelSo": "Xaaladda jikada"
       },
       {
         "id": "field_9",
         "labelEn": "Bathroom condition",
-        "labelSo": "Musqusha xaalad"
+        "labelSo": "Xaaladda musqusha"
       },
       {
         "id": "field_10",
         "labelEn": "Doors and windows",
-        "labelSo": "Albaabbo and daaqado"
+        "labelSo": "Albaabbada iyo daaqadaha"
       },
       {
         "id": "field_11",
         "labelEn": "Electrical fixtures",
-        "labelSo": "Koronto qalab"
+        "labelSo": "Qalabka korontada"
       },
       {
         "id": "field_12",
         "labelEn": "Plumbing",
-        "labelSo": "Tuubooyin"
+        "labelSo": "Tuubooyinka biyaha"
       },
       {
         "id": "field_13",
         "labelEn": "Walls and flooring",
-        "labelSo": "Darbiyo and sagxad"
+        "labelSo": "Darbiyada iyo sagxadda"
       },
       {
         "id": "field_14",
         "labelEn": "Safety issues",
-        "labelSo": "Badbaado dhibaatooyin"
+        "labelSo": "Arrimaha badbaadada"
       },
       {
         "id": "field_15",
         "labelEn": "Required actions",
-        "labelSo": "Loo baahan yahay tallaabooyin"
+        "labelSo": "Tallaabooyinka loo baahan yahay"
       },
       {
         "id": "field_16",
@@ -452,27 +452,27 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Inventory date",
-        "labelSo": "Liis taariikh"
+        "labelSo": "Taariikhda diiwaangelinta alaabta"
       },
       {
         "id": "field_4",
         "labelEn": "Item and description",
-        "labelSo": "Shay and sharaxaad"
+        "labelSo": "Shayga iyo sharaxaaddiisa"
       },
       {
         "id": "field_5",
         "labelEn": "Quantity",
-        "labelSo": "Tiro"
+        "labelSo": "Tirada"
       },
       {
         "id": "field_6",
         "labelEn": "Condition at handover",
-        "labelSo": "Xaalad at wareejin"
+        "labelSo": "Xaaladda marka la wareejinayo"
       },
       {
         "id": "field_7",
         "labelEn": "Serial number / identifier",
-        "labelSo": "Taxane lambar / aqoonsi"
+        "labelSo": "Lambarka taxanaha / aqoonsiga"
       },
       {
         "id": "field_8",
@@ -506,27 +506,27 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_4",
         "labelEn": "Front door keys issued",
-        "labelSo": "Front door furayaal la soo saaray"
+        "labelSo": "Furayaasha albaabka hore ee la bixiyay"
       },
       {
         "id": "field_5",
         "labelEn": "Access cards / tags issued",
-        "labelSo": "Gelitaan kaarar / summado la soo saaray"
+        "labelSo": "Kaadhadhka / summadaha gelitaanka ee la bixiyay"
       },
       {
         "id": "field_6",
         "labelEn": "Other keys or devices",
-        "labelSo": "Kale furayaal or qalab"
+        "labelSo": "Furayaal ama qalab kale"
       },
       {
         "id": "field_7",
         "labelEn": "Condition / identifiers",
-        "labelSo": "Xaalad / aqoonsiyo"
+        "labelSo": "Xaaladda / aqoonsiyada"
       },
       {
         "id": "field_8",
         "labelEn": "Received by",
-        "labelSo": "La helay uu diyaariyay"
+        "labelSo": "Waxaa la wareegay"
       },
       {
         "id": "field_9",
@@ -555,7 +555,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Assessment date",
-        "labelSo": "Qiimayn taariikh"
+        "labelSo": "Taariikhda qiimaynta"
       },
       {
         "id": "field_4",
@@ -565,32 +565,32 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_5",
         "labelEn": "Location in unit",
-        "labelSo": "Goob in guri"
+        "labelSo": "Goobta guriga dhexdiisa"
       },
       {
         "id": "field_6",
         "labelEn": "Photographic evidence reference",
-        "labelSo": "Sawir caddeyn tixraac"
+        "labelSo": "Tixraaca caddeynta sawirrada"
       },
       {
         "id": "field_7",
         "labelEn": "Estimated repair cost (USD)",
-        "labelSo": "Qiyaas dayactir kharash (USD)"
+        "labelSo": "Qiyaasta kharashka dayactirka (USD)"
       },
       {
         "id": "field_8",
         "labelEn": "Responsibility assessment",
-        "labelSo": "Mas'uuliyad qiimayn"
+        "labelSo": "Qiimaynta mas'uuliyadda"
       },
       {
         "id": "field_9",
         "labelEn": "Recommended action",
-        "labelSo": "Lagu taliyay tallaabo"
+        "labelSo": "Tallaabada lagu taliyay"
       },
       {
         "id": "field_10",
         "labelEn": "Assessed by",
-        "labelSo": "Assessed uu diyaariyay"
+        "labelSo": "Waxaa qiimeeyay"
       }
     ]
   },
@@ -624,27 +624,27 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_5",
         "labelEn": "Keys returned",
-        "labelSo": "Furayaal la soo celiyay"
+        "labelSo": "Furayaasha la soo celiyay"
       },
       {
         "id": "field_6",
         "labelEn": "Utilities / access items returned",
-        "labelSo": "Adeegyo / gelitaan items la soo celiyay"
+        "labelSo": "Qalabka adeegyada / gelitaanka ee la soo celiyay"
       },
       {
         "id": "field_7",
         "labelEn": "Property condition summary",
-        "labelSo": "Property xaalad soo koobid"
+        "labelSo": "Soo koobidda xaaladda hantida"
       },
       {
         "id": "field_8",
         "labelEn": "Outstanding issues",
-        "labelSo": "Lagu leeyahay dhibaatooyin"
+        "labelSo": "Arrimaha weli taagan"
       },
       {
         "id": "field_9",
         "labelEn": "Final meter readings",
-        "labelSo": "Ugu dambayn mitir akhris"
+        "labelSo": "Akhriska ugu dambeeya ee mitirrada"
       },
       {
         "id": "field_10",
@@ -673,12 +673,12 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Lease reference",
-        "labelSo": "Kiro tixraac"
+        "labelSo": "Tixraaca heshiiska kirada"
       },
       {
         "id": "field_4",
         "labelEn": "Deposit received (USD)",
-        "labelSo": "Dammaanad la qabtay (USD)"
+        "labelSo": "Dammaanadda la qabtay (USD)"
       },
       {
         "id": "field_5",
@@ -688,7 +688,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_6",
         "labelEn": "Deduction explanations",
-        "labelSo": "Deduction sharraxaad"
+        "labelSo": "Sharaxaadda lacagaha laga jaray"
       },
       {
         "id": "field_7",
@@ -698,7 +698,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_8",
         "labelEn": "Settlement date",
-        "labelSo": "Xisaab-xir taariikh"
+        "labelSo": "Taariikhda xisaab-xirka"
       },
       {
         "id": "field_9",
@@ -732,22 +732,22 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_4",
         "labelEn": "Period covered",
-        "labelSo": "Muddada ay khusayso"
+        "labelSo": "Muddada ay warbixintu khusayso"
       },
       {
         "id": "field_5",
         "labelEn": "Outstanding rent (USD)",
-        "labelSo": "Lagu leeyahay kiro (USD)"
+        "labelSo": "Kirada weli lagu leeyahay (USD)"
       },
       {
         "id": "field_6",
         "labelEn": "Other outstanding charges (USD)",
-        "labelSo": "Kale lagu leeyahay lacago (USD)"
+        "labelSo": "Kharashaadka kale ee weli lagu leeyahay (USD)"
       },
       {
         "id": "field_7",
         "labelEn": "Payments credited (USD)",
-        "labelSo": "Bixinno lagu daray (USD)"
+        "labelSo": "Lacagaha la bixiyay ee lagu daray (USD)"
       },
       {
         "id": "field_8",
@@ -757,7 +757,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_9",
         "labelEn": "Due date",
-        "labelSo": "Lagu leeyahay taariikh"
+        "labelSo": "Taariikhda bixinta"
       },
       {
         "id": "field_10",
@@ -796,17 +796,17 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_5",
         "labelEn": "Reason / period",
-        "labelSo": "Reason / muddo"
+        "labelSo": "Sababta / muddada"
       },
       {
         "id": "field_6",
         "labelEn": "Payment deadline",
-        "labelSo": "Payment waqti kama dambays"
+        "labelSo": "Waqtiga kama dambaysta ah ee bixinta"
       },
       {
         "id": "field_7",
         "labelEn": "Payment instructions",
-        "labelSo": "Payment tilmaamo"
+        "labelSo": "Tilmaamaha bixinta"
       },
       {
         "id": "field_8",
@@ -816,7 +816,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_9",
         "labelEn": "Additional notice",
-        "labelSo": "Dheeraad ogeysiis"
+        "labelSo": "Ogeysiis dheeraad ah"
       }
     ]
   },
@@ -830,22 +830,22 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_1",
         "labelEn": "Voucher number",
-        "labelSo": "Foom-bixin lambar"
+        "labelSo": "Lambarka foojarka"
       },
       {
         "id": "field_2",
         "labelEn": "Payee / supplier",
-        "labelSo": "Qaataha / alaab-qeybiye"
+        "labelSo": "Qofka lacagta qaadanaya / alaab-qeybiyaha"
       },
       {
         "id": "field_3",
         "labelEn": "Expense description",
-        "labelSo": "Kharash sharaxaad"
+        "labelSo": "Sharaxaadda kharashka"
       },
       {
         "id": "field_4",
         "labelEn": "Amount (USD)",
-        "labelSo": "Amount (USD)"
+        "labelSo": "Qaddarka (USD)"
       },
       {
         "id": "field_5",
@@ -870,7 +870,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_9",
         "labelEn": "Recorded by",
-        "labelSo": "Recorded uu diyaariyay"
+        "labelSo": "Waxaa diiwaangeliyay"
       }
     ]
   },
@@ -894,7 +894,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Other income (USD)",
-        "labelSo": "Kale dakhli (USD)"
+        "labelSo": "Dakhliga kale (USD)"
       },
       {
         "id": "field_4",
@@ -909,7 +909,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_6",
         "labelEn": "Outstanding rent (USD)",
-        "labelSo": "Lagu leeyahay kiro (USD)"
+        "labelSo": "Kirada weli lagu leeyahay (USD)"
       },
       {
         "id": "field_7",
@@ -948,27 +948,27 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_4",
         "labelEn": "Opening balance (USD)",
-        "labelSo": "Bilow hadhaa (USD)"
+        "labelSo": "Hadhaaga bilowga (USD)"
       },
       {
         "id": "field_5",
         "labelEn": "Rent charges (USD)",
-        "labelSo": "Kiro lacago (USD)"
+        "labelSo": "Lacagaha kirada (USD)"
       },
       {
         "id": "field_6",
         "labelEn": "Payments received (USD)",
-        "labelSo": "Bixinno la helay (USD)"
+        "labelSo": "Lacagaha la qabtay (USD)"
       },
       {
         "id": "field_7",
         "labelEn": "Adjustments (USD)",
-        "labelSo": "Sixitaanno (USD)"
+        "labelSo": "Sixitaannada (USD)"
       },
       {
         "id": "field_8",
         "labelEn": "Closing balance (USD)",
-        "labelSo": "Xiritaan hadhaa (USD)"
+        "labelSo": "Hadhaaga xiritaanka (USD)"
       },
       {
         "id": "field_9",
@@ -987,7 +987,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_1",
         "labelEn": "Reported by",
-        "labelSo": "La soo sheegay uu diyaariyay"
+        "labelSo": "Waxaa soo sheegay"
       },
       {
         "id": "field_2",
@@ -997,7 +997,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Date reported",
-        "labelSo": "Taariikh la soo sheegay"
+        "labelSo": "Taariikhda la soo sheegay"
       },
       {
         "id": "field_4",
@@ -1012,22 +1012,22 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_6",
         "labelEn": "Urgency / priority",
-        "labelSo": "Degdegsiimo / mudnaan"
+        "labelSo": "Degdegga / mudnaanta"
       },
       {
         "id": "field_7",
         "labelEn": "Access availability",
-        "labelSo": "Gelitaan helitaan"
+        "labelSo": "Suurtagalnimada gelitaanka"
       },
       {
         "id": "field_8",
         "labelEn": "Preferred contact",
-        "labelSo": "La doorbidayo xiriir"
+        "labelSo": "Habka xiriirka la doorbidayo"
       },
       {
         "id": "field_9",
         "labelEn": "Photos / evidence reference",
-        "labelSo": "Sawirro / caddeyn tixraac"
+        "labelSo": "Tixraaca sawirrada / caddeynta"
       }
     ]
   },
@@ -1041,22 +1041,22 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_1",
         "labelEn": "Work order number",
-        "labelSo": "Shaqo amar lambar"
+        "labelSo": "Lambarka amarka shaqada"
       },
       {
         "id": "field_2",
         "labelEn": "Unit number / location",
-        "labelSo": "Guri lambar / goob"
+        "labelSo": "Lambarka guriga / goobta"
       },
       {
         "id": "field_3",
         "labelEn": "Issue description",
-        "labelSo": "Issue sharaxaad"
+        "labelSo": "Sharaxaadda dhibaatada"
       },
       {
         "id": "field_4",
         "labelEn": "Assigned technician / contractor",
-        "labelSo": "Loo xilsaaray farsamayaqaan / qandaraasle"
+        "labelSo": "Farsamayaqaanka / qandaraaslaha loo xilsaaray"
       },
       {
         "id": "field_5",
@@ -1071,17 +1071,17 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_7",
         "labelEn": "Authorized budget (USD)",
-        "labelSo": "Oggolaaday miisaaniyad (USD)"
+        "labelSo": "Miisaaniyadda la oggolaaday (USD)"
       },
       {
         "id": "field_8",
         "labelEn": "Scheduled date",
-        "labelSo": "Jadwalaysan taariikh"
+        "labelSo": "Taariikhda jadwalaysan"
       },
       {
         "id": "field_9",
         "labelEn": "Target completion date",
-        "labelSo": "Taariikhda la filayo dhammeystirka"
+        "labelSo": "Taariikhda la beegsanayo dhammeystirka"
       },
       {
         "id": "field_10",
@@ -1100,22 +1100,22 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_1",
         "labelEn": "Work order reference",
-        "labelSo": "Shaqo amar tixraac"
+        "labelSo": "Tixraaca amarka shaqada"
       },
       {
         "id": "field_2",
         "labelEn": "Unit number / location",
-        "labelSo": "Guri lambar / goob"
+        "labelSo": "Lambarka guriga / goobta"
       },
       {
         "id": "field_3",
         "labelEn": "Work completed",
-        "labelSo": "Shaqada la qabtay"
+        "labelSo": "Shaqada la dhammeystiray"
       },
       {
         "id": "field_4",
         "labelEn": "Materials used",
-        "labelSo": "Agab la isticmaalay"
+        "labelSo": "Agabka la isticmaalay"
       },
       {
         "id": "field_5",
@@ -1130,12 +1130,12 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_7",
         "labelEn": "Final cost (USD)",
-        "labelSo": "Ugu dambayn kharash (USD)"
+        "labelSo": "Kharashka ugu dambeeya (USD)"
       },
       {
         "id": "field_8",
         "labelEn": "Outstanding work",
-        "labelSo": "Lagu leeyahay shaqo"
+        "labelSo": "Shaqada weli harsan"
       },
       {
         "id": "field_9",
@@ -1169,7 +1169,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Service date",
-        "labelSo": "Adeeg taariikh"
+        "labelSo": "Taariikhda adeegga"
       },
       {
         "id": "field_4",
@@ -1179,17 +1179,17 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_5",
         "labelEn": "Work performed",
-        "labelSo": "Shaqo la qabtay"
+        "labelSo": "Shaqada la qabtay"
       },
       {
         "id": "field_6",
         "labelEn": "Materials used",
-        "labelSo": "Agab la isticmaalay"
+        "labelSo": "Agabka la isticmaalay"
       },
       {
         "id": "field_7",
         "labelEn": "Issues found",
-        "labelSo": "Dhibaatooyin la helay"
+        "labelSo": "Dhibaatooyinka la helay"
       },
       {
         "id": "field_8",
@@ -1199,7 +1199,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_9",
         "labelEn": "Amount charged (USD)",
-        "labelSo": "Amount charged (USD)"
+        "labelSo": "Qaddarka la dalacay (USD)"
       },
       {
         "id": "field_10",
@@ -1223,12 +1223,12 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_2",
         "labelEn": "Location / unit",
-        "labelSo": "Goob / guri"
+        "labelSo": "Goobta / guriga"
       },
       {
         "id": "field_3",
         "labelEn": "Reported by",
-        "labelSo": "La soo sheegay uu diyaariyay"
+        "labelSo": "Waxaa soo sheegay"
       },
       {
         "id": "field_4",
@@ -1238,12 +1238,12 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_5",
         "labelEn": "Description of events",
-        "labelSo": "Sharaxaad of dhacdooyin"
+        "labelSo": "Sharaxaadda dhacdooyinka"
       },
       {
         "id": "field_6",
         "labelEn": "People affected",
-        "labelSo": "Dad saameeyay"
+        "labelSo": "Dadka ay saameysay"
       },
       {
         "id": "field_7",
@@ -1258,17 +1258,17 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_9",
         "labelEn": "Authorities / services contacted",
-        "labelSo": "Mas'uuliyiin / services lala xiriiray"
+        "labelSo": "Hay'adaha / adeegyada lala xiriiray"
       },
       {
         "id": "field_10",
         "labelEn": "Follow-up actions",
-        "labelSo": "Tallaabooyinka xiga"
+        "labelSo": "Tallaabooyinka dabagalka"
       },
       {
         "id": "field_11",
         "labelEn": "Report prepared by",
-        "labelSo": "Report diyaariyay uu diyaariyay"
+        "labelSo": "Warbixinta waxaa diyaariyay"
       }
     ]
   },
@@ -1292,27 +1292,27 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Building / unit",
-        "labelSo": "Dhisme / guri"
+        "labelSo": "Dhismaha / guriga"
       },
       {
         "id": "field_4",
         "labelEn": "Areas inspected",
-        "labelSo": "Goobo inspected"
+        "labelSo": "Goobaha la kormeeray"
       },
       {
         "id": "field_5",
         "labelEn": "Condition summary",
-        "labelSo": "Xaalad soo koobid"
+        "labelSo": "Soo koobidda xaaladda"
       },
       {
         "id": "field_6",
         "labelEn": "Safety observations",
-        "labelSo": "Badbaado indha-indhayn"
+        "labelSo": "Aragtiyada badbaadada"
       },
       {
         "id": "field_7",
         "labelEn": "Maintenance required",
-        "labelSo": "Maintenance loo baahan yahay"
+        "labelSo": "Dayactirka loo baahan yahay"
       },
       {
         "id": "field_8",
@@ -1322,7 +1322,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_9",
         "labelEn": "Recommended follow-up",
-        "labelSo": "Lagu taliyay follow-up"
+        "labelSo": "Dabagalka lagu taliyay"
       }
     ]
   },
@@ -1336,7 +1336,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_1",
         "labelEn": "Asset / system",
-        "labelSo": "Hanti / system"
+        "labelSo": "Hanti / nidaam"
       },
       {
         "id": "field_2",
@@ -1346,32 +1346,32 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_3",
         "labelEn": "Maintenance task",
-        "labelSo": "Maintenance hawl"
+        "labelSo": "Hawl dayactir"
       },
       {
         "id": "field_4",
         "labelEn": "Frequency",
-        "labelSo": "Soo noqnoqosho"
+        "labelSo": "Inta jeer ee la qabanayo"
       },
       {
         "id": "field_5",
         "labelEn": "Last service date",
-        "labelSo": "Ugu dambaysay adeeg taariikh"
+        "labelSo": "Taariikhda adeegii ugu dambeeyay"
       },
       {
         "id": "field_6",
         "labelEn": "Next due date",
-        "labelSo": "Xiga lagu leeyahay taariikh"
+        "labelSo": "Taariikhda xigta ee la qabanayo"
       },
       {
         "id": "field_7",
         "labelEn": "Assigned person / contractor",
-        "labelSo": "Loo xilsaaray qof / qandaraasle"
+        "labelSo": "Qofka / qandaraaslaha loo xilsaaray"
       },
       {
         "id": "field_8",
         "labelEn": "Estimated cost (USD)",
-        "labelSo": "Qiyaas kharash (USD)"
+        "labelSo": "Qiyaasta kharashka (USD)"
       },
       {
         "id": "field_9",
@@ -1395,7 +1395,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_2",
         "labelEn": "Registration / ID",
-        "labelSo": "Diiwaangelin / Aqoonsi"
+        "labelSo": "Diiwaangelin / aqoonsi"
       },
       {
         "id": "field_3",
@@ -1410,7 +1410,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_5",
         "labelEn": "Service location",
-        "labelSo": "Adeeg goob"
+        "labelSo": "Goobta adeegga"
       },
       {
         "id": "field_6",
@@ -1430,17 +1430,17 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_9",
         "labelEn": "Performance requirements",
-        "labelSo": "Waxqabad shuruudo"
+        "labelSo": "Shuruudaha waxqabadka"
       },
       {
         "id": "field_10",
         "labelEn": "Termination terms",
-        "labelSo": "Joojin shuruudo"
+        "labelSo": "Shuruudaha joojinta"
       },
       {
         "id": "field_11",
         "labelEn": "Authorized representative",
-        "labelSo": "Oggolaaday representative"
+        "labelSo": "Wakiilka la oggolaaday"
       }
     ]
   },
@@ -1459,42 +1459,42 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_2",
         "labelEn": "Quiet hours",
-        "labelSo": "Aamusnaan saacado"
+        "labelSo": "Saacadaha aamusnaanta"
       },
       {
         "id": "field_3",
         "labelEn": "Waste disposal rules",
-        "labelSo": "Qashin tuurid xeerar"
+        "labelSo": "Xeerarka qashinka"
       },
       {
         "id": "field_4",
         "labelEn": "Shared-area rules",
-        "labelSo": "Wadaag-aag xeerar"
+        "labelSo": "Xeerarka goobaha la wadaago"
       },
       {
         "id": "field_5",
         "labelEn": "Parking rules",
-        "labelSo": "Baarkin xeerar"
+        "labelSo": "Xeerarka baarkinka"
       },
       {
         "id": "field_6",
         "labelEn": "Visitor and security rules",
-        "labelSo": "Booqde and amniga xeerar"
+        "labelSo": "Xeerarka booqdayaasha iyo amniga"
       },
       {
         "id": "field_7",
         "labelEn": "Maintenance reporting process",
-        "labelSo": "Maintenance warbixin habraac"
+        "labelSo": "Habka soo sheegidda dayactirka"
       },
       {
         "id": "field_8",
         "labelEn": "Safety and emergency rules",
-        "labelSo": "Badbaado and gurmad xeerar"
+        "labelSo": "Xeerarka badbaadada iyo xaaladaha degdegga ah"
       },
       {
         "id": "field_9",
         "labelEn": "Additional rules",
-        "labelSo": "Dheeraad xeerar"
+        "labelSo": "Xeerar dheeraad ah"
       },
       {
         "id": "field_10",
@@ -1528,22 +1528,22 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_4",
         "labelEn": "Service / role",
-        "labelSo": "Adeeg / door"
+        "labelSo": "Adeegga / doorka"
       },
       {
         "id": "field_5",
         "labelEn": "Building manager contact",
-        "labelSo": "Dhisme maamule xiriir"
+        "labelSo": "Xiriirka maamulaha dhismaha"
       },
       {
         "id": "field_6",
         "labelEn": "Maintenance emergency contact",
-        "labelSo": "Maintenance gurmad xiriir"
+        "labelSo": "Xiriirka degdegga ah ee dayactirka"
       },
       {
         "id": "field_7",
         "labelEn": "Security contact",
-        "labelSo": "Amniga xiriir"
+        "labelSo": "Xiriirka amniga"
       },
       {
         "id": "field_8",
@@ -1567,17 +1567,17 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_2",
         "labelEn": "Person assigned",
-        "labelSo": "Qof loo xilsaaray"
+        "labelSo": "Qofka loo xilsaaray"
       },
       {
         "id": "field_3",
         "labelEn": "Access item type",
-        "labelSo": "Gelitaan shay nooc"
+        "labelSo": "Nooca qalabka gelitaanka"
       },
       {
         "id": "field_4",
         "labelEn": "Item identifier",
-        "labelSo": "Shay aqoonsi"
+        "labelSo": "Aqoonsiga shayga"
       },
       {
         "id": "field_5",
@@ -1597,7 +1597,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_8",
         "labelEn": "Authorized by",
-        "labelSo": "Oggolaaday uu diyaariyay"
+        "labelSo": "Waxaa oggolaaday"
       },
       {
         "id": "field_9",
@@ -1616,12 +1616,12 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_1",
         "labelEn": "Notice reference",
-        "labelSo": "Ogeysiis tixraac"
+        "labelSo": "Tixraaca ogeysiiska"
       },
       {
         "id": "field_2",
         "labelEn": "Recipient / unit",
-        "labelSo": "Qaataha / guri"
+        "labelSo": "Qofka loo diray / guriga"
       },
       {
         "id": "field_3",
@@ -1631,7 +1631,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_4",
         "labelEn": "Subject",
-        "labelSo": "Mawduuc"
+        "labelSo": "Mawduuca"
       },
       {
         "id": "field_5",
@@ -1656,7 +1656,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_9",
         "labelEn": "Issued by",
-        "labelSo": "La soo saaray uu diyaariyay"
+        "labelSo": "Waxaa soo saaray"
       }
     ]
   },
@@ -1675,37 +1675,37 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_2",
         "labelEn": "Occupancy summary",
-        "labelSo": "Deganaansho soo koobid"
+        "labelSo": "Soo koobidda deganaanshaha"
       },
       {
         "id": "field_3",
         "labelEn": "Lease activity",
-        "labelSo": "Kiro hawlgal"
+        "labelSo": "Hawlaha heshiisyada kirada"
       },
       {
         "id": "field_4",
         "labelEn": "Maintenance summary",
-        "labelSo": "Maintenance soo koobid"
+        "labelSo": "Soo koobidda dayactirka"
       },
       {
         "id": "field_5",
         "labelEn": "Inspection summary",
-        "labelSo": "Kormeer soo koobid"
+        "labelSo": "Soo koobidda kormeerka"
       },
       {
         "id": "field_6",
         "labelEn": "Handover activity",
-        "labelSo": "Wareejin hawlgal"
+        "labelSo": "Hawlaha wareejinta"
       },
       {
         "id": "field_7",
         "labelEn": "Operational issues",
-        "labelSo": "Hawlgal dhibaatooyin"
+        "labelSo": "Arrimaha hawlgalka"
       },
       {
         "id": "field_8",
         "labelEn": "Actions planned",
-        "labelSo": "Tallaabooyin la qorsheeyay"
+        "labelSo": "Tallaabooyinka la qorsheeyay"
       },
       {
         "id": "field_9",
@@ -1749,12 +1749,12 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_5",
         "labelEn": "Purchase / installation date",
-        "labelSo": "Iibsi / rakibid taariikh"
+        "labelSo": "Taariikhda iibka / rakibidda"
       },
       {
         "id": "field_6",
         "labelEn": "Acquisition cost (USD)",
-        "labelSo": "Helitaan kharash (USD)"
+        "labelSo": "Kharashka lagu helay (USD)"
       },
       {
         "id": "field_7",
@@ -1764,12 +1764,12 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_8",
         "labelEn": "Warranty / service details",
-        "labelSo": "Dammaanad / adeeg faahfaahin"
+        "labelSo": "Faahfaahinta dammaanadda / adeegga"
       },
       {
         "id": "field_9",
         "labelEn": "Assigned custodian",
-        "labelSo": "Loo xilsaaray mas'uulka"
+        "labelSo": "Mas'uulka loo xilsaaray"
       },
       {
         "id": "field_10",
@@ -1793,7 +1793,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_2",
         "labelEn": "Unit type",
-        "labelSo": "Guri nooc"
+        "labelSo": "Nooca guriga"
       },
       {
         "id": "field_3",
@@ -1813,17 +1813,17 @@ export const DOCUMENT_TEMPLATES = [
       {
         "id": "field_6",
         "labelEn": "Area / size",
-        "labelSo": "Aag / cabbir"
+        "labelSo": "Aagga / cabbirka"
       },
       {
         "id": "field_7",
         "labelEn": "Utility meter identifiers",
-        "labelSo": "Adeeg mitir aqoonsiyo"
+        "labelSo": "Aqoonsiyada mitirrada adeegyada"
       },
       {
         "id": "field_8",
         "labelEn": "Fixtures and installed equipment",
-        "labelSo": "Qalab and la rakibay qalab"
+        "labelSo": "Qalabka iyo agabka la rakibay"
       },
       {
         "id": "field_9",
