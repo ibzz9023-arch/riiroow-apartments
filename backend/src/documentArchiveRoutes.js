@@ -606,6 +606,26 @@ documentArchiveRouter.delete('/file/:source/:id', requireRoles('Admin'), async (
 });
 
 
+documentArchiveRouter.get('/template-context', async (req, res) => {
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const [{ data: tenants, error: tenantError }, { data: leases, error: leaseError }] = await Promise.all([
+      supabaseServiceRole.from('tenants').select('id, name, phone, email, unit_number, status')
+        .eq('property_id', propertyId).order('name').limit(2000),
+      supabaseServiceRole.from('leases').select('id, tenant_id, unit_number, start_date, end_date, status, monthly_rent')
+        .eq('property_id', propertyId).order('created_at', { ascending: false }).limit(3000),
+    ]);
+    if (tenantError) throw tenantError;
+    if (leaseError) throw leaseError;
+    return res.json({ tenants: tenants || [], leases: leases || [] });
+  } catch (error) {
+    console.error('Document template context failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to load tenant and lease details for document templates.' });
+  }
+});
+
 documentArchiveRouter.get('/templates', (req, res) => {
   const templates = DOCUMENT_TEMPLATES.filter((item) => !item.adminOnly || req.auth.role === item.adminOnly);
   return res.json({ templates });
