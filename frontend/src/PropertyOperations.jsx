@@ -172,6 +172,20 @@ export default function PropertyOperations({ requestJson }) {
     finally { setBusy(false); }
   };
 
+  const deleteHandoverDocument = async (item, label) => {
+    if (!selectedDocumentHandover) return;
+    if (!window.confirm('Permanently delete "' + label + '"? The handover record and any signatures will remain unchanged.')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await requestJson('/api/handovers/' + encodeURIComponent(selectedDocumentHandover) + '/documents/' + encodeURIComponent(item.id), { method: 'DELETE' });
+      if (previewDocument?.id === item.id) setPreviewDocument(null);
+      await loadDocuments(selectedDocumentHandover);
+      setNotice('Handover PDF deleted. The handover record remains intact.');
+    } catch (deleteError) {
+      setError(deleteError.message || 'Unable to delete handover PDF.');
+    } finally { setBusy(false); }
+  };
+
   const retrySignedHandoverPdf = async () => {
     if (!selectedDocumentHandover) return;
     setBusy(true); setError(''); setNotice('');
@@ -249,6 +263,16 @@ export default function PropertyOperations({ requestJson }) {
   };
 
   const deleteHandover = async (item) => {
+    const hasSignatures = Boolean(item.manager_signed_at || item.tenant_signed_at);
+    const confirmation = hasSignatures
+      ? 'This handover has a digital signature and is protected from full deletion. Delete only the generated draft/edited PDFs instead?'
+      : 'Permanently delete this entire handover record, its evidence, generated PDFs and stored files? This cannot be undone.';
+    if (!window.confirm(confirmation)) return;
+    if (hasSignatures) {
+      setSelectedDocumentHandover(item.id);
+      setNotice('Signed handovers are protected from full deletion. You can remove the original draft or edited PDFs from Saved PDF versions; the final signed PDF remains protected.');
+      return;
+    }
     setBusy(true); setError(''); setNotice('');
     try {
       await requestJson(`/api/handovers/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
@@ -383,7 +407,8 @@ export default function PropertyOperations({ requestJson }) {
           <div className="handover-evidence-list"><h4>Saved PDF versions</h4>
             {!selectedDocumentHandover ? <p className="muted">Choose a handover record to see its original and edited PDFs.</p> : documentsLoading ? <p>Loading documents…</p> : handoverDocuments.length ? handoverDocuments.map((item) => {
               const label = item.caption === "HANDOVER_DOCUMENT:ORIGINAL" ? "Original generated draft PDF" : item.caption === "HANDOVER_DOCUMENT:SIGNED" ? "Final signed handover PDF" : "Edited PDF — version " + String(item.caption || "").split(":").pop();
-              return <p key={item.id}><button type="button" className="small-btn" onClick={() => setPreviewDocument({ id: item.id, url: item.url, label })}>Preview in browser</button> <a href={item.url} target="_blank" rel="noreferrer">{label}</a> <span className="muted">({Math.ceil(item.file_size / 1024)} KB · {dateLabel(item.created_at)})</span></p>;
+              const protectedSignedPdf = item.caption === 'HANDOVER_DOCUMENT:SIGNED';
+              return <p key={item.id}><button type="button" className="small-btn" onClick={() => setPreviewDocument({ id: item.id, url: item.url, label })}>Preview in browser</button> <a href={item.url} target="_blank" rel="noreferrer">{label}</a> <span className="muted">({Math.ceil(item.file_size / 1024)} KB · {dateLabel(item.created_at)})</span> {protectedSignedPdf ? <span className="muted">· Protected</span> : <button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHandoverDocument(item, label)}>Delete PDF</button>}</p>;
             }) : <p className="muted">No PDF versions saved yet. Generate the original PDF to begin.</p>}
           </div>
           {previewDocument?.url ? <div className="handover-pdf-preview" style={{ marginTop: 16 }}>
