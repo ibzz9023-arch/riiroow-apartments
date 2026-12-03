@@ -257,11 +257,9 @@ export const createHandoverRouter = ({
         .select('id, storage_path').eq('property_id', propertyId).eq('handover_id', handover.id);
       if (evidenceError) throw evidenceError;
 
-      const storagePaths = (evidence || []).map((item) => item.storage_path).filter(Boolean);
-      if (storagePaths.length) {
-        const { error: storageError } = await client.storage.from(BUCKET).remove(storagePaths);
-        if (storageError) throw storageError;
-      }
+      // Remove database references first so a storage outage never leaves a live
+      // handover whose evidence has already been permanently removed. Storage cleanup
+      // is best-effort after the record and evidence rows are deleted.
       if ((evidence || []).length) {
         const { error } = await client.from('property_handover_evidence').delete()
           .eq('property_id', propertyId).eq('handover_id', handover.id);
@@ -270,6 +268,11 @@ export const createHandoverRouter = ({
       const { error: deleteError } = await client.from('property_handovers').delete()
         .eq('id', handover.id).eq('property_id', propertyId);
       if (deleteError) throw deleteError;
+      const storagePaths = (evidence || []).map((item) => item.storage_path).filter(Boolean);
+      if (storagePaths.length) {
+        const { error: storageError } = await client.storage.from(BUCKET).remove(storagePaths);
+        if (storageError) console.error('Deleted handover evidence storage cleanup failed:', storageError.message);
+      }
       return res.json({ success: true, deletedId: handover.id });
     } catch (error) {
       console.error('Handover delete failed:', error?.message || error);
@@ -744,26 +747,35 @@ export const createTenantHistoryRouter = ({
       if (!UUID.test(String(req.params.entryId || ''))) throw fail('Invalid tenant history reference.');
       const propertyId = await propertyIdFor(client);
       const body = req.body || {};
+      const { data: currentEntry, error: currentEntryError } = await client.from('tenant_history_entries')
+        .select('id, tenant_id, lease_id').eq('id', req.params.entryId).eq('property_id', propertyId).maybeSingle();
+      if (currentEntryError) throw currentEntryError;
+      if (!currentEntry) return res.status(404).json({ error: 'Tenant history entry not found.' });
       const updates = {};
+      let finalTenantId = currentEntry.tenant_id;
       if ('tenantId' in body) {
         if (!UUID.test(String(body.tenantId || ''))) throw fail('Choose a valid tenant.');
         const { data: tenant, error: tenantError } = await client.from('tenants').select('id')
           .eq('id', body.tenantId).eq('property_id', propertyId).maybeSingle();
         if (tenantError) throw tenantError;
         if (!tenant) throw fail('The selected tenant was not found.');
+        finalTenantId = tenant.id;
         updates.tenant_id = tenant.id;
       }
       if ('leaseId' in body) {
         if (body.leaseId === null || body.leaseId === '') updates.lease_id = null;
         else {
           if (!UUID.test(String(body.leaseId))) throw fail('Invalid lease reference.');
-          const tenantId = updates.tenant_id || body.tenantId;
           const { data: lease, error: leaseError } = await client.from('leases').select('id, tenant_id')
             .eq('id', body.leaseId).eq('property_id', propertyId).maybeSingle();
           if (leaseError) throw leaseError;
-          if (!lease || (tenantId && String(lease.tenant_id) !== String(tenantId))) throw fail('The selected lease does not belong to this tenant.');
+          if (!lease || String(lease.tenant_id) !== String(finalTenantId)) throw fail('The selected lease does not belong to this tenant.');
           updates.lease_id = lease.id;
         }
+      } else if ('tenantId' in body && String(finalTenantId) !== String(currentEntry.tenant_id)) {
+        // A lease belongs to one tenant. Clear the old lease when the tenant changes
+        // unless the request explicitly supplies a matching replacement lease.
+        updates.lease_id = null;
       }
       if ('entryType' in body) {
         const type = clean(body.entryType, 40);
