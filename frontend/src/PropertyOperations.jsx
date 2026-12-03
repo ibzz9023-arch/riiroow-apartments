@@ -363,7 +363,7 @@ export default function PropertyOperations({ requestJson }) {
           <div className="panel-header"><div><p className="eyebrow">Handover PDF</p><h3>Download, edit externally, and re-upload</h3><p>Generate the original PDF, edit it in Word, Excel, or another application, export it back to PDF, then upload the edited copy. Riiroow keeps every version separately; uploaded edits do not change the saved handover record.</p></div></div>
           <div className="form-grid">
             <label>Handover record<select value={selectedDocumentHandover} onChange={(e) => setSelectedDocumentHandover(e.target.value)}><option value="">Choose handover</option>{handovers.map((item) => <option key={item.id} value={item.id}>{unitName(item.unit_id)} — {item.handover_type} — {dateLabel(item.handover_date)} ({item.status})</option>)}</select></label>
-            <div className="form-actions"><button type="button" className="primary-btn" disabled={busy || !selectedDocumentHandover} onClick={() => void downloadHandoverPdf()}>Generate / download original PDF</button></div>
+            <div className="form-actions"><button type="button" className="primary-btn" disabled={busy || !selectedDocumentHandover} onClick={() => void downloadHandoverPdf()}>Generate / preview original PDF</button></div>
           </div>
           {(() => {
             const record = handovers.find((item) => String(item.id) === String(selectedDocumentHandover));
