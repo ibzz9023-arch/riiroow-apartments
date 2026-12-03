@@ -161,5 +161,60 @@ export const createHandoverSigningRouter = ({
     }
   });
 
+
+  // Retry final PDF generation when both signatures were safely saved but the
+  // first PDF upload failed. The original generated draft and signature assets
+  // remain untouched; each successful retry is archived as a new evidence row.
+  router.post('/:handoverId/signing/finalize', staff, async (req, res) => {
+    let signedPath = '';
+    try {
+      if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
+      const propertyId = await propertyIdFor(client);
+      const { data: handover, error: handoverError } = await client.from('property_handovers')
+        .select('*').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
+      if (handoverError) throw handoverError;
+      if (!handover) return res.status(404).json({ error: 'Handover not found.' });
+      if (!handover.manager_signed_at || !handover.manager_signature_path
+        || !handover.tenant_signed_at || !handover.tenant_signature_path) {
+        throw fail('Both the manager and tenant must sign before the final PDF can be generated.', 409);
+      }
+
+      const { data: existing, error: existingError } = await client.from('property_handover_evidence')
+        .select('id, handover_id, original_name, mime_type, file_size, caption, storage_path, created_at')
+        .eq('property_id', propertyId).eq('handover_id', handover.id)
+        .eq('caption', 'HANDOVER_DOCUMENT:SIGNED').maybeSingle();
+      if (existingError) throw existingError;
+      if (existing) {
+        const [document] = await signedEvidence(client, [existing]);
+        return res.json({ success: true, signedDocumentReady: true, alreadyArchived: true, document });
+      }
+
+      const [{ data: tenant, error: tenantError }, { data: unit, error: unitError }] = await Promise.all([
+        client.from('tenants').select('name').eq('id', handover.tenant_id).maybeSingle(),
+        client.from('units').select('unit_number').eq('id', handover.unit_id).maybeSingle(),
+      ]);
+      if (tenantError) throw tenantError;
+      if (unitError) throw unitError;
+      const signedPdf = await makeSignedPdf({ client, handover, tenantName: tenant?.name, unitNumber: unit?.unit_number });
+      signedPath = `${handover.id}/signed/${crypto.randomUUID()}.pdf`;
+      const { error: uploadError } = await client.storage.from(BUCKET).upload(signedPath, signedPdf, {
+        contentType: 'application/pdf', upsert: false,
+      });
+      if (uploadError) throw uploadError;
+      const { data: inserted, error: insertError } = await client.from('property_handover_evidence').insert([{
+        property_id: propertyId, handover_id: handover.id, storage_path: signedPath,
+        original_name: `Signed-Handover-${handover.handover_date}.pdf`, mime_type: 'application/pdf',
+        file_size: signedPdf.length, caption: 'HANDOVER_DOCUMENT:SIGNED', uploaded_by: req.auth.sub,
+      }]).select('id, handover_id, original_name, mime_type, file_size, caption, storage_path, created_at').single();
+      if (insertError) throw insertError;
+      signedPath = '';
+      const [document] = await signedEvidence(client, [inserted]);
+      return res.json({ success: true, signedDocumentReady: true, document });
+    } catch (error) {
+      if (signedPath) await client.storage.from(BUCKET).remove([signedPath]);
+      return sendError(res, error, 'Unable to generate the signed handover PDF.');
+    }
+  });
+
   return router;
 };
