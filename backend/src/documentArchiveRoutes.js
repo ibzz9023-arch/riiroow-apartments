@@ -655,6 +655,7 @@ documentArchiveRouter.post('/generate', express.json({ limit: '64kb' }), async (
     const emptyCount = values.filter((item) => !item.value).length;
     const title = language === 'so' ? template.titleSo : template.titleEn;
     const bilingualTitle = template.titleEn + ' / ' + template.titleSo;
+    const documentNumber = 'RII-DOC-' + new Date().toISOString().slice(0,10).replace(/-/g, '') + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
     const pdf = new PDFDocument({ size: 'A4', margin: 48, info: {
       Title: bilingualTitle, Author: 'Riiroow Apartments',
       Subject: 'Generated document draft - ' + template.id,
@@ -674,6 +675,7 @@ documentArchiveRouter.post('/generate', express.json({ limit: '64kb' }), async (
     );
     pdf.moveDown(1.2);
     pdf.fontSize(9).fillColor('#6b7280').text(
+      (language === 'so' ? 'Lambarka dukumentiga: ' : 'Document number: ') + documentNumber + '    ' +
       (language === 'so' ? 'Taariikhda diyaarinta: ' : 'Prepared: ') + new Date().toISOString().slice(0, 10),
       { align: 'right' }
     );
@@ -712,9 +714,9 @@ documentArchiveRouter.post('/generate', express.json({ limit: '64kb' }), async (
     const relatedTenantName = String(supplied.tenant_name || (tenantField ? supplied[tenantField.id] : '') || '').trim().slice(0,160);
     const { data: saved, error: insertError } = await supabaseServiceRole.from('property_documents').insert([{
       property_id: propertyId, document_group_id: groupId, version_number: 1,
-      title: title + ' · ' + new Date().toISOString().slice(0,10),
-      category: template.category, description: 'Generated ' + language.toUpperCase() + ' draft from template ' + template.id + '. ' + emptyCount + ' fields left blank.',
-      tags: ['generated-template', template.id, language, 'draft'],
+      title: title + ' · ' + documentNumber,
+      category: template.category, description: 'Generated ' + language.toUpperCase() + ' draft from template ' + template.id + '. Document number: ' + documentNumber + '. ' + emptyCount + ' fields left blank.',
+      tags: ['generated-template', template.id, language, 'draft', documentNumber],
       related_unit_number: relatedUnitNumber || null, related_tenant_name: relatedTenantName || null,
       original_name: originalName, storage_path: storagePath, mime_type: 'application/pdf',
       file_size: buffer.length, uploaded_by: req.auth.sub,
