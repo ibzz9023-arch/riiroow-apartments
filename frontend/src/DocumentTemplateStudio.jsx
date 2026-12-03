@@ -32,12 +32,14 @@ export default function DocumentTemplateStudio({ requestJson, role, onGenerated 
     const tenant = tenantContext.tenants.find((item) => item.id === selectedTenantId);
     const unit = tenantContext.units.find((item) => item.id === selectedUnitId)
       || (tenant ? tenantContext.units.find((item) => String(item.unit_number) === String(tenant.unit_number)) : null);
-    if (!tenant && !unit) return;
     const lease = tenant ? (tenantContext.leases.find((item) => item.tenant_id === tenant.id && item.status === 'active')
       || tenantContext.leases.find((item) => item.tenant_id === tenant.id)) : null;
     const next = {};
+    const autoFieldIds = [];
     for (const field of selected.fields) {
       const label = field.labelEn.toLowerCase();
+      const isAutoField = /^(tenant full name|tenant name|applicant full name|unit number( \/ location)?|phone number|email address|floor|bedrooms|bathrooms|unit type|existing lease reference|original lease reference|lease reference|renewal start date|monthly rent \(usd\))$/.test(label);
+      if (isAutoField) autoFieldIds.push(field.id);
       if (tenant && /^(tenant full name|tenant name|applicant full name)$/.test(label)) next[field.id] = tenant.name || '';
       else if (/^unit number( \/ location)?$/.test(label)) next[field.id] = tenant?.unit_number ?? lease?.unit_number ?? unit?.unit_number ?? '';
       else if (tenant && label === 'phone number') next[field.id] = tenant.phone || '';
@@ -50,7 +52,11 @@ export default function DocumentTemplateStudio({ requestJson, role, onGenerated 
       else if (label === 'renewal start date' && lease?.end_date) next[field.id] = lease.end_date;
       else if (label === 'monthly rent (usd)' && lease?.monthly_rent != null) next[field.id] = String(lease.monthly_rent);
     }
-    setFields((current) => ({ ...current, ...next }));
+    setFields((current) => {
+      const updated = { ...current };
+      for (const id of autoFieldIds) updated[id] = '';
+      return { ...updated, ...next };
+    });
   }, [selected, selectedTenantId, selectedUnitId, tenantContext]);
 
   const updateField = (id, value) => setFields((current) => ({ ...current, [id]: value }));
