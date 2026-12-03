@@ -182,6 +182,16 @@ export const createHandoverRouter = ({
         updates.keys_and_access_items = cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']);
       }
       if ('notes' in body) updates.notes = clean(body.notes, 5000);
+      if ('handoverType' in body) {
+        const handoverType = clean(body.handoverType, 20);
+        if (!HANDOVER_TYPES.includes(handoverType)) throw fail('Invalid handover type.');
+        updates.handover_type = handoverType;
+      }
+      if ('handoverDate' in body) {
+        const handoverDate = validDate(body.handoverDate);
+        if (!handoverDate) throw fail('Invalid handover date.');
+        updates.handover_date = handoverDate;
+      }
       if ('status' in body) {
         const status = clean(body.status, 20);
         if (!HANDOVER_STATUSES.includes(status)) throw fail('Invalid handover status.');
@@ -192,10 +202,10 @@ export const createHandoverRouter = ({
       updates.updated_by = req.auth.sub;
       updates.updated_at = new Date().toISOString();
       const { data, error } = await client.from('property_handovers').update(updates)
-        .eq('id', req.params.handoverId).eq('property_id', propertyId).eq('status', 'Draft')
+        .eq('id', req.params.handoverId).eq('property_id', propertyId)
         .select('*').maybeSingle();
       if (error) throw error;
-      if (!data) return res.status(409).json({ error: 'Only a draft handover can be changed. Create a new record for later corrections.' });
+      if (!data) return res.status(404).json({ error: 'Handover not found.' });
       return res.json(data);
     } catch (error) {
       console.error('Handover update failed:', error?.message || error);
@@ -203,6 +213,41 @@ export const createHandoverRouter = ({
     }
   });
 
+
+  router.delete('/:handoverId', staff, async (req, res) => {
+    try {
+      if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
+      const propertyId = await propertyIdFor(client);
+      const { data: handover, error: handoverError } = await client.from('property_handovers')
+        .select('id').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
+      if (handoverError) throw handoverError;
+      if (!handover) return res.status(404).json({ error: 'Handover not found.' });
+
+      const { data: evidence, error: evidenceError } = await client.from('property_handover_evidence')
+        .select('id, storage_path').eq('property_id', propertyId).eq('handover_id', handover.id);
+      if (evidenceError) throw evidenceError;
+
+      const evidenceIds = (evidence || []).map((item) => item.id);
+      const storagePaths = (evidence || []).map((item) => item.storage_path).filter(Boolean);
+      if (evidenceIds.length) {
+        const { error } = await client.from('property_handover_evidence').delete()
+          .eq('property_id', propertyId).eq('handover_id', handover.id);
+        if (error) throw error;
+      }
+      const { error: deleteError } = await client.from('property_handovers').delete()
+        .eq('id', handover.id).eq('property_id', propertyId);
+      if (deleteError) throw deleteError;
+
+      if (storagePaths.length) {
+        const { error: storageError } = await client.storage.from(BUCKET).remove(storagePaths);
+        if (storageError) console.error('Deleted handover storage cleanup failed:', storageError.message);
+      }
+      return res.json({ success: true, deletedId: handover.id });
+    } catch (error) {
+      console.error('Handover delete failed:', error?.message || error);
+      return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete handover.' });
+    }
+  });
 
   // The generated PDF is stored once as the immutable original. Edited PDFs are
   // appended as separately numbered document versions in the existing private evidence bucket.
