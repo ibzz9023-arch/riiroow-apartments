@@ -717,11 +717,48 @@ export const createTenantHistoryRouter = ({
       const propertyId = await propertyIdFor(client);
       const body = req.body || {};
       const updates = {};
+      if ('tenantId' in body) {
+        if (!UUID.test(String(body.tenantId || ''))) throw fail('Choose a valid tenant.');
+        const { data: tenant, error: tenantError } = await client.from('tenants').select('id')
+          .eq('id', body.tenantId).eq('property_id', propertyId).maybeSingle();
+        if (tenantError) throw tenantError;
+        if (!tenant) throw fail('The selected tenant was not found.');
+        updates.tenant_id = tenant.id;
+      }
+      if ('leaseId' in body) {
+        if (body.leaseId === null || body.leaseId === '') updates.lease_id = null;
+        else {
+          if (!UUID.test(String(body.leaseId))) throw fail('Invalid lease reference.');
+          const tenantId = updates.tenant_id || body.tenantId;
+          const { data: lease, error: leaseError } = await client.from('leases').select('id, tenant_id')
+            .eq('id', body.leaseId).eq('property_id', propertyId).maybeSingle();
+          if (leaseError) throw leaseError;
+          if (!lease || (tenantId && String(lease.tenant_id) !== String(tenantId))) throw fail('The selected lease does not belong to this tenant.');
+          updates.lease_id = lease.id;
+        }
+      }
+      if ('entryType' in body) {
+        const type = clean(body.entryType, 40);
+        if (!ENTRY_TYPES.includes(type)) throw fail('Invalid tenant history entry type.');
+        updates.entry_type = type;
+      }
+      if ('eventDate' in body) {
+        const eventDate = validDate(body.eventDate);
+        if (!eventDate) throw fail('Invalid event date.');
+        updates.event_date = eventDate;
+      }
+      if ('summary' in body) {
+        const summary = clean(body.summary, 200);
+        if (!summary) throw fail('A factual summary is required.');
+        updates.summary = summary;
+      }
+      if ('details' in body) updates.details = clean(body.details, 20000);
       if ('resolutionStatus' in body) {
         if (!RESOLUTION.includes(body.resolutionStatus)) throw fail('Invalid resolution status.');
         updates.resolution_status = body.resolutionStatus;
       }
       if ('resolutionNotes' in body) updates.resolution_notes = clean(body.resolutionNotes, 2000);
+      if ('sourceReference' in body) updates.source_reference = clean(body.sourceReference, 200);
       if (!Object.keys(updates).length) throw fail('No history changes were supplied.');
       updates.updated_by = req.auth.sub;
       updates.updated_at = new Date().toISOString();
@@ -733,6 +770,29 @@ export const createTenantHistoryRouter = ({
     } catch (error) {
       console.error('Tenant history update failed:', error?.message || error);
       return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to update tenant history.' });
+    }
+  });
+
+
+  router.delete('/:entryId', staff, async (req, res) => {
+    try {
+      if (!UUID.test(String(req.params.entryId || ''))) throw fail('Invalid tenant history reference.');
+      const propertyId = await propertyIdFor(client);
+      const { data: entry, error: entryError } = await client.from('tenant_history_entries')
+        .select('id').eq('id', req.params.entryId).eq('property_id', propertyId).maybeSingle();
+      if (entryError) throw entryError;
+      if (!entry) return res.status(404).json({ error: 'Tenant history entry not found.' });
+
+      const { error: requestsError } = await client.from('tenant_history_correction_requests').delete()
+        .eq('property_id', propertyId).eq('history_entry_id', entry.id);
+      if (requestsError) throw requestsError;
+      const { error: deleteError } = await client.from('tenant_history_entries').delete()
+        .eq('id', entry.id).eq('property_id', propertyId);
+      if (deleteError) throw deleteError;
+      return res.json({ success: true, deletedId: entry.id });
+    } catch (error) {
+      console.error('Tenant history delete failed:', error?.message || error);
+      return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete tenant history.' });
     }
   });
 
