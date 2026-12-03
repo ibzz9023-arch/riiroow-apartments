@@ -712,7 +712,7 @@ export const DOCUMENT_TEMPLATES = [
     "titleEn": "Rent Arrears Statement",
     "titleSo": "Warbixinta Kirada lagu Leeyahay",
     "category": "Financial Record",
-    "adminOnly": null,
+    "adminOnly": "Admin",
     "fields": [
       {
         "id": "field_1",
@@ -825,7 +825,7 @@ export const DOCUMENT_TEMPLATES = [
     "titleEn": "Expense Payment Voucher",
     "titleSo": "Rasiidka Bixinta Kharashka",
     "category": "Financial Record",
-    "adminOnly": null,
+    "adminOnly": "Admin",
     "fields": [
       {
         "id": "field_1",
