@@ -74,6 +74,11 @@ export const createHandoverSigningRouter = ({
       if (!handover) return res.status(404).json({ error: 'Handover not found.' });
       if (handover.status !== 'Draft') throw fail('Only a draft handover can receive a manager signature.', 409);
       if (handover.manager_signed_at) throw fail('The manager has already signed this handover.', 409);
+      const { data: draftPdf, error: draftPdfError } = await client.from('property_handover_evidence')
+        .select('id').eq('property_id', propertyId).eq('handover_id', handover.id)
+        .eq('caption', 'HANDOVER_DOCUMENT:ORIGINAL').maybeSingle();
+      if (draftPdfError) throw draftPdfError;
+      if (!draftPdf) throw fail('Generate and review the original handover draft PDF before signing.', 409);
       const signature = decodeSignaturePng(req.body?.signatureDataUrl);
       const { data: manager, error: managerError } = await client.from('users').select('id, name').eq('id', req.auth.sub).maybeSingle();
       if (managerError) throw managerError;
@@ -101,6 +106,7 @@ export const createHandoverSigningRouter = ({
     let uploadedPath = '';
     try {
       const access = req.tenantQrAccess;
+      if (Number(req.params.unitNumber) !== Number(access.unitNumber)) throw fail('This handover does not match the verified apartment session.', 403);
       if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
       if (req.body?.signerType !== 'tenant' || req.body?.confirmed !== true) throw fail('Confirm that you reviewed this handover before signing.');
       const { data: handover, error } = await client.from('property_handovers').select('*')
