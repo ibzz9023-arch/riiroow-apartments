@@ -219,6 +219,23 @@ export const createHandoverRouter = ({
         .select('*').maybeSingle();
       if (error) throw error;
       if (!data) return res.status(404).json({ error: 'Handover not found.' });
+
+      // A generated original PDF reflects the saved record at generation time.
+      // Remove only that generated original after edits so it can be regenerated;
+      // separately uploaded edited PDF versions remain in the archive.
+      const { data: originalPdf, error: originalPdfError } = await client.from('property_handover_evidence')
+        .select('id, storage_path').eq('property_id', propertyId).eq('handover_id', data.id)
+        .eq('caption', 'HANDOVER_DOCUMENT:ORIGINAL').maybeSingle();
+      if (originalPdfError) throw originalPdfError;
+      if (originalPdf) {
+        const { error: removeRowError } = await client.from('property_handover_evidence').delete()
+          .eq('id', originalPdf.id).eq('property_id', propertyId);
+        if (removeRowError) throw removeRowError;
+        if (originalPdf.storage_path) {
+          const { error: removeFileError } = await client.storage.from(BUCKET).remove([originalPdf.storage_path]);
+          if (removeFileError) console.error('Updated handover original PDF cleanup failed:', removeFileError.message);
+        }
+      }
       return res.json(data);
     } catch (error) {
       console.error('Handover update failed:', error?.message || error);
