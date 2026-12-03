@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DOCUMENT_TEMPLATES } from './documentTemplates.js';
 
 export default function DocumentTemplateStudio({ requestJson, role, onGenerated }) {
@@ -11,6 +11,8 @@ export default function DocumentTemplateStudio({ requestJson, role, onGenerated 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const requestJsonRef = useRef(requestJson);
+  requestJsonRef.current = requestJson;
   const isAdmin = String(role || '').toLowerCase() === 'admin';
   const available = useMemo(() => DOCUMENT_TEMPLATES.filter((item) => !item.adminOnly || isAdmin), [isAdmin]);
   const selected = available.find((item) => item.id === templateId) || available[0] || null;
@@ -20,10 +22,10 @@ export default function DocumentTemplateStudio({ requestJson, role, onGenerated 
   }, [available, templateId]);
 
   useEffect(() => {
-    requestJson('/api/document-archive/template-context')
+    requestJsonRef.current('/api/document-archive/template-context')
       .then((data) => setTenantContext({ tenants: data.tenants || [], leases: data.leases || [], units: data.units || [] }))
       .catch(() => setTenantContext({ tenants: [], leases: [], units: [] }));
-  }, [requestJson]);
+  }, []);
 
   useEffect(() => {
     if (!selected) return;
