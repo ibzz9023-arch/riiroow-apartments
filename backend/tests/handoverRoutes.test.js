@@ -162,10 +162,14 @@ test('manager completion acknowledgement is preserved while completed handovers 
 
     const edit = await fetch(`${baseUrl}/api/handovers/${HANDOVER_ID}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ notes: 'Attempt to alter a completed record.' }),
+      body: JSON.stringify({ notes: 'Corrected handover record.', handoverDate: '2026-12-01', handoverType: 'Move-out', leaseId: LEASE_ID, tenantId: TENANT_ID }),
     });
     assert.equal(edit.status, 200);
-    assert.equal((await edit.json()).notes, 'Attempt to alter a completed record.');
+    const editedBody = await edit.json();
+    assert.equal(editedBody.notes, 'Corrected handover record.');
+    assert.equal(editedBody.handover_date, '2026-12-01');
+    assert.equal(editedBody.handover_type, 'Move-out');
+    assert.equal(editedBody.manager_acknowledged_at, completedBody.manager_acknowledged_at);
   });
 });
 
