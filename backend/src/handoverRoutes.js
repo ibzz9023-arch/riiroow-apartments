@@ -217,8 +217,7 @@ export const createHandoverRouter = ({
       updates.updated_at = new Date().toISOString();
       const { data, error } = await client.from('property_handovers').update(updates)
         .eq('id', req.params.handoverId).eq('property_id', propertyId)
-        .select('*').maybeSingle();
-      if (error) throw error;
+        .select('*').maybeSingle();      if (error) throw error;
       if (!data) return res.status(404).json({ error: 'Handover not found.' });
 
       // A generated original PDF reflects the saved record at generation time.
@@ -437,8 +436,7 @@ export const createHandoverRouter = ({
       section('7. Existing Damage, Defects and Additional Remarks');
       const notes = formatValue(handover.notes);
       ensureSpace(54);
-      pdf.rect(page.left, y, page.width, 48).lineWidth(0.8).strokeColor('#c7d0dc').stroke();
-      pdf.font('Helvetica').fontSize(9).fillColor('#222222')
+      pdf.rect(page.left, y, page.width, 48).lineWidth(0.8).strokeColor('#c7d0dc').stroke();      pdf.font('Helvetica').fontSize(9).fillColor('#222222')
         .text(notes, page.left + 8, y + 8, { width: page.width - 16, height: 34 });
       y += 58;
 
@@ -616,7 +614,7 @@ export const createHandoverRouter = ({
     try {
       const access = req.tenantQrAccess;
       const { data, error } = await client.from('property_handovers')
-        .select('id, handover_type, handover_date, status, room_conditions, inventory, meter_readings, keys_and_access_items, notes, tenant_acknowledged_at, manager_acknowledged_at')
+        .select('id, handover_type, handover_date, status, room_conditions, inventory, meter_readings, keys_and_access_items, notes, tenant_acknowledged_at, manager_acknowledged_at, manager_signed_at, manager_signer_name, tenant_signed_at')
         .eq('property_id', access.propertyId).eq('tenant_id', access.tenantId)
         .order('created_at', { ascending: false }).limit(100);
       if (error) throw error;
@@ -657,8 +655,7 @@ export const createHandoverRouter = ({
       return res.json({ success: true, handover: data });
     } catch (error) {
       console.error('Tenant handover acknowledgement failed:', error?.message || error);
-      return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to acknowledge this handover.' });
-    }
+      return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to acknowledge this handover.' });    }
   });
 
   router.use(createHandoverSigningRouter({ client, authorize, tenantSession }));
@@ -877,8 +874,7 @@ export const createTenantHistoryRouter = ({
       const access = req.tenantQrAccess;
       if (!UUID.test(String(req.body?.historyEntryId || ''))) throw fail('Select a valid history entry.');
       const requestedCorrection = clean(req.body?.requestedCorrection, 2000);
-      if (!requestedCorrection) throw fail('Describe what you believe should be corrected.');
-      const { data: entry, error: entryError } = await client.from('tenant_history_entries')
+      if (!requestedCorrection) throw fail('Describe what you believe should be corrected.');      const { data: entry, error: entryError } = await client.from('tenant_history_entries')
         .select('id, property_id, tenant_id, lease_id').eq('id', req.body.historyEntryId)
         .eq('property_id', access.propertyId).eq('tenant_id', access.tenantId).maybeSingle();
       if (entryError) throw entryError;
