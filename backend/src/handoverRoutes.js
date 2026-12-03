@@ -257,9 +257,12 @@ export const createHandoverRouter = ({
         .select('id, storage_path').eq('property_id', propertyId).eq('handover_id', handover.id);
       if (evidenceError) throw evidenceError;
 
-      const evidenceIds = (evidence || []).map((item) => item.id);
       const storagePaths = (evidence || []).map((item) => item.storage_path).filter(Boolean);
-      if (evidenceIds.length) {
+      if (storagePaths.length) {
+        const { error: storageError } = await client.storage.from(BUCKET).remove(storagePaths);
+        if (storageError) throw storageError;
+      }
+      if ((evidence || []).length) {
         const { error } = await client.from('property_handover_evidence').delete()
           .eq('property_id', propertyId).eq('handover_id', handover.id);
         if (error) throw error;
@@ -267,11 +270,6 @@ export const createHandoverRouter = ({
       const { error: deleteError } = await client.from('property_handovers').delete()
         .eq('id', handover.id).eq('property_id', propertyId);
       if (deleteError) throw deleteError;
-
-      if (storagePaths.length) {
-        const { error: storageError } = await client.storage.from(BUCKET).remove(storagePaths);
-        if (storageError) console.error('Deleted handover storage cleanup failed:', storageError.message);
-      }
       return res.json({ success: true, deletedId: handover.id });
     } catch (error) {
       console.error('Handover delete failed:', error?.message || error);
