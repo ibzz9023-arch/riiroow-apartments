@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './DocumentArchive.css';
+import DocumentTemplateStudio from './DocumentTemplateStudio.jsx';
 
 const formatSize = (value) => {
   const size = Number(value || 0);
@@ -259,6 +260,8 @@ export default function DocumentArchive({ requestJson, token, role }) {
           <div><span>Older versions</span><strong>{stats.versions}</strong></div>
         </div>
       </section>
+
+      <DocumentTemplateStudio requestJson={requestJson} role={role} onGenerated={loadDocuments} />
 
       <section className="panel">
         <div className="panel-header">

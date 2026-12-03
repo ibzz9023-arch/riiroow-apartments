@@ -1,5 +1,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
+import PDFDocument from 'pdfkit';
+import { DOCUMENT_TEMPLATES } from '../../shared/documentTemplates.js';
 import multer from 'multer';
 import { requireRoles } from './authSession.js';
 import { supabaseServiceRole } from './supabaseClient.js';
@@ -356,7 +358,7 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
 
     const [{ data: archiveRows, error: archiveError }, { data: leaseDocumentRows, error: leaseDocumentError }] = await Promise.all([
       supabaseServiceRole.from('property_documents')
-        .select('id, document_group_id, version_number, title, category, original_name, storage_path, mime_type, file_size, related_unit_number, related_tenant_name, archived_at, created_at')
+        .select('id, document_group_id, version_number, title, category, original_name, storage_path, mime_type, file_size, related_unit_number, related_tenant_name, tags, archived_at, created_at')
         .eq('property_id', propertyId).order('created_at', { ascending: false }).limit(5000),
       leases.length
         ? supabaseServiceRole.from('lease_documents')
@@ -371,7 +373,7 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
       addFile(row, { source: 'archive', bucket: DOCUMENT_ARCHIVE_BUCKET, path: row.storage_path, name: row.title || row.original_name,
         mimeType: row.mime_type, fileSize: row.file_size, category: row.category || 'Other',
         unitNumber: row.related_unit_number, tenantName: row.related_tenant_name, uploadedAt: row.created_at,
-        extra: { originalName: row.original_name, version: Number(row.version_number), archived: Boolean(row.archived_at), documentGroupId: row.document_group_id } });
+        extra: { originalName: row.original_name, version: Number(row.version_number), archived: Boolean(row.archived_at), documentGroupId: row.document_group_id, generated: Array.isArray(row.tags) && row.tags.includes('generated-template'), documentNumber: (row.tags || []).find((tag) => String(tag).startsWith('RII-DOC-')) || '' } });
     }
 
     for (const row of leaseDocumentRows || []) {
@@ -600,6 +602,138 @@ documentArchiveRouter.delete('/file/:source/:id', requireRoles('Admin'), async (
   } catch (error) {
     console.error('Property Vault file deletion failed:', error?.message || error);
     return res.status(500).json({ error: 'Unable to delete this Vault file.' });
+  }
+});
+
+
+documentArchiveRouter.get('/template-context', async (req, res) => {
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const [{ data: tenants, error: tenantError }, { data: leases, error: leaseError }, { data: units, error: unitError }] = await Promise.all([
+      supabaseServiceRole.from('tenants').select('id, name, phone, email, unit_number, status')
+        .eq('property_id', propertyId).order('name').limit(2000),
+      supabaseServiceRole.from('leases').select('id, tenant_id, unit_number, start_date, end_date, status, monthly_rent')
+        .eq('property_id', propertyId).order('created_at', { ascending: false }).limit(3000),
+      supabaseServiceRole.from('units').select('id, unit_number, floor, bedrooms, bathrooms')
+        .eq('property_id', propertyId).order('unit_number').limit(2000),
+    ]);
+    if (tenantError) throw tenantError;
+    if (leaseError) throw leaseError;
+    if (unitError) throw unitError;
+    return res.json({ tenants: tenants || [], leases: leases || [], units: units || [] });
+  } catch (error) {
+    console.error('Document template context failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to load tenant and lease details for document templates.' });
+  }
+});
+
+documentArchiveRouter.get('/templates', (req, res) => {
+  const templates = DOCUMENT_TEMPLATES.filter((item) => !item.adminOnly || req.auth.role === item.adminOnly);
+  return res.json({ templates });
+});
+
+// Generate a bilingual PDF directly into the existing private archive.
+// Generated drafts are clearly marked; this endpoint does not create signatures.
+documentArchiveRouter.post('/generate', express.json({ limit: '64kb' }), async (req, res) => {
+  let storagePath = '';
+  try {
+    if (!requireStorage(res)) return;
+    const propertyId = await getPropertyId();
+    if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
+    const template = DOCUMENT_TEMPLATES.find((item) => item.id === String(req.body?.templateId || ''));
+    if (!template || (template.adminOnly && req.auth.role !== template.adminOnly)) {
+      return res.status(404).json({ error: 'Document template not found.' });
+    }
+    const language = req.body?.language === 'so' ? 'so' : 'en';
+    const supplied = req.body?.fields && typeof req.body.fields === 'object' && !Array.isArray(req.body.fields) ? req.body.fields : {};
+    const values = template.fields.map((field) => ({
+      label: language === 'so' ? field.labelSo : field.labelEn,
+      value: String(supplied[field.id] || '').trim().slice(0, 3000),
+    }));
+    const emptyCount = values.filter((item) => !item.value).length;
+    const title = language === 'so' ? template.titleSo : template.titleEn;
+    const bilingualTitle = template.titleEn + ' / ' + template.titleSo;
+    const documentNumber = 'RII-DOC-' + new Date().toISOString().slice(0,10).replace(/-/g, '') + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    const pdf = new PDFDocument({ size: 'A4', margin: 48, info: {
+      Title: bilingualTitle, Author: 'Riiroow Apartments',
+      Subject: 'Generated document draft - ' + template.id,
+    }});
+    const chunks = [];
+    pdf.on('data', (chunk) => chunks.push(chunk));
+    const finished = new Promise((resolve, reject) => { pdf.on('end', resolve); pdf.on('error', reject); });
+    pdf.fontSize(18).fillColor('#172b4d').text('RIIROOW APARTMENTS', { align: 'center' });
+    pdf.moveDown(0.4);
+    pdf.fontSize(14).fillColor('#111827').text(bilingualTitle, { align: 'center' });
+    pdf.moveDown(0.6);
+    pdf.fontSize(8).fillColor('#9a3412').text(
+      language === 'so'
+        ? 'NUQUL QABYO AH · WAA IN LA HUBIYO KA HOR ISTICMAALKA AMA SAXIIXA'
+        : 'GENERATED DRAFT · REVIEW BEFORE USE OR SIGNING',
+      { align: 'center' }
+    );
+    pdf.moveDown(1.2);
+    pdf.fontSize(9).fillColor('#6b7280').text(
+      (language === 'so' ? 'Lambarka dukumentiga: ' : 'Document number: ') + documentNumber + '    ' +
+      (language === 'so' ? 'Taariikhda diyaarinta: ' : 'Prepared: ') + new Date().toISOString().slice(0, 10),
+      { align: 'right' }
+    );
+    pdf.moveDown();
+    for (const item of values) {
+      if (pdf.y > 720) pdf.addPage();
+      pdf.font('Helvetica-Bold').fontSize(9).fillColor('#374151').text(item.label);
+      pdf.font('Helvetica').fontSize(10).fillColor('#111827').text(item.value || '____________________________________________', { width: 495 });
+      pdf.moveDown(0.65);
+    }
+    pdf.moveDown(1.5);
+    pdf.font('Helvetica-Bold').fontSize(9).fillColor('#111827').text(language === 'so' ? 'SAXIIXYADA (HADDII LOO BAAHDO)' : 'SIGNATURES (WHERE REQUIRED)');
+    pdf.moveDown(1);
+    pdf.font('Helvetica').fontSize(9).text(language === 'so' ? 'Magaca: __________________________  Saxiixa: __________________________' : 'Name: __________________________  Signature: __________________________');
+    pdf.moveDown(1);
+    pdf.text(language === 'so' ? 'Taariikh: _________________________  Markhaati: _________________________' : 'Date: ___________________________  Witness: __________________________');
+    pdf.moveDown(2);
+    pdf.fontSize(8).fillColor('#6b7280').text(
+      language === 'so'
+        ? 'Dukumentigan waxaa laga sameeyay Riiroow Document & Records. Waa qabyo aan saxiix lahayn ilaa si gaar ah loo dhammeystiro oo loo saxiixo.'
+        : 'Generated by Riiroow Document & Records. This is an unsigned draft until separately reviewed and signed.'
+    );
+    pdf.end();
+    await finished;
+    const buffer = Buffer.concat(chunks);
+    const groupId = crypto.randomUUID();
+    const originalName = cleanArchiveFileName(template.id + '-' + new Date().toISOString().slice(0,10) + '-' + language + '.pdf');
+    storagePath = propertyId + '/' + groupId + '/v1-' + crypto.randomUUID() + '.pdf';
+    const { error: uploadError } = await supabaseServiceRole.storage.from(DOCUMENT_ARCHIVE_BUCKET).upload(storagePath, buffer, {
+      contentType: 'application/pdf', upsert: false,
+    });
+    if (uploadError) throw uploadError;
+    const unitField = template.fields.find((field) => /unit number|unit \/ access point|property \/ unit/i.test(field.labelEn));
+    const tenantField = template.fields.find((field) => /tenant (full )?name/i.test(field.labelEn));
+    const relatedUnitNumber = String(supplied.unit_number || (unitField ? supplied[unitField.id] : '') || '').trim().slice(0,40);
+    const relatedTenantName = String(supplied.tenant_name || (tenantField ? supplied[tenantField.id] : '') || (template.fields.find((field) => /applicant full name/i.test(field.labelEn)) ? supplied[template.fields.find((field) => /applicant full name/i.test(field.labelEn)).id] : '') || '').trim().slice(0,160);
+    const { data: saved, error: insertError } = await supabaseServiceRole.from('property_documents').insert([{
+      property_id: propertyId, document_group_id: groupId, version_number: 1,
+      title: title + ' · ' + documentNumber,
+      category: template.category, description: 'Generated ' + language.toUpperCase() + ' draft from template ' + template.id + '. Document number: ' + documentNumber + '. ' + emptyCount + ' fields left blank.',
+      tags: ['generated-template', template.id, language, 'draft', documentNumber],
+      related_unit_number: relatedUnitNumber || null, related_tenant_name: relatedTenantName || null,
+      original_name: originalName, storage_path: storagePath, mime_type: 'application/pdf',
+      file_size: buffer.length, uploaded_by: req.auth.sub,
+    }]).select('id, document_group_id, version_number, title, category, description, tags, related_unit_number, related_tenant_name, original_name, mime_type, file_size, archived_at, created_at').single();
+    if (insertError) throw insertError;
+    try {
+      await recordActivity(propertyId, groupId, req, 'generated_from_template', { templateId: template.id, language, emptyFields: emptyCount });
+    } catch (activityError) {
+      await supabaseServiceRole.from('property_documents').delete().eq('id', saved.id);
+      throw activityError;
+    }
+    storagePath = '';
+    return res.status(201).json({ document: serializeDocument(saved, [saved]), emptyFields: emptyCount });
+  } catch (error) {
+    if (storagePath) await supabaseServiceRole.storage.from(DOCUMENT_ARCHIVE_BUCKET).remove([storagePath]).catch(() => {});
+    console.error('Document template generation failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to generate and archive this document.' });
   }
 });
 
