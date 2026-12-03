@@ -5,8 +5,9 @@ export default function DocumentTemplateStudio({ requestJson, role, onGenerated 
   const [language, setLanguage] = useState('en');
   const [templateId, setTemplateId] = useState('');
   const [fields, setFields] = useState({});
-  const [tenantContext, setTenantContext] = useState({ tenants: [], leases: [] });
+  const [tenantContext, setTenantContext] = useState({ tenants: [], leases: [], units: [] });
   const [selectedTenantId, setSelectedTenantId] = useState('');
+  const [selectedUnitId, setSelectedUnitId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -20,29 +21,35 @@ export default function DocumentTemplateStudio({ requestJson, role, onGenerated 
 
   useEffect(() => {
     requestJson('/api/document-archive/template-context')
-      .then((data) => setTenantContext({ tenants: data.tenants || [], leases: data.leases || [] }))
-      .catch(() => setTenantContext({ tenants: [], leases: [] }));
+      .then((data) => setTenantContext({ tenants: data.tenants || [], leases: data.leases || [], units: data.units || [] }))
+      .catch(() => setTenantContext({ tenants: [], leases: [], units: [] }));
   }, [requestJson]);
 
   useEffect(() => {
-    if (!selected || !selectedTenantId) return;
+    if (!selected) return;
     const tenant = tenantContext.tenants.find((item) => item.id === selectedTenantId);
-    if (!tenant) return;
-    const lease = tenantContext.leases.find((item) => item.tenant_id === tenant.id && item.status === 'active')
-      || tenantContext.leases.find((item) => item.tenant_id === tenant.id);
+    const unit = tenantContext.units.find((item) => item.id === selectedUnitId)
+      || (tenant ? tenantContext.units.find((item) => String(item.unit_number) === String(tenant.unit_number)) : null);
+    if (!tenant && !unit) return;
+    const lease = tenant ? (tenantContext.leases.find((item) => item.tenant_id === tenant.id && item.status === 'active')
+      || tenantContext.leases.find((item) => item.tenant_id === tenant.id)) : null;
     const next = {};
     for (const field of selected.fields) {
       const label = field.labelEn.toLowerCase();
-      if (/^(tenant full name|tenant name|applicant full name)$/.test(label)) next[field.id] = tenant.name || '';
-      else if (/^unit number( \/ location)?$/.test(label)) next[field.id] = tenant.unit_number ?? lease?.unit_number ?? '';
-      else if (label === 'phone number') next[field.id] = tenant.phone || '';
-      else if (label === 'email address') next[field.id] = tenant.email || '';
+      if (tenant && /^(tenant full name|tenant name|applicant full name)$/.test(label)) next[field.id] = tenant.name || '';
+      else if (/^unit number( \/ location)?$/.test(label)) next[field.id] = tenant?.unit_number ?? lease?.unit_number ?? unit?.unit_number ?? '';
+      else if (tenant && label === 'phone number') next[field.id] = tenant.phone || '';
+      else if (tenant && label === 'email address') next[field.id] = tenant.email || '';
+      else if (unit && label === 'floor') next[field.id] = unit.floor ?? '';
+      else if (unit && label === 'bedrooms') next[field.id] = unit.bedrooms ?? '';
+      else if (unit && label === 'bathrooms') next[field.id] = unit.bathrooms ?? '';
+      else if (unit && label === 'unit type') next[field.id] = unit.unit_type || '';
       else if (label === 'existing lease reference' || label === 'original lease reference' || label === 'lease reference') next[field.id] = lease?.id || '';
       else if (label === 'renewal start date' && lease?.end_date) next[field.id] = lease.end_date;
       else if (label === 'monthly rent (usd)' && lease?.monthly_rent != null) next[field.id] = String(lease.monthly_rent);
     }
     setFields((current) => ({ ...current, ...next }));
-  }, [selected, selectedTenantId, tenantContext]);
+  }, [selected, selectedTenantId, selectedUnitId, tenantContext]);
 
   const updateField = (id, value) => setFields((current) => ({ ...current, [id]: value }));
 
@@ -85,6 +92,13 @@ export default function DocumentTemplateStudio({ requestJson, role, onGenerated 
         </div>
       </div>
       <form onSubmit={generate} className="document-template-form">
+        <label className="document-template-wide">
+          {language === 'so' ? 'Ka soo qaado diiwaanka guriga (ikhtiyaari)' : 'Prefill from an existing unit record (optional)'}
+          <select value={selectedUnitId} onChange={(event) => setSelectedUnitId(event.target.value)}>
+            <option value="">{language === 'so' ? 'Ha dooran guri' : 'Do not select a unit'}</option>
+            {tenantContext.units.map((unit) => <option key={unit.id} value={unit.id}>Unit {unit.unit_number}</option>)}
+          </select>
+        </label>
         <label className="document-template-wide">
           {language === 'so' ? 'Ka soo qaado diiwaanka kiraystaha (ikhtiyaari)' : 'Prefill from an existing tenant record (optional)'}
           <select value={selectedTenantId} onChange={(event) => setSelectedTenantId(event.target.value)}>
