@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { requireRoles } from './authSession.js';
 import { requireTenantQrSession } from './tenantQrAuth.js';
 import { supabaseServiceRole } from './supabaseClient.js';
+import { createHandoverSigningRouter } from './handoverSigningRoutes.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET = 'property-handover-evidence';
@@ -247,8 +248,7 @@ export const createHandoverRouter = ({
   router.delete('/:handoverId', staff, async (req, res) => {
     try {
       if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
-      const propertyId = await propertyIdFor(client);
-      const { data: handover, error: handoverError } = await client.from('property_handovers')
+      const propertyId = await propertyIdFor(client);      const { data: handover, error: handoverError } = await client.from('property_handovers')
         .select('id').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
       if (handoverError) throw handoverError;
       if (!handover) return res.status(404).json({ error: 'Handover not found.' });
@@ -497,8 +497,7 @@ export const createHandoverRouter = ({
     } catch (error) {
       console.error('Handover PDF generation failed:', error?.message || error);
       return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to generate the handover PDF.' });
-    }
-  });
+    }  });
 
   router.get('/:handoverId/documents', staff, async (req, res) => {
     try {
@@ -662,6 +661,8 @@ export const createHandoverRouter = ({
     }
   });
 
+  router.use(createHandoverSigningRouter({ client, authorize, tenantSession }));
+
   return router;
 };
 
@@ -747,8 +748,7 @@ export const createTenantHistoryRouter = ({
       if (!UUID.test(String(req.params.entryId || ''))) throw fail('Invalid tenant history reference.');
       const propertyId = await propertyIdFor(client);
       const body = req.body || {};
-      const { data: currentEntry, error: currentEntryError } = await client.from('tenant_history_entries')
-        .select('id, tenant_id, lease_id').eq('id', req.params.entryId).eq('property_id', propertyId).maybeSingle();
+      const { data: currentEntry, error: currentEntryError } = await client.from('tenant_history_entries')        .select('id, tenant_id, lease_id').eq('id', req.params.entryId).eq('property_id', propertyId).maybeSingle();
       if (currentEntryError) throw currentEntryError;
       if (!currentEntry) return res.status(404).json({ error: 'Tenant history entry not found.' });
       const updates = {};
