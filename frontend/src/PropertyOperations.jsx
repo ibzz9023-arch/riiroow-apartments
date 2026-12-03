@@ -381,7 +381,7 @@ export default function PropertyOperations({ requestJson }) {
           </form>
           <div className="handover-evidence-list"><h4>Saved PDF versions</h4>
             {!selectedDocumentHandover ? <p className="muted">Choose a handover record to see its original and edited PDFs.</p> : documentsLoading ? <p>Loading documents…</p> : handoverDocuments.length ? handoverDocuments.map((item) => (
-              <p key={item.id}><a href={item.url} target="_blank" rel="noreferrer">{item.caption === "HANDOVER_DOCUMENT:ORIGINAL" ? "Original generated PDF" : "Edited PDF — " + String(item.caption || "").split(":").pop()}</a> <span className="muted">({Math.ceil(item.file_size / 1024)} KB · {dateLabel(item.created_at)})</span></p>
+              <p key={item.id}><a href={item.url} target="_blank" rel="noreferrer">{item.caption === "HANDOVER_DOCUMENT:ORIGINAL" ? "Original generated draft PDF" : item.caption === "HANDOVER_DOCUMENT:SIGNED" ? "Final signed handover PDF" : "Edited PDF — version " + String(item.caption || "").split(":").pop()}</a> <span className="muted">({Math.ceil(item.file_size / 1024)} KB · {dateLabel(item.created_at)})</span></p>
             )) : <p className="muted">No PDF versions saved yet. Generate the original PDF to begin.</p>}
           </div>
         </section>
