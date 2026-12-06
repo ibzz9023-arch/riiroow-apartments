@@ -5,6 +5,7 @@ import { inflateRawSync } from 'node:zlib';
 import {
   generateTenantPin,
   verifyTenantPin,
+  getTenantQrProfile,
   requireTenantQrSession,
 } from './src/tenantQrAuth.js';
 import {
@@ -1723,6 +1724,7 @@ app.patch('/api/approval-requests/:id', requireRoles('Admin'), async (req, res) 
 app.post('/api/manager/leases/:leaseId/tenant-pin', requireRoles('Admin', 'Manager'), generateTenantPin);
 
 app.post('/api/public/qr/:unitNumber/verify-pin', verifyTenantPin);
+app.get('/api/public/qr/:unitNumber/profile', requireTenantQrSession, getTenantQrProfile);
 app.post('/api/public/qr/:unitNumber/maintenance', requireTenantQrSession, parseQrMaintenanceMultipart, async (req, res) => {
   let item = null;
   let hasQrMedia = false;
