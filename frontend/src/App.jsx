@@ -16,7 +16,6 @@ import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
 import LeaseDocumentEditor from './LeaseDocumentEditor.jsx';
 import TenantQrShare from './TenantQrShare.jsx';
-import TenantPortalPreview from './TenantPortalPreview.jsx';
 import { LEASE_AGREEMENT_CLAUSES, LEASE_RENEWAL_STATEMENT, getLeaseAdditionalNotes, isLeaseRenewal } from '../../shared/leaseAgreementClauses.js';
 
 const shareViaWhatsApp = (message, phone = '') => {
@@ -114,6 +113,39 @@ const qrLanguageOptions = ['en', 'so', 'ar'];
 
 const qrTranslations = {
   en: {
+    residentPortal: "RESIDENT PORTAL",
+    welcomeHome: "Welcome home",
+    servicesSubtitle: "Your apartment services, all in one place.",
+    yourApartment: "YOUR APARTMENT",
+    active: "ACTIVE",
+    securePortal: "Secure portal",
+    tenantAccess: "Tenant access",
+    whatNeed: "WHAT DO YOU NEED?",
+    apartmentServices: "Apartment services",
+    serviceCount: "05 SERVICES",
+    quickReminder: "A quick reminder",
+    paymentReminder: "Payment notifications are reviewed by property management before being verified.",
+    tenantProfile: "Tenant profile",
+    profilePhotoAlt: "Tenant profile photo",
+    noPhoto: "No profile photo",
+    servicesNav: "Services",
+    homeNav: "Home",
+    leaseNav: "Lease",
+    reviewSignLease: "Review & Sign Lease",
+    leaseDescription: "Review your agreement or continue to the signing process.",
+    reviewLease: "Review Lease",
+    reviewLeaseDescription: "Read the agreement and its clauses",
+    signLease: "Sign Lease",
+    signLeaseDescription: "Continue to the signing process",
+    maintenanceDescription: "Report a repair or an issue in your apartment.",
+    maintenanceTag: "Photo · Video · Voice",
+    paymentDescription: "Let management know about a payment you have made.",
+    paymentTag: "Manager review required",
+    moveOutDescriptionCard: "Send your requested move-out date to management.",
+    moveOutTag: "Request only",
+    handoverDescription: "View your available handover records and property history.",
+    handoverTag: "Records",
+    backToHome: "Back to services",
     languageLabel: 'Language',
     languageEnglish: 'English',
     languageSomali: 'Somali',
@@ -189,6 +221,39 @@ const qrTranslations = {
     paymentMethodOther: 'Other',
   },
   so: {
+    residentPortal: "BOGGA KIRAYSTAHA",
+    welcomeHome: "Ku soo dhawoow gurigaaga",
+    servicesSubtitle: "Adeegyada gurigaaga hal meel ayay ku wada jiraan.",
+    yourApartment: "GURIGAAGA",
+    active: "FIRFIRCOON",
+    securePortal: "Bog ammaan ah",
+    tenantAccess: "Gelitaanka kiraystaha",
+    whatNeed: "MAXAAD U BAAHAN TAHAY?",
+    apartmentServices: "Adeegyada guriga",
+    serviceCount: "5 ADEEG",
+    quickReminder: "Xusuusin muhiim ah",
+    paymentReminder: "Ogeysiisyada lacag-bixinta waxaa dib u eegaya maamulka ka hor inta aan la xaqiijin.",
+    tenantProfile: "Astaanta kiraystaha",
+    profilePhotoAlt: "Sawirka astaanta kiraystaha",
+    noPhoto: "Sawir astaan lama hayo",
+    servicesNav: "Adeegyada",
+    homeNav: "Bogga hore",
+    leaseNav: "Heshiiska",
+    reviewSignLease: "Dib u eeg oo saxiix heshiiska",
+    leaseDescription: "Dib u eeg heshiiskaaga ama sii wad habka saxiixa.",
+    reviewLease: "Dib u eeg heshiiska",
+    reviewLeaseDescription: "Akhri heshiiska iyo qodobadiisa",
+    signLease: "Saxiix heshiiska",
+    signLeaseDescription: "Sii wad habka saxiixa",
+    maintenanceDescription: "Soo sheeg cilad ama wax u baahan dayactir gurigaaga.",
+    maintenanceTag: "Sawir · Muuqaal · Cod",
+    paymentDescription: "Maamulka ogeysii lacag aad bixisay.",
+    paymentTag: "Maamulaha ayaa dib u eegaya",
+    moveOutDescriptionCard: "Maamulka u dir taariikhda aad codsanayso inaad ka guurto.",
+    moveOutTag: "Codsi keliya",
+    handoverDescription: "Eeg diiwaannada wareejinta iyo taariikhda gurigaaga.",
+    handoverTag: "Diiwaanno",
+    backToHome: "Ku laabo adeegyada",
     languageLabel: 'Luqadda',
     languageEnglish: 'Ingiriis',
     languageSomali: 'Soomaaliga',
@@ -264,6 +329,39 @@ const qrTranslations = {
     paymentMethodOther: 'Kale',
   },
   ar: {
+    residentPortal: "بوابة السكان",
+    welcomeHome: "مرحبًا بعودتك إلى منزلك",
+    servicesSubtitle: "خدمات شقتك كلها في مكان واحد.",
+    yourApartment: "شقتك",
+    active: "نشطة",
+    securePortal: "بوابة آمنة",
+    tenantAccess: "دخول المستأجر",
+    whatNeed: "ما الذي تحتاج إليه؟",
+    apartmentServices: "خدمات الشقة",
+    serviceCount: "٥ خدمات",
+    quickReminder: "تذكير سريع",
+    paymentReminder: "تراجع إدارة العقار إشعارات الدفع قبل اعتمادها.",
+    tenantProfile: "ملف المستأجر",
+    profilePhotoAlt: "الصورة الشخصية للمستأجر",
+    noPhoto: "لا توجد صورة شخصية",
+    servicesNav: "الخدمات",
+    homeNav: "الرئيسية",
+    leaseNav: "عقد الإيجار",
+    reviewSignLease: "مراجعة عقد الإيجار وتوقيعه",
+    leaseDescription: "راجع اتفاقيتك أو تابع إلى عملية التوقيع.",
+    reviewLease: "مراجعة العقد",
+    reviewLeaseDescription: "اقرأ الاتفاقية وبنودها",
+    signLease: "توقيع العقد",
+    signLeaseDescription: "المتابعة إلى عملية التوقيع",
+    maintenanceDescription: "أبلغ عن إصلاح أو مشكلة في شقتك.",
+    maintenanceTag: "صورة · فيديو · صوت",
+    paymentDescription: "أبلغ الإدارة عن دفعة قمت بها.",
+    paymentTag: "تتطلب مراجعة الإدارة",
+    moveOutDescriptionCard: "أرسل إلى الإدارة تاريخ المغادرة الذي تطلبه.",
+    moveOutTag: "طلب فقط",
+    handoverDescription: "اطلع على سجلات التسليم وسجل العقار المتاحة لك.",
+    handoverTag: "السجلات",
+    backToHome: "العودة إلى الخدمات",
     languageLabel: 'اللغة',
     languageEnglish: 'الإنجليزية',
     languageSomali: 'الصومالية',
@@ -671,6 +769,7 @@ const [user, setUser] = useState(null);
   const [qrPaymentPinError, setQrPaymentPinError] = useState('');
   const [qrPaymentVerified, setQrPaymentVerified] = useState(false);
   const [qrTenantToken, setQrTenantToken] = useState('');
+  const [qrTenantProfile, setQrTenantProfile] = useState(null);
   const [qrActiveService, setQrActiveService] = useState('');
   const [qrPaymentNotificationForm, setQrPaymentNotificationForm] = useState({
     amount: '',
@@ -3095,9 +3194,22 @@ const handleLogin = async (event) => {
     }
   };
 
-  if (qrUnitNumber && new URLSearchParams(window.location.search).get('tenant-ui-preview') === '1') {
-    return <TenantPortalPreview unitNumber={qrUnitNumber} />;
-  }
+  useEffect(() => {
+    if (!qrUnitNumber || !qrTenantToken) {
+      setQrTenantProfile(null);
+      return undefined;
+    }
+    let active = true;
+    requestJson(`/api/public/qr/${encodeURIComponent(qrUnitNumber)}/profile`, {
+      headers: { Authorization: `Bearer ${qrTenantToken}` },
+    })
+      .then((profile) => { if (active) setQrTenantProfile(profile); })
+      .catch((error) => {
+        console.warn('Tenant QR profile could not be loaded:', error?.message || error);
+        if (active) setQrTenantProfile(null);
+      });
+    return () => { active = false; };
+  }, [qrUnitNumber, qrTenantToken]);
 
   if (qrUnitNumber) {
     const qrPageDir = qrLanguage === 'ar' ? 'rtl' : 'ltr';
@@ -3146,55 +3258,50 @@ const handleLogin = async (event) => {
           </div>
 
           {qrTenantToken && !qrActiveService ? (
-            <div className="stacked-sections">
-              <button
-                type="button"
-                className="primary-btn"
-                onClick={() => {
-                  setQrMaintenanceSuccess(false);
-                  setQrMaintenanceOpen(true);
-                  setQrActiveService('maintenance');
-                }}
-              >
-                {qrT.maintenance}
-              </button>
-              <button
-                type="button"
-                className="primary-btn"
-                onClick={() => {
-                  setQrPaymentNotificationSuccess(false);
-                  setQrPaymentNotificationError('');
-                  setQrActiveService('payment');
-                }}
-              >
-                {qrT.paymentNotification}
-              </button>
-              <button
-                type="button"
-                className="primary-btn"
-                onClick={() => {
-                  setQrMoveOutSuccess(false);
-                  setQrMoveOutError('');
-                  setQrActiveService('moveout');
-                }}
-              >
-                {qrT.moveOutRequest}
-              </button>
-              <button
-                type="button"
-                className="primary-btn"
-                onClick={() => setQrActiveService('handover-history')}
-              >
-                {qrT.handoverRecords}
-              </button>
-              <button
-                type="button"
-                className="primary-btn"
-                onClick={() => setQrActiveService('lease-signing')}
-              >
-                Review &amp; Sign Lease
-              </button>
-            </div>
+            <section className="qr-portal-home">
+              <div className="qr-portal-profile">
+                <div className="qr-portal-avatar">
+                  {qrTenantProfile?.photoUrl ? <img src={qrTenantProfile.photoUrl} alt={qrT.profilePhotoAlt} /> : <span>{(qrTenantProfile?.name || 'T').trim().charAt(0).toUpperCase()}</span>}
+                </div>
+                <div className="qr-portal-profile-copy">
+                  <small>{qrT.tenantProfile}</small>
+                  <strong>{qrTenantProfile?.name || qrT.tenantAccess}</strong>
+                  <span>{qrT.unitLabel} {qrUnitNumber}</span>
+                </div>
+                <span className="qr-portal-secure-dot" aria-label={qrT.securePortal} />
+              </div>
+              <section className="qr-portal-unit-card">
+                <div className="qr-portal-unit-top"><span>{qrT.yourApartment}</span><b>● {qrT.active}</b></div>
+                <strong>{qrUnitNumber}</strong>
+                <div className="qr-portal-unit-bottom"><span>Riiroow Apartments</span><span>{qrT.tenantAccess}</span></div>
+              </section>
+              <div className="qr-portal-section-heading">
+                <div><small>{qrT.whatNeed}</small><h2>{qrT.apartmentServices}</h2></div><span>{qrT.serviceCount}</span>
+              </div>
+              <div className="qr-portal-services">
+                <button type="button" className="qr-portal-service" onClick={() => { setQrMaintenanceSuccess(false); setQrMaintenanceOpen(true); setQrActiveService('maintenance'); }}>
+                  <span className="qr-portal-service-icon">⌁</span><span><strong>{qrT.maintenance}</strong><small>{qrT.maintenanceDescription}</small><em>{qrT.maintenanceTag}</em></span><b>›</b>
+                </button>
+                <button type="button" className="qr-portal-service" onClick={() => { setQrPaymentNotificationSuccess(false); setQrPaymentNotificationError(''); setQrActiveService('payment'); }}>
+                  <span className="qr-portal-service-icon">＄</span><span><strong>{qrT.paymentNotification}</strong><small>{qrT.paymentDescription}</small><em>{qrT.paymentTag}</em></span><b>›</b>
+                </button>
+                <button type="button" className="qr-portal-service" onClick={() => { setQrMoveOutSuccess(false); setQrMoveOutError(''); setQrActiveService('moveout'); }}>
+                  <span className="qr-portal-service-icon">↗</span><span><strong>{qrT.moveOutRequest}</strong><small>{qrT.moveOutDescriptionCard}</small><em>{qrT.moveOutTag}</em></span><b>›</b>
+                </button>
+                <button type="button" className="qr-portal-service" onClick={() => setQrActiveService('handover-history')}>
+                  <span className="qr-portal-service-icon">▤</span><span><strong>{qrT.handoverRecords}</strong><small>{qrT.handoverDescription}</small><em>{qrT.handoverTag}</em></span><b>›</b>
+                </button>
+                <button type="button" className="qr-portal-service" onClick={() => setQrActiveService('lease-signing')}>
+                  <span className="qr-portal-service-icon">▧</span><span><strong>{qrT.reviewSignLease}</strong><small>{qrT.leaseDescription}</small><em>{qrT.leaseNav}</em></span><b>›</b>
+                </button>
+              </div>
+              <div className="qr-portal-reminder"><span>i</span><div><strong>{qrT.quickReminder}</strong><small>{qrT.paymentReminder}</small></div></div>
+              <nav className="qr-portal-bottom-nav" aria-label={qrT.servicesNav}>
+                <button type="button" className="active" onClick={() => setQrActiveService('')}><span>⌂</span><small>{qrT.homeNav}</small></button>
+                <button type="button" onClick={() => { setQrMaintenanceSuccess(false); setQrMaintenanceOpen(true); setQrActiveService('maintenance'); }}><span>▦</span><small>{qrT.servicesNav}</small></button>
+                <button type="button" onClick={() => setQrActiveService('lease-signing')}><span>▤</span><small>{qrT.leaseNav}</small></button>
+              </nav>
+            </section>
           ) : null}
 
           {qrTenantToken && qrActiveService === 'lease-signing' ? (
