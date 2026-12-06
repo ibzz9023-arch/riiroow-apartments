@@ -7,6 +7,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
   const [open, setOpen] = useState(Boolean(tenantAccessToken));
   const [session, setSession] = useState(null);
   const [tenantLease, setTenantLease] = useState(null);
+  const [sourceDocument, setSourceDocument] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [documentLoading, setDocumentLoading] = useState(false);
@@ -42,6 +43,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         if (active) {
           setSession(data.session || null);
           if (data.lease) setTenantLease(data.lease);
+          setSourceDocument(data.sourceDocument || null);
         }
       })
       .catch((loadError) => {
@@ -66,6 +68,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       });
       setSession(data.session || null);
       if (data.lease) setTenantLease(data.lease);
+      setSourceDocument(data.sourceDocument || null);
     } catch (refreshError) {
       setError(refreshError.message || 'Unable to refresh signing status.');
     } finally {
@@ -284,7 +287,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       {error ? <p className="error-text" role="alert">{error}</p> : null}
       {successMessage ? <p className="success-text" role="status">{successMessage}</p> : null}
 
-      {!loading && session?.status === 'signed' ? (
+      {!loading && session?.documentReady ? (
         <div className="empty-state" role="status">
           <h4>Lease signed and archived</h4>
           <p>Both signatures have been saved. You can now view or download your signed lease below.</p>
@@ -336,13 +339,13 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         </div>
       ) : null}
 
-      {!loading && isTenantFlow && session?.tenantSignedAt && session?.managerSignedAt && session?.status !== 'signed' ? (
+      {!loading && isTenantFlow && session?.tenantSignedAt && session?.managerSignedAt && !session?.documentReady ? (
         <div role="status" className="empty-state">
           <h4>Both signatures received</h4>
           <p>Your signature and the manager’s signature have been saved. Management is completing the final PDF archive.</p>
         </div>
       ) : null}
-      {!loading && !isTenantFlow && session?.tenantSignedAt && session?.managerSignedAt && session?.status !== 'signed' ? (
+      {!loading && !isTenantFlow && session?.tenantSignedAt && session?.managerSignedAt && !session?.documentReady ? (
         <div>
           <p>Both signatures are saved. The final PDF still needs to be generated or uploaded.</p>
           <div className="form-actions">
@@ -350,6 +353,29 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
               {saving ? 'Retrying…' : 'Retry PDF generation'}
             </button>
           </div>
+        </div>
+      ) : null}
+
+      {!loading && isTenantFlow && sourceDocument ? (
+        <div className="panel qr-lease-source-panel" style={{ marginBottom: '12px' }}>
+          <strong>Review the complete lease before signing</strong>
+          <p className="muted">{sourceDocument.name}</p>
+          {sourceDocument.mimeType === 'application/pdf' ? (
+            <iframe className="qr-lease-source-preview" title="Lease agreement preview" src={sourceDocument.previewUrl} />
+          ) : sourceDocument.mimeType?.startsWith('image/') ? (
+            <img className="qr-lease-source-image" src={sourceDocument.previewUrl} alt="Lease agreement preview" />
+          ) : (
+            <p className="muted">This lease file cannot be previewed in the browser. Download it to review the complete agreement before signing.</p>
+          )}
+          <div className="form-actions">
+            <a className="small-btn" href={sourceDocument.previewUrl} target="_blank" rel="noopener noreferrer">Open Lease</a>
+            <a className="small-btn" href={sourceDocument.downloadUrl}>Download Lease</a>
+          </div>
+        </div>
+      ) : null}
+      {!loading && isTenantFlow && !sourceDocument ? (
+        <div className="empty-state" role="status">
+          <p>Management has not uploaded a lease document for review yet. Please contact the property manager before signing.</p>
         </div>
       ) : null}
 

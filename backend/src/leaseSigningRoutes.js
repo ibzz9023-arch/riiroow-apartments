@@ -136,7 +136,7 @@ const sessionResponse = (session) => ({
   tenantSignedAt: session.tenant_signed_at,
   managerName: session.manager_name,
   managerSignedAt: session.manager_signed_at,
-  documentReady: session.status === 'signed',
+  documentReady: session.status === 'signed' && Boolean(session.final_document_id),
   canRegeneratePdf: Boolean(session.tenant_signature_path && session.manager_signature_path),
 });
 
@@ -289,7 +289,7 @@ const finalizeSession = async (session, appOrigin) => {
 
 
 const finalizeReadySession = async (session, req) => {
-  if (!session || session.status === 'signed' ||
+  if (!session || (session.status === 'signed' && session.final_document_id) ||
       !session.tenant_signature_path || !session.manager_signature_path ||
       !session.tenant_signed_at || !session.manager_signed_at) {
     return session;
@@ -320,9 +320,46 @@ tenantLeaseSigningRouter.get('/:unitNumber/lease-signing', requireTenantQrSessio
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    const readySession = await finalizeReadySession(session, req);
-    if (readySession?.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
+    let readySession = session;
+    try {
+      readySession = await finalizeReadySession(session, req);
+      if (readySession?.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
+    } catch (finalizeError) {
+      // Keep the source lease reviewable even if final PDF recovery needs management attention.
+      console.error('Tenant QR signed lease finalization is pending:', finalizeError?.message || finalizeError);
+    }
+
+    const { data: sourceDocumentRow, error: sourceDocumentError } = await supabaseServiceRole
+      .from('lease_documents')
+      .select('id, original_name, mime_type, file_size, storage_path')
+      .eq('lease_id', current.lease.id)
+      .neq('document_type', 'signed_lease')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (sourceDocumentError) throw sourceDocumentError;
+
+    let sourceDocument = null;
+    if (sourceDocumentRow?.storage_path) {
+      const storage = supabaseServiceRole.storage.from(BUCKET);
+      const [{ data: preview, error: previewError }, { data: download, error: downloadError }] = await Promise.all([
+        storage.createSignedUrl(sourceDocumentRow.storage_path, 300),
+        storage.createSignedUrl(sourceDocumentRow.storage_path, 300, { download: sourceDocumentRow.original_name }),
+      ]);
+      if (previewError) throw previewError;
+      if (downloadError) throw downloadError;
+      sourceDocument = {
+        id: sourceDocumentRow.id,
+        name: sourceDocumentRow.original_name,
+        mimeType: sourceDocumentRow.mime_type,
+        fileSize: Number(sourceDocumentRow.file_size || 0),
+        previewUrl: preview.signedUrl,
+        downloadUrl: download.signedUrl,
+      };
+    }
+
     return res.json({
+      sourceDocument,
       lease: {
         id: current.lease.id,
         tenantName: current.tenant.name,
