@@ -18,6 +18,7 @@ import {
   reviewMoveOutRequest,
 } from './src/moveOutRequests.js';
 import { financialRouter } from './src/financialRoutes.js';
+import { formerTenantPortalRouter } from './src/formerTenantPortal.js';
 import { managerTasksRouter } from './src/managerTasks.js';
 import { propertyInspectionRouter } from './src/propertyInspectionRoutes.js';
 import { documentArchiveRouter } from './src/documentArchiveRoutes.js';
@@ -112,6 +113,7 @@ app.use('/api/document-archive', documentArchiveRouter);
 app.use('/api/property-passport', propertyPassportRouter);
 app.use('/api/handovers', handoverRouter);
 app.use('/api/tenant-history', tenantHistoryRouter);
+app.use('/api/former-tenant', formerTenantPortalRouter);
 
 const QR_MEDIA_BUCKET = 'maintenance-evidence';
 const QR_MEDIA_LIMITS = {
@@ -1561,7 +1563,7 @@ app.post(
 // Admin: list tenant payment notifications.
 app.get(
   '/api/manager/payment-notifications',
-  requireRoles('Admin'),
+  requireRoles('Admin', 'Manager'),
   async (req, res) => {
     try {
       const notifications = await listManagerPaymentNotifications();
@@ -1578,7 +1580,7 @@ app.get(
 // Admin: review a tenant payment notification.
 app.patch(
   '/api/manager/payment-notifications/:id',
-  requireRoles('Admin'),
+  requireRoles('Admin', 'Manager'),
   async (req, res) => {
     try {
       const result = await reviewPaymentNotification({
@@ -1622,7 +1624,7 @@ app.post(
 // Admin: list tenant move-out requests.
 app.get(
   '/api/manager/move-out-requests',
-  requireRoles('Admin'),
+  requireRoles('Admin', 'Manager'),
   async (req, res) => {
     try {
       const result = await listManagerMoveOutRequests();
@@ -1639,7 +1641,7 @@ app.get(
 // Admin: approve or reject a move-out request without terminating its lease.
 app.patch(
   '/api/manager/move-out-requests/:id',
-  requireRoles('Admin'),
+  requireRoles('Admin', 'Manager'),
   async (req, res) => {
     try {
       const result = await reviewMoveOutRequest({

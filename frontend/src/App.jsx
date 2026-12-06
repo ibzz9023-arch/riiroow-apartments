@@ -6,6 +6,8 @@ import DocumentArchive from './DocumentArchive.jsx';
 import PropertyDocumentVault from './PropertyDocumentVault.jsx';
 import PropertyPassport from './PropertyPassport.jsx';
 import PropertyOperations from './PropertyOperations.jsx';
+import FormerTenantPortal from './FormerTenantPortal.jsx';
+import FormerTenantRequests from './FormerTenantRequests.jsx';
 import TenantHandoverPortal from './TenantHandoverPortal.jsx';
 import ApprovalRequests from './ApprovalRequests.jsx';
 import ManagerDailyPlanner from './ManagerDailyPlanner.jsx';
@@ -3720,7 +3722,7 @@ const handleLogin = async (event) => {
 
 
   if (leaseDocumentsToken) {
-    return <LeaseDocumentsPublicPage accessToken={leaseDocumentsToken} />;
+    return <FormerTenantPortal accessToken={leaseDocumentsToken} />;
   }
 
   if (!user) {
@@ -3780,6 +3782,7 @@ const handleLogin = async (event) => {
     ['propertyDocumentVault', 'Property Document Vault'],
     ['paymentNotifications', 'Payment Notifications'],
     ['moveOutRequests', 'Move-out Requests'],
+    ['formerTenantRequests', 'Former Tenant Requests'],
     ['approvalRequests', 'Approval Requests'],
     ['managerTasks', 'Manager Workspace'],
     ['propertyInspections', 'Property Inspections'],
@@ -3789,7 +3792,7 @@ const handleLogin = async (event) => {
     ['reports', 'Reports'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'propertyDocumentVault', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'propertyDocumentVault', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
     if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
@@ -5337,6 +5340,10 @@ const handleLogin = async (event) => {
 
             {activeTab === 'propertyOperations' && ['admin', 'manager'].includes(role) ? (
               <PropertyOperations requestJson={requestJson} />
+            ) : null}
+
+            {activeTab === 'formerTenantRequests' && ['admin', 'manager'].includes(role) ? (
+              <FormerTenantRequests requestJson={requestJson} />
             ) : null}
 
             {activeTab === 'documents' && ['admin', 'manager'].includes(role) ? (
