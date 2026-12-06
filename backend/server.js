@@ -1723,6 +1723,25 @@ app.patch('/api/approval-requests/:id', requireRoles('Admin'), async (req, res) 
 app.post('/api/manager/leases/:leaseId/tenant-pin', requireRoles('Admin', 'Manager'), generateTenantPin);
 
 app.post('/api/public/qr/:unitNumber/verify-pin', verifyTenantPin);
+
+app.get('/api/public/qr/:unitNumber/profile', requireTenantQrSession, async (req, res) => {
+  try {
+    const tenantId = req.tenantQrAccess?.tenantId;
+    if (!tenantId) return res.status(404).json({ error: 'Tenant profile is unavailable.' });
+    const tenants = await getTenants();
+    const tenant = tenants.find((item) => String(item.id) === String(tenantId));
+    if (!tenant) return res.status(404).json({ error: 'Tenant profile is unavailable.' });
+    const [tenantWithPhoto] = await tenantsWithPhotoUrls([tenant]);
+    return res.json({
+      name: String(tenant.name || ''),
+      unitNumber: req.tenantQrAccess.unitNumber,
+      photoUrl: tenantWithPhoto?.photoUrl || null,
+    });
+  } catch (error) {
+    console.error('Tenant QR profile error:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to load the tenant profile.' });
+  }
+});
 app.post('/api/public/qr/:unitNumber/maintenance', requireTenantQrSession, parseQrMaintenanceMultipart, async (req, res) => {
   let item = null;
   let hasQrMedia = false;
