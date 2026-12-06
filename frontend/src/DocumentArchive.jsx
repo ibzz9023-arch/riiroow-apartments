@@ -13,6 +13,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
   const [documents, setDocuments] = useState([]);
   const [leaseDocuments, setLeaseDocuments] = useState([]);
   const [linkedRecords, setLinkedRecords] = useState({ tenants: [], expenses: [] });
+  const [propertyRecords, setPropertyRecords] = useState([]);
   const [archiveStats, setArchiveStats] = useState({ activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
@@ -43,15 +44,20 @@ export default function DocumentArchive({ requestJson, token, role }) {
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set('search', search.trim());
-      if (category) params.set('category', category);
+      const unitSearch = /^\d{1,6}$/.test(search.trim());
+      if (category && !unitSearch) params.set('category', category);
       if (includeArchived) params.set('includeArchived', 'true');
       const linkedRecordsRequest = search.trim().length >= 2
         ? requestJsonRef.current(`/api/document-archive/linked-records?search=${encodeURIComponent(search.trim())}`)
         : Promise.resolve({ tenants: [], expenses: [] });
-      const [data, linked, records] = await Promise.all([
+      const propertyRecordsRequest = search.trim().length >= 2
+        ? requestJsonRef.current('/api/document-archive/generated-records/')
+        : Promise.resolve({ files: [] });
+      const [data, linked, records, generated] = await Promise.all([
         requestJsonRef.current(`/api/document-archive?${params.toString()}`),
         requestJsonRef.current('/api/document-archive/linked-leases'),
         linkedRecordsRequest,
+        propertyRecordsRequest,
       ]);
       setDocuments(Array.isArray(data.documents) ? data.documents : []);
       setLeaseDocuments(Array.isArray(linked.documents) ? linked.documents : []);
@@ -59,6 +65,12 @@ export default function DocumentArchive({ requestJson, token, role }) {
         tenants: Array.isArray(records.tenants) ? records.tenants : [],
         expenses: Array.isArray(records.expenses) ? records.expenses : [],
       });
+      const term = search.trim().toLocaleLowerCase();
+      const isUnitSearch = /^\d{1,6}$/.test(term);
+      setPropertyRecords((Array.isArray(generated.files) ? generated.files : []).filter((item) => {
+        if (isUnitSearch) return String(item.unitNumber ?? '') === String(Number(term));
+        return [item.title, item.category, item.tenantName, item.unitNumber].join(' ').toLocaleLowerCase().includes(term);
+      }));
       setArchiveStats(data.stats || { activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
       setCategories(Array.isArray(data.categories) ? data.categories : []);
     } catch (loadError) {
@@ -137,6 +149,31 @@ export default function DocumentArchive({ requestJson, token, role }) {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (downloadError) {
       setError(downloadError.message || 'Unable to download this document.');
+    }
+  };
+
+  const downloadGeneratedRecord = async (record) => {
+    setError('');
+    try {
+      const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+      const response = await fetch(`${apiBaseUrl}${record.generatedUrl}?download=1`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Unable to download this property record.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = record.originalName || 'Riiroow-property-record.pdf';
+      window.document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (downloadError) {
+      setError(downloadError.message || 'Unable to download this property record.');
     }
   };
 
@@ -322,6 +359,20 @@ export default function DocumentArchive({ requestJson, token, role }) {
             <div><h3>Search existing Riiroow records</h3><p>Related records are shown from their original modules. This search does not copy or alter payment, lease, or tenant data.</p>{role === 'manager' ? <p>Payment ledger and financial expense details remain restricted to Admin.</p> : null}</div>
             <span className="document-archive-badge">{linkedRecords.tenants.length} tenant matches</span>
           </div>
+          {propertyRecords.length ? (
+            <div className="document-archive-linked-records">
+              <h4>All property record categories ({propertyRecords.length})</h4>
+              {propertyRecords.map((record) => (
+                <div className="document-archive-linked-record" key={record.generatedUrl}>
+                  <div>
+                    <strong>{record.title}</strong>
+                    <p>{record.category} · Unit {record.unitNumber || '—'}{record.tenantName ? ' · ' + record.tenantName : ''} · {formatDate(record.uploadedAt)}</p>
+                  </div>
+                  <button type="button" className="small-btn" onClick={() => downloadGeneratedRecord(record)}>Download PDF</button>
+                </div>
+              ))}
+            </div>
+          ) : null}
           {linkedRecords.tenants.length ? linkedRecords.tenants.map((tenant) => (
             <article className="document-archive-linked-tenant" key={tenant.id}>
               <div className="document-archive-title-row">
