@@ -1551,11 +1551,13 @@ const printUnitQRCodes = async () => {
     const page = printWindow.document.getElementById('qr-page');
 
     for (const unit of units) {
-      const unitNumber = String(unit.unitNumber || '').trim();
-      const tenantPortalBaseUrl = String(import.meta.env.VITE_TENANT_PORTAL_URL || '').trim().replace(/\/+$/, '');
-      const qrData = tenantPortalBaseUrl
-        ? `${tenantPortalBaseUrl}/${encodeURIComponent(unitNumber)}`
-        : new URL(`${import.meta.env.BASE_URL}qr/${encodeURIComponent(unitNumber)}`, window.location.origin).toString();
+      const unitNumber = String(unit.unitNumber ?? unit.unit_number ?? '').trim();
+      if (!unitNumber) {
+        window.alert('A unit is missing its unit number. No QR code was generated for that record.');
+        continue;
+      }
+      const tenantPortalBaseUrl = String(import.meta.env.VITE_TENANT_PORTAL_URL || 'https://riiroow-qr.up.railway.app').trim().replace(/\/+$/, '');
+      const qrData = `${tenantPortalBaseUrl}/${encodeURIComponent(unitNumber)}`;
 
       const qrDataUrl = await QRCode.toDataURL(qrData, {
         width: 500,
