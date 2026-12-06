@@ -1566,7 +1566,10 @@ const printUnitQRCodes = async () => {
 
     for (const unit of units) {
       const unitNumber = String(unit.unitNumber || '').trim();
-      const qrData = `https://riiroow-apartments-production.up.railway.app/qr/${encodeURIComponent(unitNumber)}`;
+      const tenantPortalBaseUrl = String(import.meta.env.VITE_TENANT_PORTAL_URL || '').trim().replace(/\/+$/, '');
+      const qrData = tenantPortalBaseUrl
+        ? `${tenantPortalBaseUrl}/${encodeURIComponent(unitNumber)}`
+        : new URL(`${import.meta.env.BASE_URL}qr/${encodeURIComponent(unitNumber)}`, window.location.origin).toString();
 
       const qrDataUrl = await QRCode.toDataURL(qrData, {
         width: 500,
