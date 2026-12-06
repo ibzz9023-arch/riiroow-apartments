@@ -830,7 +830,6 @@ const [user, setUser] = useState(null);
     const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     const previousAppleTitle = appleTitle?.getAttribute('content') || '';
     const unitTitle = `Riiroow Unit ${qrUnitNumber}`;
-    const unitUrl = new URL(window.location.pathname + window.location.search, window.location.origin).toString();
     const manifestUrl = `${window.location.origin}/unit-manifest/${encodeURIComponent(qrUnitNumber)}.webmanifest`;
     if (manifestLink) manifestLink.href = manifestUrl;
     document.title = unitTitle;
