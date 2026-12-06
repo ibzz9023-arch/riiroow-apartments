@@ -1679,3 +1679,44 @@ tbody tr:hover {
     background: #fff !important;
   }
 }
+
+
+/* Riiroow tenant QR portal — gold, charcoal and ivory brand treatment. */
+.tenant-portal-live { min-height: 100vh; padding: 28px 14px; background: #f4f1eb; color: #24221e; }
+.tenant-portal-live .tenant-portal-card { width: min(100%, 480px); padding: 0; overflow: hidden; border: 1px solid #e7e1d6; border-radius: 26px; background: #fff; box-shadow: 0 24px 70px rgba(31,27,20,.12); }
+.tenant-portal-live .qr-language-picker { padding: 18px 22px 0; }
+.tenant-portal-live .brand-header { margin: 0; padding: 16px 22px 18px; border-bottom: 1px solid #f0ede7; }
+.tenant-portal-live .brand-mark { width: 72px; height: 48px; flex: 0 0 72px; }
+.tenant-portal-live .brand-copy .eyebrow { color: #9b8d76; letter-spacing: .14em; font-size: 9px; font-weight: 800; }
+.tenant-portal-live .brand-copy h1 { color: #24221e; font-size: 18px; }
+.tenant-portal-live .auth-intro { margin: 0; padding: 20px 22px 12px; color: #817b70; font-size: 13px; }
+.tenant-portal-profile { display:flex; align-items:center; gap:13px; margin: 8px 22px 22px; padding: 13px; border:1px solid #eee8dd; border-radius:16px; background:#fcfaf6; }
+.tenant-portal-avatar { display:grid; place-items:center; flex:0 0 54px; width:54px; height:54px; overflow:hidden; border-radius:50%; border:2px solid #d6b77e; background:#f4ead8; color:#78551d; font-size:22px; font-weight:800; }
+.tenant-portal-avatar img { width:100%; height:100%; object-fit:cover; }
+.tenant-portal-profile-copy { display:grid; gap:3px; min-width:0; flex:1; }
+.tenant-portal-profile-copy span { color:#9b8d76; font-size:8px; font-weight:800; letter-spacing:.13em; }
+.tenant-portal-profile-copy strong { color:#24221e; font-size:14px; }
+.tenant-portal-profile-copy small { color:#817b70; font-size:10px; }
+.tenant-portal-profile-status { color:#b08035; }
+.tenant-portal-services { padding: 0 22px 24px; }
+.tenant-portal-section-heading { display:flex; justify-content:space-between; align-items:end; gap:8px; margin-bottom:12px; }
+.tenant-portal-section-heading span { color:#9b8d76; font-size:9px; font-weight:800; letter-spacing:.14em; }
+.tenant-portal-section-heading h2 { margin:4px 0 0; color:#24221e; font-size:18px; }
+.tenant-portal-section-heading > small { color:#a69a87; font-size:9px; font-weight:800; }
+.tenant-portal-live .stacked-sections { gap:9px; }
+.tenant-portal-service { display:flex; align-items:center; gap:12px; width:100%; min-height:68px; padding:12px; border:1px solid #eeeae3; border-radius:14px; background:#fff; color:#28251f; text-align:start; cursor:pointer; transition:border-color .18s, transform .18s, box-shadow .18s; }
+.tenant-portal-service:hover { border-color:#d6b77e; transform:translateY(-1px); box-shadow:0 6px 16px rgba(38,30,18,.05); }
+.tenant-portal-service-icon { display:grid; place-items:center; flex:0 0 40px; width:40px; height:40px; border-radius:12px; background:#f8f0e2; color:#9a6a1e; font-size:20px; font-weight:800; }
+.tenant-portal-service-copy { display:grid; flex:1; min-width:0; gap:4px; }
+.tenant-portal-service-copy strong { color:#28251f; font-size:12px; }
+.tenant-portal-service-copy small { color:#817b70; font-size:10px; line-height:1.4; }
+.tenant-portal-service > b { color:#a99b85; font-size:22px; font-weight:400; }
+.tenant-portal-reminder { display:grid; gap:4px; margin-top:15px; padding:13px; border:1px solid #eee4d1; border-radius:13px; background:#fbf7ef; color:#534630; }
+.tenant-portal-reminder strong { font-size:10px; }
+.tenant-portal-reminder small { color:#82745e; font-size:9px; line-height:1.5; }
+.tenant-portal-live .panel { margin: 14px 22px 22px !important; border-color:#e7e1d6; border-radius:16px; }
+.tenant-portal-live .primary-btn { background:linear-gradient(135deg,#c88a28,#9a6416); box-shadow:0 5px 12px rgba(200,138,40,.18); }
+.tenant-portal-live .secondary-btn, .tenant-portal-live .small-btn { background:#f8f0e2; color:#78551d; }
+.tenant-portal-live input:focus, .tenant-portal-live select:focus, .tenant-portal-live textarea:focus { border-color:#c88a28; box-shadow:0 0 0 3px rgba(200,138,40,.12); }
+.tenant-portal-live .qr-form-panel { background:#fff; }
+@media (max-width:640px) { .tenant-portal-live { padding:0; background:#fff; } .tenant-portal-live .tenant-portal-card { width:100%; min-height:100vh; border:0; border-radius:0; box-shadow:none; } }
