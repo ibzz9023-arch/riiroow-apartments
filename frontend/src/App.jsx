@@ -830,20 +830,7 @@ const [user, setUser] = useState(null);
     const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     const previousAppleTitle = appleTitle?.getAttribute('content') || '';
     const unitTitle = `Riiroow Unit ${qrUnitNumber}`;
-    const unitUrl = new URL(window.location.pathname + window.location.search, window.location.origin).toString();
-    const manifest = {
-      id: unitUrl,
-      name: `Riiroow Apartments — Unit ${qrUnitNumber}`,
-      short_name: `Unit ${qrUnitNumber}`,
-      description: `Riiroow tenant portal for Unit ${qrUnitNumber}`,
-      start_url: unitUrl,
-      scope: `${window.location.origin}/`,
-      display: 'standalone',
-      background_color: '#100F0D',
-      theme_color: '#100F0D',
-      icons: [{ src: `${window.location.origin}/riiroow-favicon.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
-    };
-    const manifestUrl = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+    const manifestUrl = `${window.location.origin}/unit-manifest/${encodeURIComponent(qrUnitNumber)}.webmanifest`;
     if (manifestLink) manifestLink.href = manifestUrl;
     document.title = unitTitle;
     if (appleTitle) appleTitle.content = unitTitle;
@@ -852,7 +839,6 @@ const [user, setUser] = useState(null);
       if (manifestLink && previousManifestHref) manifestLink.setAttribute('href', previousManifestHref);
       document.title = previousTitle;
       if (appleTitle) appleTitle.content = previousAppleTitle;
-      URL.revokeObjectURL(manifestUrl);
     };
   }, [qrUnitNumber]);
 
