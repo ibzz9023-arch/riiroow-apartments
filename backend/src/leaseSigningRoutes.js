@@ -320,8 +320,14 @@ tenantLeaseSigningRouter.get('/:unitNumber/lease-signing', requireTenantQrSessio
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    const readySession = await finalizeReadySession(session, req);
-    if (readySession?.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
+    let readySession = session;
+    try {
+      readySession = await finalizeReadySession(session, req);
+      if (readySession?.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
+    } catch (finalizeError) {
+      // Keep the source lease reviewable even if final PDF recovery needs management attention.
+      console.error('Tenant QR signed lease finalization is pending:', finalizeError?.message || finalizeError);
+    }
 
     const { data: sourceDocumentRow, error: sourceDocumentError } = await supabaseServiceRole
       .from('lease_documents')
