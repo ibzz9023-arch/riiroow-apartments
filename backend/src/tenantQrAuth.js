@@ -392,3 +392,36 @@ export const requireTenantQrSession = async (req, res, next) => {
     });
   }
 };
+
+
+/** Return only the authenticated tenant's own profile details for the QR portal. */
+export const getTenantQrProfile = async (req, res) => {
+  try {
+    const tenantId = req.tenantQrAccess?.tenantId;
+    if (!tenantId || !supabase) {
+      return res.status(404).json({ error: 'Tenant profile is unavailable.' });
+    }
+
+    const { data: tenant, error } = await supabase
+      .from('tenants')
+      .select('name, photo_storage_path')
+      .eq('id', tenantId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!tenant) return res.status(404).json({ error: 'Tenant profile is unavailable.' });
+
+    let photoUrl = null;
+    if (tenant.photo_storage_path) {
+      const { data: signedPhoto, error: photoError } = await supabase.storage
+        .from('tenant-photos')
+        .createSignedUrl(tenant.photo_storage_path, 3600);
+      if (photoError) throw photoError;
+      photoUrl = signedPhoto?.signedUrl || null;
+    }
+
+    return res.json({ name: tenant.name || '', photoUrl });
+  } catch (error) {
+    console.error('Load tenant QR profile failed:', error?.message || error);
+    return res.status(500).json({ error: 'Unable to load your tenant profile.' });
+  }
+};
