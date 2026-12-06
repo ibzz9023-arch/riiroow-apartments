@@ -3934,7 +3934,7 @@ const handleLogin = async (event) => {
     setPaymentReviewBusyId(notificationId);
     setPaymentNotificationsError('');
     try {
-      await requestJson(\`/api/manager/payment-notifications/\${encodeURIComponent(notificationId)}/record-receipt\`, {
+      await requestJson(`/api/manager/payment-notifications/${encodeURIComponent(notificationId)}/record-receipt`, {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey },
         body: {
