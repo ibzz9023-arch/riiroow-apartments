@@ -1,0 +1,102 @@
+/* Isolated styling for the tenant portal design preview. */
+.tenant-preview {
+  min-height: 100vh;
+  padding: 28px 16px 36px;
+  background: #f4f1eb;
+  color: #24221e;
+  font-family: Inter, 'Segoe UI', sans-serif;
+}
+.tenant-preview-device {
+  width: min(100%, 440px);
+  min-height: 820px;
+  margin: 0 auto;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e7e1d6;
+  border-radius: 30px;
+  box-shadow: 0 24px 70px rgba(31, 27, 20, .12);
+  display: flex;
+  flex-direction: column;
+}
+.tenant-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 22px 17px;
+  border-bottom: 1px solid #f0ede7;
+}
+.tenant-preview-brand { display: flex; align-items: center; gap: 12px; }
+.tenant-preview-brand img { width: 58px; height: 42px; object-fit: contain; }
+.tenant-preview-brand div { display: grid; gap: 3px; }
+.tenant-preview-brand span, .tenant-preview-overline, .tenant-preview-unitline > span:first-child, .tenant-preview-section-heading > div > span {
+  color: #9b8d76; font-size: 9px; font-weight: 800; letter-spacing: .15em;
+}
+.tenant-preview-brand strong { font-size: 13px; letter-spacing: -.02em; }
+.tenant-preview-language { border: 1px solid #e9e3d8; background: #fff; color: #5d5140; border-radius: 10px; padding: 9px 10px; font-size: 11px; font-weight: 800; }
+.tenant-preview-content { flex: 1; padding: 24px 22px 26px; }
+.tenant-preview-unitline { display: flex; justify-content: space-between; align-items: center; }
+.tenant-preview-secure { color: #557c61; font-size: 10px; font-weight: 700; }
+.tenant-preview-secure i { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #5d9a6d; vertical-align: 1px; }
+.tenant-preview-content h1 { margin: 9px 0 4px; font-size: 27px; letter-spacing: -.055em; }
+.tenant-preview-subtitle { margin: 0; color: #817b70; font-size: 12px; }
+.tenant-preview-homecard {
+  position: relative; overflow: hidden; margin: 23px 0 27px; padding: 18px 19px 16px;
+  border-radius: 18px; color: #fff; background: linear-gradient(120deg, #1b1a18 0%, #30291f 68%, #49351d 100%);
+  box-shadow: 0 13px 25px rgba(35, 29, 20, .16);
+}
+.tenant-preview-homecard-top, .tenant-preview-homecard-bottom { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; }
+.tenant-preview-homecard-top { color: #c9b99c; font-size: 9px; letter-spacing: .13em; font-weight: 800; }
+.tenant-preview-live { color: #e7c27d; letter-spacing: .06em; }
+.tenant-preview-unitnumber { position: relative; z-index: 1; margin: 12px 0 9px; font-size: 48px; line-height: 1; font-weight: 750; letter-spacing: -.06em; }
+.tenant-preview-homecard-bottom { padding-top: 13px; border-top: 1px solid rgba(255,255,255,.14); color: #d2c7b5; font-size: 10px; }
+.tenant-preview-card-decoration { position: absolute; width: 190px; height: 190px; right: -65px; top: -95px; border: 1px solid rgba(217,169,91,.25); border-radius: 50%; box-shadow: 0 0 0 18px rgba(217,169,91,.035), 0 0 0 38px rgba(217,169,91,.025); }
+.tenant-preview-section-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 12px; }
+.tenant-preview-section-heading h2 { margin: 4px 0 0; font-size: 17px; letter-spacing: -.035em; }
+.tenant-preview-count { color: #a69a87; font-size: 9px; font-weight: 800; letter-spacing: .08em; }
+.tenant-preview-services { display: grid; gap: 9px; }
+.tenant-preview-service { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 11px; text-align: left; border: 1px solid #eeeae3; border-radius: 14px; background: #fff; color: inherit; cursor: pointer; transition: border-color .18s, transform .18s, box-shadow .18s; }
+.tenant-preview-service:hover { border-color: #d6b77e; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(38,30,18,.05); }
+.tenant-preview-service-icon { flex: 0 0 39px; width: 39px; height: 39px; display: grid; place-items: center; border-radius: 12px; font-size: 19px; font-weight: 800; }
+.tenant-preview-service-icon.gold { color: #9a6a1e; background: #f8f0e2; }
+.tenant-preview-service-icon.green { color: #39745a; background: #eaf3ed; }
+.tenant-preview-service-icon.blue { color: #54718c; background: #edf2f7; }
+.tenant-preview-service-icon.purple { color: #75638b; background: #f1edf5; }
+.tenant-preview-service-copy { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.tenant-preview-service-copy strong { font-size: 12px; }
+.tenant-preview-service-copy small { color: #817b70; font-size: 10px; line-height: 1.45; }
+.tenant-preview-chevron { color: #a99b85; font-size: 22px; line-height: 1; }
+.tenant-preview-notice { display: flex; gap: 10px; align-items: center; width: 100%; margin-top: 15px; padding: 12px; border: 1px solid #eee4d1; border-radius: 13px; background: #fbf7ef; color: #534630; text-align: left; cursor: pointer; }
+.tenant-preview-notice-icon { display: grid; place-items: center; flex: 0 0 23px; height: 23px; border-radius: 50%; background: #ead8b7; color: #78551d; font-size: 12px; font-weight: 800; }
+.tenant-preview-notice > span:nth-child(2) { flex: 1; display: grid; gap: 3px; }
+.tenant-preview-notice strong { font-size: 10px; }
+.tenant-preview-notice small { color: #82745e; font-size: 9px; line-height: 1.4; }
+.tenant-preview-detail { padding-top: 7px; }
+.tenant-preview-back { border: 0; padding: 7px 0 20px; background: transparent; color: #86652f; font-size: 11px; font-weight: 800; cursor: pointer; }
+.tenant-preview-detail-icon { display: grid; place-items: center; width: 55px; height: 55px; margin: 12px 0 18px; border-radius: 16px; background: #f8f0e2; color: #9a6a1e; font-size: 25px; }
+.tenant-preview-detail h2 { margin: 8px 0; font-size: 23px; letter-spacing: -.045em; }
+.tenant-preview-detail > p { color: #817b70; font-size: 12px; line-height: 1.65; }
+.tenant-preview-action { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 15px; border: 1px solid #eae5dc; border-radius: 14px; background: #fff; color: #28251f; text-align: left; cursor: pointer; }
+.tenant-preview-action.primary { border-color: #d8bb8c; background: #fcf8f0; }
+.tenant-preview-action > span:first-child { color: #98702f; font-size: 21px; }
+.tenant-preview-action > span:nth-child(2) { flex: 1; display: grid; gap: 4px; }
+.tenant-preview-action strong { font-size: 12px; }
+.tenant-preview-action small { color: #817b70; font-size: 10px; }
+.tenant-preview-action b { color: #9b8d76; font-size: 20px; }
+.tenant-preview-inline-note, .tenant-preview-placeholder { margin-top: 18px; padding: 16px; border: 1px dashed #d9c9ad; border-radius: 14px; background: #fcfaf6; }
+.tenant-preview-inline-note strong, .tenant-preview-placeholder strong { font-size: 12px; }
+.tenant-preview-inline-note p, .tenant-preview-placeholder small { display: block; color: #817b70; font-size: 11px; line-height: 1.6; }
+.tenant-preview-inline-note small { color: #9a6a1e; font-size: 9px; font-weight: 700; }
+.tenant-preview-placeholder { display: grid; gap: 7px; margin-top: 22px; }
+.tenant-preview-placeholder > span { color: #b08035; font-size: 20px; }
+.tenant-preview-previewlabel { display: inline-block; margin-top: 17px; color: #9a6a1e; font-size: 9px; font-weight: 800; letter-spacing: .12em; }
+.tenant-preview-footer { display: flex; justify-content: space-around; padding: 11px 12px 15px; border-top: 1px solid #f0ede7; background: #fff; }
+.tenant-preview-footer button { display: grid; justify-items: center; gap: 4px; min-width: 72px; padding: 5px; border: 0; background: transparent; color: #9a9388; cursor: pointer; }
+.tenant-preview-footer button span { font-size: 19px; }
+.tenant-preview-footer button small { font-size: 9px; font-weight: 700; }
+.tenant-preview-footer button.active { color: #a77527; }
+.tenant-preview-caption { margin: 14px auto 0; text-align: center; color: #9b8d76; font-size: 9px; font-weight: 800; letter-spacing: .14em; }
+@media (max-width: 480px) {
+  .tenant-preview { padding: 0; background: #fff; }
+  .tenant-preview-device { min-height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
+  .tenant-preview-caption { padding: 0 12px 18px; }
+}
