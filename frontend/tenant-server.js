@@ -37,6 +37,28 @@ const server = http.createServer((request, response) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(request.url || '/', 'http://localhost').pathname); }
   catch { response.writeHead(400); return response.end('Bad request'); }
+  const unitManifestMatch = pathname.match(/^\\/unit-manifest\\/([A-Za-z0-9_-]{1,32})\\.webmanifest$/i);
+  if (unitManifestMatch) {
+    const unitNumber = unitManifestMatch[1];
+    const unitPath = `/${encodeURIComponent(unitNumber)}`;
+    const manifest = {
+      id: unitPath,
+      name: `Riiroow Apartments — Unit ${unitNumber}`,
+      short_name: `Unit ${unitNumber}`,
+      description: `Riiroow tenant portal for Unit ${unitNumber}`,
+      start_url: unitPath,
+      scope: '/',
+      display: 'standalone',
+      background_color: '#100F0D',
+      theme_color: '#100F0D',
+      icons: [{ src: '/riiroow-favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+    };
+    response.writeHead(200, {
+      'Content-Type': 'application/manifest+json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    return response.end(request.method === 'HEAD' ? undefined : JSON.stringify(manifest));
+  }
   if (pathname === '/') {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return response.end(request.method === 'HEAD' ? undefined : landingPage);
