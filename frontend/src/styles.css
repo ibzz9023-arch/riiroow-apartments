@@ -1816,3 +1816,146 @@ tbody tr:hover {
     border:0 !important; border-radius:0 !important; box-shadow:none !important;
   }
 }
+
+
+/* Active tenant QR portal — enforce the approved Riiroow palette at every viewport. */
+.auth-shell.qr-tenant-page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 24px 16px;
+  background: #F4F1EB !important;
+  color: #24221E !important;
+}
+.auth-shell.qr-tenant-page .auth-card {
+  box-sizing: border-box;
+  width: min(100%, 500px);
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 28px 24px;
+  background: #FFFFFF !important;
+  color: #24221E !important;
+  border: 1px solid #EEEAE3 !important;
+  border-radius: 22px !important;
+  box-shadow: 0 12px 32px rgba(36,34,30,.07) !important;
+}
+.qr-tenant-page .brand-mark {
+  background: #F8F0E2 !important;
+  border: 1px solid #EEEAE3 !important;
+  box-shadow: none !important;
+}
+.qr-tenant-page .brand-copy .eyebrow { color: #9B8D76 !important; opacity: 1; }
+.qr-tenant-page .brand-copy h1,
+.qr-tenant-page h2,
+.qr-tenant-page h3,
+.qr-tenant-page h4 { color: #24221E; }
+.qr-tenant-page .auth-intro,
+.qr-tenant-page .muted { color: #817B70 !important; }
+.qr-tenant-page .qr-language-picker,
+.qr-tenant-page .qr-language-picker label { color: #5D5140 !important; }
+.qr-tenant-page .qr-language-picker select {
+  box-sizing: border-box;
+  background: #FFFFFF !important;
+  color: #5D5140 !important;
+  border: 1px solid #E9E3D8 !important;
+}
+.qr-tenant-page .panel,
+.qr-tenant-page .qr-form-panel {
+  background: #FFFFFF !important;
+  color: #24221E !important;
+  border: 1px solid #EEEAE3 !important;
+  box-shadow: 0 5px 16px rgba(36,34,30,.035) !important;
+}
+.qr-tenant-page .panel-header h3 { color: #24221E !important; }
+.qr-tenant-page .auth-form label,
+.qr-tenant-page .crud-form label { color: #817B70 !important; }
+.qr-tenant-page .auth-form input,
+.qr-tenant-page .crud-form input,
+.qr-tenant-page .crud-form select,
+.qr-tenant-page .crud-form textarea,
+.qr-tenant-page input,
+.qr-tenant-page select,
+.qr-tenant-page textarea {
+  background: #FFFFFF !important;
+  color: #5D5140 !important;
+  border-color: #E9E3D8 !important;
+}
+.qr-tenant-page .primary-btn,
+.qr-tenant-page button.primary-btn {
+  background: #A77527 !important;
+  border: 1px solid #A77527 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 10px rgba(167,117,39,.14) !important;
+}
+.qr-tenant-page .secondary-btn,
+.qr-tenant-page .small-btn,
+.qr-tenant-page a.small-btn,
+.qr-tenant-page button.small-btn {
+  background: #F8F0E2 !important;
+  border: 1px solid #EEE4D1 !important;
+  color: #9A6A1E !important;
+  box-shadow: none !important;
+}
+.qr-tenant-page .qr-portal-profile,
+.qr-tenant-page .qr-portal-service { background: #FFFFFF !important; }
+.qr-tenant-page .qr-portal-profile { border-color: #EEEAE3 !important; }
+.qr-tenant-page .qr-portal-profile-copy small { color: #9B8D76 !important; }
+.qr-tenant-page .qr-portal-profile-copy strong { color: #24221E !important; }
+.qr-tenant-page .qr-portal-profile-copy span { color: #817B70 !important; }
+.qr-tenant-page .qr-portal-avatar,
+.qr-tenant-page .qr-portal-service-icon {
+  background: #F8F0E2 !important;
+  color: #9A6A1E !important;
+}
+.qr-tenant-page .qr-portal-unit-card {
+  color: #FFFFFF !important;
+  background: linear-gradient(135deg,#1C1B18 0%,#2B251D 50%,#48341D 100%) !important;
+  box-shadow: 0 12px 28px rgba(36,34,30,.10) !important;
+}
+.qr-tenant-page .qr-portal-unit-top { color: #C9B99C !important; }
+.qr-tenant-page .qr-portal-unit-top b { color: #E7C27D !important; }
+.qr-tenant-page .qr-portal-unit-card > strong { color: #FFFFFF !important; }
+.qr-tenant-page .qr-portal-unit-bottom { color: #D2C7B5 !important; border-color: #49453E !important; }
+.qr-tenant-page .qr-portal-section-heading small { color: #9B8D76 !important; }
+.qr-tenant-page .qr-portal-section-heading h2 { color: #24221E !important; }
+.qr-tenant-page .qr-portal-section-heading > span { color: #A69A87 !important; }
+.qr-tenant-page .qr-portal-service { border-color: #EEEAE3 !important; }
+.qr-tenant-page .qr-portal-service strong { color: #28251F !important; }
+.qr-tenant-page .qr-portal-service small { color: #817B70 !important; }
+.qr-tenant-page .qr-portal-service em { color: #9A6A1E !important; }
+.qr-tenant-page .qr-portal-service > b { color: #A99B85 !important; }
+.qr-tenant-page .qr-portal-reminder {
+  background: #FBF7EF !important;
+  border-color: #EEE4D1 !important;
+  color: #534630 !important;
+}
+.qr-tenant-page .qr-portal-reminder > span { background: #EAD8B7 !important; color: #78551D !important; }
+.qr-tenant-page .qr-portal-reminder small { color: #82745E !important; }
+.qr-tenant-page .qr-portal-bottom-nav { border-color: #F0EDE7 !important; }
+.qr-tenant-page .qr-portal-bottom-nav button { color: #9A9388 !important; background: transparent !important; }
+.qr-tenant-page .qr-portal-bottom-nav button.active { color: #A77527 !important; }
+.qr-tenant-page .qr-lease-source-panel { background: #FFFFFF !important; border-color: #EEEAE3 !important; }
+.qr-tenant-page .qr-lease-source-preview,
+.qr-tenant-page .qr-lease-source-image { border-color: #EEEAE3 !important; }
+.qr-tenant-page button:focus-visible,
+.qr-tenant-page a:focus-visible,
+.qr-tenant-page input:focus-visible,
+.qr-tenant-page select:focus-visible,
+.qr-tenant-page textarea:focus-visible {
+  outline: 2px solid #A77527;
+  outline-offset: 2px;
+}
+@media (max-width: 560px) {
+  .auth-shell.qr-tenant-page {
+    display: block;
+    padding: 0;
+    background: #F4F1EB !important;
+  }
+  .auth-shell.qr-tenant-page .auth-card {
+    width: 100%;
+    max-width: none;
+    min-height: 100vh;
+    padding: 18px 16px 24px;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}
