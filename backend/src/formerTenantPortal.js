@@ -29,7 +29,7 @@ const resolveAccess = async (token) => {
  if(tErr) throw tErr;
  return {lease,tenant};
 };
-const safeName=(name)=>String(name||'attachment').replace(/[\\/\\x00-\\x1f\\x7f]/g,'_').replace(/[^a-zA-Z0-9._() -]/g,'_').slice(0,160)||'attachment';
+const safeName=(name)=>Array.from(String(name||'attachment')).map(ch=>{const n=ch.charCodeAt(0);return ch==='/'||n===92||n<32||n===127?'_':ch;}).join('').replace(/[^a-zA-Z0-9._() -]/g,'_').slice(0,160)||'attachment';
 const signEvidence=async(files=[])=>Promise.all(files.map(async f=>{
  const {data,error}=await db.storage.from(bucket).createSignedUrl(f.storage_path,600); if(error) throw error;
  return {id:f.id,originalName:f.original_name,url:data.signedUrl};
