@@ -1733,3 +1733,91 @@ tbody tr:hover {
 .qr-tenant-page .qr-portal-bottom-nav button.active { color:#a77527; }
 .qr-tenant-page[dir='rtl'] .qr-portal-profile,.qr-tenant-page[dir='rtl'] .qr-portal-unit-top,.qr-tenant-page[dir='rtl'] .qr-portal-unit-bottom,.qr-tenant-page[dir='rtl'] .qr-portal-section-heading,.qr-tenant-page[dir='rtl'] .qr-portal-service,.qr-tenant-page[dir='rtl'] .qr-portal-reminder { direction:rtl; }
 @media(max-width:560px) { .qr-tenant-page { display:block; padding:0; background:#171713; } .qr-tenant-page .auth-card { width:100%; min-height:100vh; padding:18px 16px 22px; background:#f6f2ea; border:0; border-radius:0; box-shadow:none; } }
+
+
+/* Former-tenant lease portal: consistent Riiroow charcoal, gold and ivory identity. */
+.former-tenant-shell {
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:flex-start;
+  padding:28px 16px;
+  background:radial-gradient(ellipse at top,#403321 0%,#24211b 42%,#171713 100%) !important;
+  color:#28251f;
+}
+.former-tenant-card {
+  box-sizing:border-box;
+  width:min(100%,860px) !important;
+  max-width:860px !important;
+  min-height:calc(100vh - 56px);
+  padding:30px !important;
+  border:1px solid #c9ad7b !important;
+  border-radius:24px !important;
+  background:#f3eee3 !important;
+  color:#28251f !important;
+  box-shadow:0 24px 70px rgba(0,0,0,.32) !important;
+}
+.former-tenant-card .brand-header { padding-bottom:18px; border-bottom:2px solid #d2b47b; }
+.former-tenant-card .brand-mark { background:#29251e; border:1px solid #b88a43; box-shadow:none; }
+.former-tenant-card .brand-copy .eyebrow { color:#94703a !important; letter-spacing:.14em; }
+.former-tenant-card .brand-copy h1 { color:#28251f !important; }
+.former-tenant-card .auth-intro { color:#6e6250 !important; }
+.former-tenant-card .panel {
+  background:#eae2d3 !important;
+  border:1px solid #d4c3a5 !important;
+  border-radius:16px !important;
+  box-shadow:0 5px 16px rgba(48,37,20,.06);
+  color:#28251f !important;
+}
+.former-tenant-card .panel h2,
+.former-tenant-card .panel h3,
+.former-tenant-card .panel strong { color:#30291f !important; }
+.former-tenant-card .panel p,
+.former-tenant-card .panel span,
+.former-tenant-card .muted { color:#6f6454; }
+.former-tenant-card .panel-header { border-bottom:1px solid #d4c3a5; }
+.former-tenant-card .summary-list { border-color:#d4c3a5 !important; }
+.former-tenant-card .summary-list > div { border-color:#d4c3a5 !important; }
+.former-tenant-card .crud-form input,
+.former-tenant-card .crud-form select,
+.former-tenant-card .crud-form textarea {
+  background:#fbf8f1 !important;
+  color:#28251f !important;
+  border:1px solid #c9b58f !important;
+  border-radius:10px;
+}
+.former-tenant-card .crud-form input:focus,
+.former-tenant-card .crud-form select:focus,
+.former-tenant-card .crud-form textarea:focus {
+  outline:2px solid #c99a4b;
+  outline-offset:1px;
+}
+.former-tenant-card .primary-btn {
+  background:linear-gradient(135deg,#c99a4b,#98651f) !important;
+  border:1px solid #895b1c !important;
+  color:#fff !important;
+  box-shadow:0 5px 14px rgba(137,91,28,.2);
+}
+.former-tenant-card .small-btn,
+.former-tenant-card a.small-btn {
+  background:#342d22 !important;
+  border:1px solid #9b753c !important;
+  color:#f5eddf !important;
+}
+.former-tenant-card .table-wrap { border:1px solid #d0bea0; border-radius:12px; overflow-x:auto; }
+.former-tenant-card table { background:#f8f4eb; color:#30291f; }
+.former-tenant-card th { background:#332d23 !important; color:#f4ead8 !important; }
+.former-tenant-card td { border-color:#dfd3bf !important; color:#30291f; }
+.former-tenant-card .success-text { color:#42633d !important; }
+.former-tenant-card .error-text { color:#9c3028 !important; }
+@media(max-width:560px) {
+  .former-tenant-shell { padding:0; background:#171713 !important; }
+  .former-tenant-card {
+    width:100% !important;
+    min-height:100vh;
+    padding:20px 16px 28px !important;
+    border:0 !important;
+    border-radius:0 !important;
+    box-shadow:none !important;
+  }
+}
