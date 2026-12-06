@@ -304,7 +304,7 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
     const propertyId = await getPropertyId();
     if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
 
-    const [tenantsResult, leasesResult, maintenanceResult, inspectionsResult, handoversResult] = await Promise.all([
+    const [tenantsResult, leasesResult, maintenanceResult, inspectionsResult, handoversResult, unitsResult] = await Promise.all([
       supabaseServiceRole.from('tenants')
         .select('id, name, unit_number, photo_storage_path, created_at')
         .eq('property_id', propertyId).order('created_at', { ascending: false }).limit(2000),
@@ -320,8 +320,9 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
       supabaseServiceRole.from('property_handovers')
         .select('id, tenant_id, unit_id, handover_type, property_id')
         .eq('property_id', propertyId).limit(2000),
+      supabaseServiceRole.from('units').select('id, unit_number').eq('property_id', propertyId),
     ]);
-    for (const result of [tenantsResult, leasesResult, maintenanceResult, inspectionsResult, handoversResult]) {
+    for (const result of [tenantsResult, leasesResult, maintenanceResult, inspectionsResult, handoversResult, unitsResult]) {
       if (result.error) throw result.error;
     }
 
@@ -330,7 +331,9 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
     const maintenance = maintenanceResult.data || [];
     const inspections = inspectionsResult.data || [];
     const handovers = handoversResult.data || [];
+    const units = unitsResult.data || [];
     const tenantById = new Map(tenants.map((row) => [row.id, row]));
+    const unitById = new Map(units.map((row) => [row.id, row]));
     const leaseById = new Map(leases.map((row) => [row.id, row]));
     const maintenanceById = new Map(maintenance.map((row) => [row.id, row]));
     const inspectionById = new Map(inspections.map((row) => [row.id, row]));
@@ -468,7 +471,7 @@ documentArchiveRouter.get('/all-files', async (req, res) => {
         const tenant = tenantById.get(handover?.tenant_id);
         addFile(row, { source: 'handover', bucket: 'property-handover-evidence', path: row.storage_path, name: row.original_name,
           mimeType: row.mime_type, fileSize: row.file_size, category: 'Move-in / Move-out handovers',
-          unitNumber: tenant?.unit_number, tenantName: tenant?.name, uploadedAt: row.created_at });
+          unitNumber: unitById.get(handover?.unit_id)?.unit_number ?? tenant?.unit_number, tenantName: tenant?.name, uploadedAt: row.created_at });
       }
     }
 
