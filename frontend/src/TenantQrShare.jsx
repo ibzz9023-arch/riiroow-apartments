@@ -8,6 +8,8 @@ export default function TenantQrShare({ unitNumber }) {
   const unit = String(unitNumber ?? '').trim();
   const tenantUrl = useMemo(() => {
     if (!unit) return '';
+    const tenantPortalBaseUrl = String(import.meta.env.VITE_TENANT_PORTAL_URL || '').trim().replace(/\/+$/, '');
+    if (tenantPortalBaseUrl) return `${tenantPortalBaseUrl}/${encodeURIComponent(unit)}`;
     return new URL(`${import.meta.env.BASE_URL}qr/${encodeURIComponent(unit)}`, window.location.origin).toString();
   }, [unit]);
 
