@@ -1732,4 +1732,4 @@ tbody tr:hover {
 .qr-tenant-page .qr-portal-bottom-nav button small { font-size:9px; font-weight:700; }
 .qr-tenant-page .qr-portal-bottom-nav button.active { color:#a77527; }
 .qr-tenant-page[dir='rtl'] .qr-portal-profile,.qr-tenant-page[dir='rtl'] .qr-portal-unit-top,.qr-tenant-page[dir='rtl'] .qr-portal-unit-bottom,.qr-tenant-page[dir='rtl'] .qr-portal-section-heading,.qr-tenant-page[dir='rtl'] .qr-portal-service,.qr-tenant-page[dir='rtl'] .qr-portal-reminder { direction:rtl; }
-@media(max-width:560px) { .qr-tenant-page { display:block; padding:0; background:#fff; } .qr-tenant-page .auth-card { width:100%; min-height:100vh; padding:18px 16px 22px; border:0; border-radius:0; box-shadow:none; } }
+@media(max-width:560px) { .qr-tenant-page { display:block; padding:0; background:#171713; } .qr-tenant-page .auth-card { width:100%; min-height:100vh; padding:18px 16px 22px; background:#f6f2ea; border:0; border-radius:0; box-shadow:none; } }
