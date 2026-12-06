@@ -3911,6 +3911,50 @@ const handleLogin = async (event) => {
     }
   };
 
+  const handleManagerRecordNotification = async (notification) => {
+    const notificationId = String(notification?.id || '');
+    if (!notificationId) return;
+    const receivedOn = window.prompt('Confirm the actual date the payment was received (YYYY-MM-DD):', todayIso());
+    if (receivedOn === null) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedOn)) {
+      setPaymentNotificationsError('Enter the actual receipt date in YYYY-MM-DD format.');
+      return;
+    }
+    const paymentMethod = window.prompt('Confirm the actual payment method:', notification.payment_method || 'Mobile Money');
+    if (paymentMethod === null) return;
+    if (!['Mobile Money', 'Bank Transfer', 'Cash', 'Other'].includes(paymentMethod.trim())) {
+      setPaymentNotificationsError('Choose Mobile Money, Bank Transfer, Cash, or Other.');
+      return;
+    }
+    const idempotencyKey = globalThis.crypto?.randomUUID?.();
+    if (!idempotencyKey) {
+      setPaymentNotificationsError('Secure receipt recording is unavailable in this browser.');
+      return;
+    }
+    setPaymentReviewBusyId(notificationId);
+    setPaymentNotificationsError('');
+    try {
+      await requestJson(\`/api/manager/payment-notifications/\${encodeURIComponent(notificationId)}/record-receipt\`, {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: {
+          amount: notification.amount,
+          receivedOn,
+          paymentMethod: paymentMethod.trim(),
+          transactionReference: notification.transaction_reference || '',
+          reviewNote: paymentReviewNote[notificationId] || '',
+          idempotencyKey,
+        },
+      });
+      await loadManagerPaymentNotifications();
+      setInfoMessage('Actual receipt confirmed and recorded from the tenant notification.');
+    } catch (recordError) {
+      setPaymentNotificationsError(recordError.message || 'Unable to record the confirmed receipt.');
+    } finally {
+      setPaymentReviewBusyId('');
+    }
+  };
+
   const loadManagerMoveOutRequests = async () => {
     setMoveOutRequestsLoading(true);
     setMoveOutRequestsError('');
@@ -5425,7 +5469,11 @@ const handleLogin = async (event) => {
 <td>
   {pending ? (
     <div className="form-actions">
-      <button type="button" className="small-btn" onClick={() => setActiveTab('financial')}>Confirm and record receipt</button>
+      {role === 'admin' ? (
+                                <button type="button" className="small-btn" onClick={() => setActiveTab('financial')}>Confirm and record receipt</button>
+                              ) : (
+                                <button type="button" className="small-btn" disabled={busy} onClick={() => handleManagerRecordNotification(notification)}>Confirm and record receipt</button>
+                              )}
       <button type="button" className="small-btn danger" disabled={busy} onClick={() => handlePaymentNotificationReview(notification, 'Rejected')}>Reject</button>
     </div>
   ) : awaitingRentRecording ? (

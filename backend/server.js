@@ -18,6 +18,7 @@ import {
   reviewMoveOutRequest,
 } from './src/moveOutRequests.js';
 import { financialRouter } from './src/financialRoutes.js';
+import { recordRentReceipt } from './src/financialManagement.js';
 import { formerTenantPortalRouter } from './src/formerTenantPortal.js';
 import { managerTasksRouter } from './src/managerTasks.js';
 import { propertyInspectionRouter } from './src/propertyInspectionRoutes.js';
@@ -1600,6 +1601,33 @@ app.patch(
   }
 );
 // Tenant QR: submit a move-out request for manager review.
+app.post(
+  '/api/manager/payment-notifications/:id/record-receipt',
+  requireRoles('Admin', 'Manager'),
+  async (req, res) => {
+    try {
+      const result = await recordRentReceipt({
+        body: {
+          ...req.body,
+          idempotencyKey: req.get('Idempotency-Key') || req.body?.idempotencyKey,
+        },
+        actorId: req.auth.sub,
+        notificationId: req.params.id,
+      });
+      return res.status(201).json(result);
+    } catch (error) {
+      const match = /^HTTP_(\d{3})$/.exec(String(error?.code || ''));
+      const status = match ? Number(match[1]) :
+        error?.code === 'FINANCIAL_CONFIGURATION' ? 503 :
+        error?.code === 'FINANCIAL_VALIDATION' ? 400 : 500;
+      console.error('Manager payment notification receipt recording failed:', error?.code || error?.message || error);
+      return res.status(status).json({
+        error: status >= 500 ? 'Unable to record the confirmed payment receipt.' : error.message,
+      });
+    }
+  }
+);
+
 app.post(
   '/api/public/qr/:unitNumber/move-out-request',
   requireTenantQrSession,
