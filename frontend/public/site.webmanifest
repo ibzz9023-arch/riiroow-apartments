@@ -1,0 +1,31 @@
+{
+  "id": "./",
+  "name": "Riiroow Apartments",
+  "short_name": "Riiroow",
+  "description": "Riiroow Apartments tenant and property portal",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#100F0D",
+  "theme_color": "#100F0D",
+  "icons": [
+    {
+      "src": "./riiroow-favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./riiroow-logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./riiroow-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
