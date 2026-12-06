@@ -19,6 +19,8 @@ const TABLES = {
   handover: { table: 'property_handovers', category: 'Handover records', title: row => (row.handover_type || 'Property') + ' handover · Unit ' + (row.unit_number ?? '—'), date: row => row.handover_date || row.created_at },
   history: { table: 'tenant_history_entries', category: 'Tenant history', title: row => 'Tenant history · ' + (row.entry_type || 'Entry'), date: row => row.event_date || row.created_at },
   expense: { table: 'financial_expenses', category: 'Financial records', title: row => 'Expense record · ' + (row.description || 'Expense'), date: row => row.paid_on || row.expense_on || row.created_at, adminOnly: true },
+  asset: { table: 'property_assets', category: 'Equipment & asset register', title: row => 'Asset · ' + (row.asset_name || 'Registered equipment'), date: row => row.updated_at || row.created_at },
+  assetEvent: { table: 'property_passport_events', category: 'Property & equipment history', title: row => (row.event_type || 'Property') + ' · ' + (row.title || 'History record'), date: row => row.event_date || row.created_at },
 };
 
 const OMIT_KEYS = /(^id$|_id$|password|secret|token|storage_path|signature_path|photo_storage_path|pin_hash|nonce|hash$|ip_address|user_agent)/i;
