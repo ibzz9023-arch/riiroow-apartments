@@ -152,6 +152,10 @@ const qrTranslations = {
     languageEnglish: 'English',
     languageSomali: 'Somali',
     languageArabic: 'Arabic',
+    addToHomeTitle: 'Add Unit {unitNumber} to your Home Screen',
+    addToHomeIos: 'On iPhone or iPad: tap Share in Safari, then choose Add to Home Screen while this Unit page is open.',
+    addToHomeAndroid: 'On Android: use the Install button when it appears, or open the browser menu and choose Install app or Add to Home screen.',
+    installApp: 'Install Unit {unitNumber}',
     unitLabel: 'Unit',
     welcome: 'Welcome to Riiroow apartment services for Unit {unitNumber}.',
     maintenance: 'Maintenance',
@@ -260,6 +264,10 @@ const qrTranslations = {
     languageEnglish: 'Ingiriis',
     languageSomali: 'Soomaaliga',
     languageArabic: 'Carabi',
+    addToHomeTitle: 'Ku dar Unugga {unitNumber} shaashadda hore',
+    addToHomeIos: 'iPhone ama iPad: Safari ka taabo Share, kadib dooro Add to Home Screen adigoo boggan Unugga ku jira.',
+    addToHomeAndroid: 'Android: isticmaal badhanka Rakib marka uu soo baxo, ama menu-ga biraawsarka ka dooro Install app ama Add to Home screen.',
+    installApp: 'Rakib Unugga {unitNumber}',
     unitLabel: 'Unug',
     welcome: 'Ku soo dhawoow adeegyada guryaha Riiroow ee Unugga {unitNumber}.',
     maintenance: 'Dayactirka',
@@ -368,6 +376,10 @@ const qrTranslations = {
     languageEnglish: 'الإنجليزية',
     languageSomali: 'الصومالية',
     languageArabic: 'العربية',
+    addToHomeTitle: 'إضافة الوحدة {unitNumber} إلى الشاشة الرئيسية',
+    addToHomeIos: 'على iPhone أو iPad: اضغط على مشاركة في Safari ثم اختر إضافة إلى الشاشة الرئيسية أثناء فتح صفحة هذه الوحدة.',
+    addToHomeAndroid: 'على Android: استخدم زر التثبيت عند ظهوره، أو افتح قائمة المتصفح واختر تثبيت التطبيق أو الإضافة إلى الشاشة الرئيسية.',
+    installApp: 'تثبيت الوحدة {unitNumber}',
     unitLabel: 'الوحدة',
     welcome: 'مرحبًا بك في خدمات ريرو للأبنية الخاصة بوحدة {unitNumber}.',
     maintenance: 'الصيانة',
@@ -763,6 +775,7 @@ const [user, setUser] = useState(null);
   const [leaseDocumentQrDataUrl, setLeaseDocumentQrDataUrl] = useState('');
   const [leaseDocumentAccessBusy, setLeaseDocumentAccessBusy] = useState(false);
 
+  const [deferredTenantInstallPrompt, setDeferredTenantInstallPrompt] = useState(null);
   const [qrMaintenanceOpen, setQrMaintenanceOpen] = useState(false);
   const [qrMaintenanceSuccess, setQrMaintenanceSuccess] = useState(false);
   const [qrMaintenanceSubmitting, setQrMaintenanceSubmitting] = useState(false);
@@ -804,6 +817,56 @@ const [user, setUser] = useState(null);
   const qrT = qrTranslations[qrLanguage] || qrTranslations.en;
   const qrPathMatch = window.location.pathname.match(/\/qr\/([^/]+)/i);
   const qrUnitNumber = qrPathMatch ? decodeURIComponent(qrPathMatch[1]) : '';
+
+  useEffect(() => {
+    if (!qrUnitNumber || typeof document === 'undefined') return undefined;
+
+    const manifestLink = document.querySelector('link[rel="manifest"]');
+    const previousManifestHref = manifestLink?.getAttribute('href') || '';
+    const previousTitle = document.title;
+    const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    const previousAppleTitle = appleTitle?.getAttribute('content') || '';
+    const unitTitle = `Riiroow Unit ${qrUnitNumber}`;
+    const unitUrl = new URL(window.location.pathname + window.location.search, window.location.origin).toString();
+    const manifest = {
+      id: unitUrl,
+      name: `Riiroow Apartments — Unit ${qrUnitNumber}`,
+      short_name: `Unit ${qrUnitNumber}`,
+      description: `Riiroow tenant portal for Unit ${qrUnitNumber}`,
+      start_url: unitUrl,
+      scope: `${window.location.origin}/`,
+      display: 'standalone',
+      background_color: '#100F0D',
+      theme_color: '#100F0D',
+      icons: [{ src: `${window.location.origin}/riiroow-favicon.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+    };
+    const manifestUrl = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+    if (manifestLink) manifestLink.href = manifestUrl;
+    document.title = unitTitle;
+    if (appleTitle) appleTitle.content = unitTitle;
+
+    return () => {
+      if (manifestLink && previousManifestHref) manifestLink.setAttribute('href', previousManifestHref);
+      document.title = previousTitle;
+      if (appleTitle) appleTitle.content = previousAppleTitle;
+      URL.revokeObjectURL(manifestUrl);
+    };
+  }, [qrUnitNumber]);
+
+  useEffect(() => {
+    if (!qrUnitNumber) return undefined;
+    const captureInstallPrompt = (event) => {
+      event.preventDefault();
+      setDeferredTenantInstallPrompt(event);
+    };
+    const clearInstallPrompt = () => setDeferredTenantInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', captureInstallPrompt);
+    window.addEventListener('appinstalled', clearInstallPrompt);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', captureInstallPrompt);
+      window.removeEventListener('appinstalled', clearInstallPrompt);
+    };
+  }, [qrUnitNumber]);
 
   useEffect(() => {
     try {
@@ -3258,6 +3321,26 @@ const handleLogin = async (event) => {
           <div className="auth-intro">
             {qrT.welcome.replace('{unitNumber}', qrUnitNumber)}
           </div>
+
+          <section className="panel" style={{ marginTop: '14px', padding: '14px 16px' }}>
+            <strong>{qrT.addToHomeTitle.replace('{unitNumber}', qrUnitNumber)}</strong>
+            <p className="muted" style={{ margin: '8px 0 0' }}>{qrT.addToHomeIos}</p>
+            <p className="muted" style={{ margin: '6px 0 0' }}>{qrT.addToHomeAndroid}</p>
+            {deferredTenantInstallPrompt ? (
+              <button
+                type="button"
+                className="primary-btn"
+                style={{ marginTop: '12px' }}
+                onClick={async () => {
+                  await deferredTenantInstallPrompt.prompt();
+                  await deferredTenantInstallPrompt.userChoice;
+                  setDeferredTenantInstallPrompt(null);
+                }}
+              >
+                {qrT.installApp.replace('{unitNumber}', qrUnitNumber)}
+              </button>
+            ) : null}
+          </section>
 
           {qrTenantToken && !qrActiveService ? (
             <section className="qr-portal-home">
