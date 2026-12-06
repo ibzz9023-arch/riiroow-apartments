@@ -14,6 +14,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
   const [leaseDocuments, setLeaseDocuments] = useState([]);
   const [linkedRecords, setLinkedRecords] = useState({ tenants: [], expenses: [] });
   const [propertyRecords, setPropertyRecords] = useState([]);
+  const [evidenceFiles, setEvidenceFiles] = useState([]);
   const [archiveStats, setArchiveStats] = useState({ activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
@@ -50,14 +51,18 @@ export default function DocumentArchive({ requestJson, token, role }) {
       const linkedRecordsRequest = search.trim().length >= 2
         ? requestJsonRef.current(`/api/document-archive/linked-records?search=${encodeURIComponent(search.trim())}`)
         : Promise.resolve({ tenants: [], expenses: [] });
-      const propertyRecordsRequest = search.trim().length >= 2
+      const propertyRecordsRequest = unitSearch
         ? requestJsonRef.current('/api/document-archive/generated-records/')
         : Promise.resolve({ files: [] });
-      const [data, linked, records, generated] = await Promise.all([
+      const evidenceFilesRequest = unitSearch
+        ? requestJsonRef.current('/api/document-archive/all-files')
+        : Promise.resolve({ files: [] });
+      const [data, linked, records, generated, evidence] = await Promise.all([
         requestJsonRef.current(`/api/document-archive?${params.toString()}`),
         requestJsonRef.current('/api/document-archive/linked-leases'),
         linkedRecordsRequest,
         propertyRecordsRequest,
+        evidenceFilesRequest,
       ]);
       setDocuments(Array.isArray(data.documents) ? data.documents : []);
       setLeaseDocuments(Array.isArray(linked.documents) ? linked.documents : []);
@@ -67,10 +72,12 @@ export default function DocumentArchive({ requestJson, token, role }) {
       });
       const term = search.trim().toLocaleLowerCase();
       const isUnitSearch = /^\d{1,6}$/.test(term);
-      setPropertyRecords((Array.isArray(generated.files) ? generated.files : []).filter((item) => {
-        if (isUnitSearch) return String(item.unitNumber ?? '') === String(Number(term));
-        return [item.title, item.category, item.tenantName, item.unitNumber].join(' ').toLocaleLowerCase().includes(term);
-      }));
+      setPropertyRecords((Array.isArray(generated.files) ? generated.files : []).filter((item) =>
+        isUnitSearch && String(item.unitNumber ?? '') === String(Number(term))
+      ));
+      setEvidenceFiles((Array.isArray(evidence.files) ? evidence.files : []).filter((item) =>
+        isUnitSearch && String(item.unitNumber ?? '') === String(Number(term)) && !['archive', 'lease'].includes(item.source)
+      ));
       setArchiveStats(data.stats || { activeDocuments: 0, archivedDocuments: 0, olderVersions: 0 });
       setCategories(Array.isArray(data.categories) ? data.categories : []);
     } catch (loadError) {
@@ -318,7 +325,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
 
       <section className="panel">
         <div className="panel-header document-archive-toolbar">
-          <div><h3>Archive</h3><p>Search by title, filename, category, unit number, description, or tag.</p></div>
+          <div><h3>Archive</h3><p>Search by title, filename, category, unit number, description, or tag. Searching a unit searches across all record categories, regardless of the selected category filter.</p></div>
           <button type="button" className="secondary-btn" onClick={loadDocuments} disabled={loading}>Refresh</button>
         </div>
         <div className="document-archive-filters">
@@ -369,6 +376,21 @@ export default function DocumentArchive({ requestJson, token, role }) {
                     <p>{record.category} · Unit {record.unitNumber || '—'}{record.tenantName ? ' · ' + record.tenantName : ''} · {formatDate(record.uploadedAt)}</p>
                   </div>
                   <button type="button" className="small-btn" onClick={() => downloadGeneratedRecord(record)}>Download PDF</button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {evidenceFiles.length ? (
+            <div className="document-archive-linked-records">
+              <h4>Stored files & supporting evidence ({evidenceFiles.length})</h4>
+              {evidenceFiles.map((file) => (
+                <div className="document-archive-linked-record" key={file.source + ':' + file.id}>
+                  <div>
+                    <strong>{file.title}</strong>
+                    <p>{file.category} · {file.mimeType} · {formatSize(file.fileSize)} · {formatDate(file.uploadedAt)}</p>
+                    {file.tenantName ? <p>{file.tenantName}</p> : null}
+                  </div>
+                  <a className="small-btn" href={file.downloadUrl} target="_blank" rel="noreferrer">Download file</a>
                 </div>
               ))}
             </div>
