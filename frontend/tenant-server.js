@@ -37,6 +37,7 @@ const server = http.createServer((request, response) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(request.url || '/', 'http://localhost').pathname); }
   catch { response.writeHead(400); return response.end('Bad request'); }
+
   const unitManifestMatch = pathname.match(/^\/unit-manifest\/([A-Za-z0-9_-]{1,32})\.webmanifest$/i);
   if (unitManifestMatch) {
     const unitNumber = unitManifestMatch[1];
@@ -59,14 +60,18 @@ const server = http.createServer((request, response) => {
     });
     return response.end(request.method === 'HEAD' ? undefined : JSON.stringify(manifest));
   }
+
   if (pathname === '/') {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return response.end(request.method === 'HEAD' ? undefined : landingPage);
   }
+
   const requestedPath = path.resolve(distDirectory, '.' + pathname);
   if (requestedPath !== distDirectory && !requestedPath.startsWith(distDirectory + path.sep)) {
-    response.writeHead(404); return response.end('Not found');
+    response.writeHead(404);
+    return response.end('Not found');
   }
+
   const serveFile = (filePath, isFallback = false) => {
     fs.readFile(filePath, (error, data) => {
       if (error) {
@@ -74,14 +79,39 @@ const server = http.createServer((request, response) => {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         return response.end('Not found');
       }
+
       const extension = path.extname(filePath).toLowerCase();
+      let responseData = data;
+
+      // Supply unit-specific install metadata in the initial HTML response.
+      // Safari can inspect the manifest before React has time to update the DOM.
+      const unitPageMatch = isFallback ? pathname.match(/^\/([A-Za-z0-9_-]{1,32})\/?$/) : null;
+      if (extension === '.html' && unitPageMatch) {
+        const unitNumber = unitPageMatch[1];
+        const unitTitle = `Riiroow Unit ${unitNumber}`;
+        const manifestHref = `/unit-manifest/${encodeURIComponent(unitNumber)}.webmanifest`;
+        let html = data.toString('utf8');
+        html = html.replace(
+          /<link\s+rel=["']manifest["'][^>]*>/i,
+          `<link rel="manifest" href="${manifestHref}">`,
+        );
+        html = html.replace(
+          /<meta\s+name=["']apple-mobile-web-app-title["'][^>]*>/i,
+          `<meta name="apple-mobile-web-app-title" content="${unitTitle}">`,
+        );
+        html = html.replace(/<title>[^<]*<\/title>/i, `<title>${unitTitle}</title>`);
+        responseData = Buffer.from(html, 'utf8');
+      }
+
       response.writeHead(200, {
         'Content-Type': contentTypes[extension] || 'application/octet-stream',
         'Cache-Control': extension === '.html' ? 'no-store' : 'public, max-age=31536000, immutable',
       });
-      response.end(request.method === 'HEAD' ? undefined : data);
+      response.end(request.method === 'HEAD' ? undefined : responseData);
     });
   };
+
   serveFile(requestedPath);
 });
+
 server.listen(port, '0.0.0.0', () => console.log(`Riiroow tenant portal is listening on port ${port}`));
