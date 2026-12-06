@@ -815,7 +815,10 @@ const [user, setUser] = useState(null);
   const qrMediaRecorderRef = useRef(null);
   const qrAudioChunksRef = useRef([]);
   const qrT = qrTranslations[qrLanguage] || qrTranslations.en;
-  const qrPathMatch = window.location.pathname.match(/\/qr\/([^/]+)/i);
+  const tenantHostMode = import.meta.env.VITE_TENANT_PORTAL_MODE === 'true';
+  const qrPathMatch = tenantHostMode
+    ? window.location.pathname.match(/^\/(?:qr\/)?([^/]+)\/?$/i)
+    : window.location.pathname.match(/\/qr\/([^/]+)/i);
   const qrUnitNumber = qrPathMatch ? decodeURIComponent(qrPathMatch[1]) : '';
 
   useEffect(() => {
