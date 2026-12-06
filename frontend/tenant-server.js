@@ -37,7 +37,7 @@ const server = http.createServer((request, response) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(request.url || '/', 'http://localhost').pathname); }
   catch { response.writeHead(400); return response.end('Bad request'); }
-  const unitManifestMatch = pathname.match(/^\\/unit-manifest\\/([A-Za-z0-9_-]{1,32})\\.webmanifest$/i);
+  const unitManifestMatch = pathname.match(/^\/unit-manifest\/([A-Za-z0-9_-]{1,32})\.webmanifest$/i);
   if (unitManifestMatch) {
     const unitNumber = unitManifestMatch[1];
     const unitPath = `/${encodeURIComponent(unitNumber)}`;
