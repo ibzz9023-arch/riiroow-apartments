@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "Riiroow Manager",
+  "short_name": "Riiroow Manager",
+  "description": "Riiroow property management web app",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#100F0D",
+  "theme_color": "#100F0D",
+  "icons": [
+    {
+      "src": "./riiroow-favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./riiroow-logo.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
