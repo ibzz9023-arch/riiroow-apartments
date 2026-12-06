@@ -16,6 +16,7 @@ import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
 import LeaseDocumentEditor from './LeaseDocumentEditor.jsx';
 import TenantQrShare from './TenantQrShare.jsx';
+import TenantPortalPreview from './TenantPortalPreview.jsx';
 import { LEASE_AGREEMENT_CLAUSES, LEASE_RENEWAL_STATEMENT, getLeaseAdditionalNotes, isLeaseRenewal } from '../../shared/leaseAgreementClauses.js';
 
 const shareViaWhatsApp = (message, phone = '') => {
@@ -3093,6 +3094,10 @@ const handleLogin = async (event) => {
       setError(err.message);
     }
   };
+
+  if (qrUnitNumber && new URLSearchParams(window.location.search).get('tenant-ui-preview') === '1') {
+    return <TenantPortalPreview unitNumber={qrUnitNumber} />;
+  }
 
   if (qrUnitNumber) {
     const qrPageDir = qrLanguage === 'ar' ? 'rtl' : 'ltr';
