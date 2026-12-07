@@ -3130,6 +3130,7 @@ const handleLogin = async (event) => {
             headers: { 'Idempotency-Key': receiptKey },
             body: {
               tenantId: paymentForm.tenantId,
+              propertyId: createdPayment?.property_id ?? createdPayment?.propertyId,
               amount: paidAmount,
               receivedOn: paymentForm.paidDate,
               paymentMethod: paymentForm.method,
