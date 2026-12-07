@@ -73,19 +73,6 @@ export default function FinancialManagement({ requestJson, canWrite, dashboard }
   });
   const [expenseKey, setExpenseKey] = useState(makeIdempotencyKey);
   const [expenseVoidReasons, setExpenseVoidReasons] = useState({});
-  const [receiptForm, setReceiptForm] = useState({
-    tenantId: '',
-    propertyId: '',
-    leaseId: '',
-    paymentId: '',
-    amount: '',
-    allocatedAmount: '',
-    receivedOn: '',
-    paymentMethod: '',
-    transactionReference: '',
-    reviewNote: '',
-  });
-  const [receiptKey, setReceiptKey] = useState(makeIdempotencyKey);
   const [receiptVoidReasons, setReceiptVoidReasons] = useState({});
   const [notificationForms, setNotificationForms] = useState({});
   const [applyForm, setApplyForm] = useState({
@@ -272,11 +259,6 @@ export default function FinancialManagement({ requestJson, canWrite, dashboard }
     setExpenseKey(makeIdempotencyKey());
   };
 
-  const updateReceipt = (field, value) => {
-    setReceiptForm((previous) => ({ ...previous, [field]: value }));
-    setReceiptKey(makeIdempotencyKey());
-  };
-
   const updateNotification = (id, field, value) => {
     setNotificationForms((previous) => ({
       ...previous,
@@ -346,45 +328,6 @@ export default function FinancialManagement({ requestJson, canWrite, dashboard }
         method: 'POST',
         body: { reason, idempotencyKey: makeIdempotencyKey() },
       }), 'Expense voided. Create a corrected replacement expense if needed.');
-  };
-
-  const handleCreateReceipt = (event) => {
-    event.preventDefault();
-    void runAction('receipt', async () => {
-      const body = {
-        tenantId: receiptForm.tenantId,
-        propertyId: receiptForm.propertyId,
-        leaseId: receiptForm.leaseId || null,
-        amount: receiptForm.amount,
-        receivedOn: receiptForm.receivedOn,
-        paymentMethod: receiptForm.paymentMethod,
-        transactionReference: receiptForm.transactionReference,
-        reviewNote: receiptForm.reviewNote,
-        idempotencyKey: receiptKey,
-      };
-      if (receiptForm.paymentId) {
-        body.allocations = [{
-          paymentId: receiptForm.paymentId,
-          amount: receiptForm.allocatedAmount || receiptForm.amount,
-        }];
-      }
-      await requestJson('/api/financial/receipts', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': receiptKey },
-        body,
-      });
-      setReceiptForm((previous) => ({
-        ...previous,
-        amount: '',
-        paymentId: '',
-        allocatedAmount: '',
-        receivedOn: '',
-        paymentMethod: '',
-        transactionReference: '',
-        reviewNote: '',
-      }));
-      setReceiptKey(makeIdempotencyKey());
-    }, 'Rent receipt recorded. Any unallocated amount is held as tenant credit.');
   };
 
   const handleRecordNotification = (notification) => {
@@ -767,125 +710,6 @@ export default function FinancialManagement({ requestJson, canWrite, dashboard }
               </table>
             </div>
           )}
-        </section>
-      ) : null}
-
-      {canWrite ? (
-        <section className="panel">
-          <div className="panel-header">
-            <div>
-              <h3>Record rent receipt</h3>
-              <p className="muted">
-                Confirm the actual receipt date. Unallocated funds become tenant credit, not rent income.
-              </p>
-            </div>
-          </div>
-          <form className="form-grid financial-form" onSubmit={handleCreateReceipt}>
-            <label>Tenant
-              <select
-                value={receiptForm.tenantId}
-                onChange={(event) => {
-                  const tenant = tenants.find((item) => String(item.id) === event.target.value);
-                  const tenantProperty = getPropertyId(tenant) || getPropertyId(
-                    units.find((unit) => String(unit.id) === String(tenant?.unitId ?? tenant?.unit_id))
-                  ) || '';
-                  updateReceipt('tenantId', event.target.value);
-                  setReceiptForm((previous) => ({
-                    ...previous,
-                    tenantId: event.target.value,
-                    propertyId: String(tenantProperty),
-                    leaseId: '',
-                    paymentId: '',
-                    allocatedAmount: '',
-                  }));
-                }}
-                required
-              >
-                <option value="">Select tenant</option>
-                {tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}
-              </select>
-            </label>
-            <label>Property
-              <select
-                value={receiptForm.propertyId}
-                onChange={(event) => updateReceipt('propertyId', event.target.value)}
-                required
-              >
-                <option value="">Select property</option>
-                {properties.map((property) => (
-                  <option key={property.id} value={property.id}>{property.name || property.propertyName || propertyName(property.id)}</option>
-                ))}
-              </select>
-            </label>
-            <label>Lease (optional)
-              <select value={receiptForm.leaseId} onChange={(event) => updateReceipt('leaseId', event.target.value)}>
-                <option value="">Use tenant's current rent obligations</option>
-                {leases.filter((lease) => (
-                  String(getTenantId(lease) || '') === String(receiptForm.tenantId) &&
-                  String(getPropertyId(lease) || '') === String(receiptForm.propertyId)
-                )).map((lease) => (
-                  <option key={lease.id} value={lease.id}>
-                    {formatDate(lease.startDate ?? lease.start_date)} – {formatDate(lease.endDate ?? lease.end_date)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>Amount (USD)
-              <input type="number" min="0.01" step="0.01" value={receiptForm.amount} onChange={(event) => updateReceipt('amount', event.target.value)} required />
-            </label>
-            <label>Actual receipt date
-              <input type="date" max={todayInReportingZone()} value={receiptForm.receivedOn} onChange={(event) => updateReceipt('receivedOn', event.target.value)} required />
-            </label>
-            <label>Confirmed payment method
-              <select value={receiptForm.paymentMethod} onChange={(event) => updateReceipt('paymentMethod', event.target.value)} required>
-                <option value="">Confirm method</option>
-                {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
-              </select>
-            </label>
-            <label>Rent obligation (optional)
-              <select
-                value={receiptForm.paymentId}
-                onChange={(event) => {
-                  const payment = matchingPayments(receiptForm.tenantId, receiptForm.propertyId)
-                    .find((item) => String(getPaymentId(item)) === event.target.value);
-                  const due = payment ? Math.max(0, Number(payment.remainingAmount ?? (
-                    Number(payment.amount || 0) - Number(payment.paidAmount ?? payment.paid_amount ?? 0)
-                  ))) : 0;
-                  updateReceipt('paymentId', event.target.value);
-                  setReceiptForm((previous) => ({
-                    ...previous,
-                    paymentId: event.target.value,
-                    allocatedAmount: due ? String(Math.min(Number(previous.amount || due), due)) : '',
-                  }));
-                }}
-              >
-                <option value="">Allocate to oldest due obligations</option>
-                {matchingPayments(receiptForm.tenantId, receiptForm.propertyId).map((payment) => (
-                  <option key={getPaymentId(payment)} value={getPaymentId(payment)}>
-                    Due {formatDate(payment.dueDate ?? payment.due_date)} · {formatMoney(payment.remainingAmount ?? (
-                      Number(payment.amount || 0) - Number(payment.paidAmount ?? payment.paid_amount ?? 0)
-                    ))}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {receiptForm.paymentId ? (
-              <label>Amount allocated to this obligation (USD)
-                <input type="number" min="0.01" step="0.01" value={receiptForm.allocatedAmount} onChange={(event) => updateReceipt('allocatedAmount', event.target.value)} required />
-              </label>
-            ) : null}
-            <label>Transaction reference (optional)
-              <input maxLength="200" value={receiptForm.transactionReference} onChange={(event) => updateReceipt('transactionReference', event.target.value)} />
-            </label>
-            <label className="full-span">Review note (optional)
-              <textarea rows="2" maxLength="1000" value={receiptForm.reviewNote} onChange={(event) => updateReceipt('reviewNote', event.target.value)} />
-            </label>
-            <div className="form-actions">
-              <button type="submit" className="primary-btn" disabled={Boolean(busy) || properties.length === 0}>
-                {busy === 'receipt' ? 'Recording...' : 'Record confirmed receipt'}
-              </button>
-            </div>
-          </form>
         </section>
       ) : null}
 

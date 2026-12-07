@@ -733,8 +733,7 @@ const [user, setUser] = useState(null);
   const [editingTenantId, setEditingTenantId] = useState(null);
   const [editingLeaseId, setEditingLeaseId] = useState(null);
   const [editingPaymentId, setEditingPaymentId] = useState(null);
-  const [pendingReceiptPaymentId, setPendingReceiptPaymentId] = useState(null);
-  const [pendingReceiptIdempotencyKey, setPendingReceiptIdempotencyKey] = useState('');
+  const [pendingReceiptDraft, setPendingReceiptDraft] = useState(null);
   const [editingMaintenanceId, setEditingMaintenanceId] = useState(null);
   const [selectedTenantPayments, setSelectedTenantPayments] = useState(null);
   const [unitForm, setUnitForm] = useState(emptyUnitForm);
@@ -3102,40 +3101,65 @@ const handleLogin = async (event) => {
         });
         setInfoMessage('Payment updated successfully.');
       } else {
-        let paymentId = pendingReceiptPaymentId;
-        let receiptKey = pendingReceiptIdempotencyKey;
+        // Retry the exact original receipt after a failed submission. This avoids
+        // duplicate obligations and prevents edited form values from changing it.
+        let receiptDraft = pendingReceiptDraft;
 
-        if (!paymentId) {
+        if (!receiptDraft) {
+          let receiptKey = null;
+          if (paidAmount > 0) {
+            if (!globalThis.crypto?.randomUUID) {
+              throw new Error('Secure receipt submission is unavailable in this browser. Please use a current browser.');
+            }
+            receiptKey = globalThis.crypto.randomUUID();
+          }
+
           const createdPayment = await requestJson('/api/payments', {
             method: 'POST',
             body: payload,
           });
-          paymentId = createdPayment?.id;
+          const paymentId = createdPayment?.id;
           if (!paymentId) {
             throw new Error('The rent obligation was created, but its payment ID was not returned. Refresh the payment list before recording the receipt.');
           }
-          if (paidAmount > 0) {
-            if (!globalThis.crypto?.randomUUID) {
-              throw new Error('The rent obligation was created, but secure receipt submission is unavailable in this browser. Please use a current browser.');
-            }
-            receiptKey = globalThis.crypto.randomUUID();
-            setPendingReceiptPaymentId(paymentId);
-            setPendingReceiptIdempotencyKey(receiptKey);
-          }
-        }
 
-        if (paidAmount > 0) {
-          await requestJson('/api/financial/receipts', {
-            method: 'POST',
-            headers: { 'Idempotency-Key': receiptKey },
-            body: {
+          if (paidAmount > 0) {
+            const selectedUnit = (dashboard?.units || []).find(
+              (unit) => String(unit.id) === String(paymentForm.unitId)
+            );
+            const propertyId = createdPayment?.property_id ??
+              createdPayment?.propertyId ??
+              selectedUnit?.propertyId ??
+              selectedUnit?.property_id;
+            if (!propertyId) {
+              throw new Error('The rent obligation was created, but its property could not be identified. The receipt has not been recorded; contact an administrator before retrying.');
+            }
+
+            receiptDraft = {
+              paymentId,
+              idempotencyKey: receiptKey,
               tenantId: paymentForm.tenantId,
-              propertyId: createdPayment?.property_id ?? createdPayment?.propertyId,
+              propertyId,
               amount: paidAmount,
               receivedOn: paymentForm.paidDate,
               paymentMethod: paymentForm.method,
-              idempotencyKey: receiptKey,
-              allocations: [{ paymentId, amount: paidAmount }],
+            };
+            setPendingReceiptDraft(receiptDraft);
+          }
+        }
+
+        if (receiptDraft) {
+          await requestJson('/api/financial/receipts', {
+            method: 'POST',
+            headers: { 'Idempotency-Key': receiptDraft.idempotencyKey },
+            body: {
+              tenantId: receiptDraft.tenantId,
+              propertyId: receiptDraft.propertyId,
+              amount: receiptDraft.amount,
+              receivedOn: receiptDraft.receivedOn,
+              paymentMethod: receiptDraft.paymentMethod,
+              idempotencyKey: receiptDraft.idempotencyKey,
+              allocations: [{ paymentId: receiptDraft.paymentId, amount: receiptDraft.amount }],
               reviewNote: 'Receipt recorded directly from Add Payment.',
             },
           });
@@ -3147,8 +3171,7 @@ const handleLogin = async (event) => {
 
       setPaymentForm(emptyPaymentForm);
       setEditingPaymentId(null);
-      setPendingReceiptPaymentId(null);
-      setPendingReceiptIdempotencyKey('');
+      setPendingReceiptDraft(null);
       await fetchDashboard();
     } catch (err) {
       setError(err.message);
