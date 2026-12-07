@@ -93,7 +93,7 @@ const emptyPaymentForm = {
   dueDate: new Date().toISOString().slice(0, 10),
   paidDate: '',
   status: 'Outstanding',
-  method: 'ACH',
+  method: 'Cash',
   notes: '',
 };
 
@@ -5406,7 +5406,7 @@ const handleLogin = async (event) => {
                       </label>
                       <label>
                         Paid date
-                        <input type="date" value={paymentForm.paidDate} onChange={(e) => setPaymentValue('paidDate', e.target.value)} />
+                        <input type="date" value={paymentForm.paidDate} onChange={(e) => setPaymentValue('paidDate', e.target.value)} required={Number(paymentForm.paidAmount || 0) > 0} />
                       </label>
                       <label>
                         Status
@@ -5418,11 +5418,11 @@ const handleLogin = async (event) => {
                       </label>
                       <label>
                         Payment method
-                        <select value={paymentForm.method} onChange={(e) => setPaymentValue('method', e.target.value)}>
-                          <option value="ACH">ACH</option>
-                          <option value="Card">Card</option>
-                          <option value="Check">Check</option>
-                          <option value="Bank transfer">Bank transfer</option>
+                        <select value={paymentForm.method} onChange={(e) => setPaymentValue('method', e.target.value)} required={Number(paymentForm.paidAmount || 0) > 0}>
+                          <option value="Cash">Cash</option>
+                          <option value="Bank Transfer">Bank Transfer</option>
+                          <option value="Mobile Money">Mobile Money</option>
+                          <option value="Other">Other</option>
                         </select>
                       </label>
                     </div>
