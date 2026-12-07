@@ -93,7 +93,7 @@ const emptyPaymentForm = {
   dueDate: new Date().toISOString().slice(0, 10),
   paidDate: '',
   status: 'Outstanding',
-  method: 'ACH',
+  method: 'Cash',
   notes: '',
 };
 
@@ -733,6 +733,8 @@ const [user, setUser] = useState(null);
   const [editingTenantId, setEditingTenantId] = useState(null);
   const [editingLeaseId, setEditingLeaseId] = useState(null);
   const [editingPaymentId, setEditingPaymentId] = useState(null);
+  const [pendingReceiptPaymentId, setPendingReceiptPaymentId] = useState(null);
+  const [pendingReceiptIdempotencyKey, setPendingReceiptIdempotencyKey] = useState('');
   const [editingMaintenanceId, setEditingMaintenanceId] = useState(null);
   const [selectedTenantPayments, setSelectedTenantPayments] = useState(null);
   const [unitForm, setUnitForm] = useState(emptyUnitForm);
@@ -3066,14 +3068,15 @@ const handleLogin = async (event) => {
     setInfoMessage('');
 
     try {
+      const paidAmount = Number(paymentForm.paidAmount || 0);
       const payload = {
         tenantId: paymentForm.tenantId,
         unitId: paymentForm.unitId,
         unitNumber: Number(paymentForm.unitNumber),
         amount: Number(paymentForm.amount),
-        paidAmount: Number(paymentForm.paidAmount || 0),
+        paidAmount: 0,
         dueDate: paymentForm.dueDate,
-        paidDate: paymentForm.paidDate || null,
+        paidDate: null,
         status: paymentForm.status,
         method: paymentForm.method,
         notes: paymentForm.notes,
@@ -3082,23 +3085,69 @@ const handleLogin = async (event) => {
       if (!payload.tenantId || !payload.unitId || !payload.unitNumber || !payload.amount) {
         throw new Error('Tenant, unit, and amount are required.');
       }
+      if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > payload.amount) {
+        throw new Error('Amount paid must be between zero and the amount due.');
+      }
+      if (paidAmount > 0 && !paymentForm.paidDate) {
+        throw new Error('Enter the actual date the payment was received.');
+      }
+      if (paidAmount > 0 && !paymentForm.method) {
+        throw new Error('Select the payment method used.');
+      }
 
       if (editingPaymentId) {
         await requestJson(`/api/payments/${editingPaymentId}`, {
           method: 'PATCH',
-          body: payload,
+          body: { ...payload, paidAmount: Number(paymentForm.paidAmount || 0), paidDate: paymentForm.paidDate || null },
         });
         setInfoMessage('Payment updated successfully.');
       } else {
-        await requestJson('/api/payments', {
-          method: 'POST',
-          body: payload,
-        });
-        setInfoMessage('Payment entry created successfully.');
+        let paymentId = pendingReceiptPaymentId;
+        let receiptKey = pendingReceiptIdempotencyKey;
+
+        if (!paymentId) {
+          const createdPayment = await requestJson('/api/payments', {
+            method: 'POST',
+            body: payload,
+          });
+          paymentId = createdPayment?.id;
+          if (!paymentId) {
+            throw new Error('The rent obligation was created, but its payment ID was not returned. Refresh the payment list before recording the receipt.');
+          }
+          if (paidAmount > 0) {
+            if (!globalThis.crypto?.randomUUID) {
+              throw new Error('The rent obligation was created, but secure receipt submission is unavailable in this browser. Please use a current browser.');
+            }
+            receiptKey = globalThis.crypto.randomUUID();
+            setPendingReceiptPaymentId(paymentId);
+            setPendingReceiptIdempotencyKey(receiptKey);
+          }
+        }
+
+        if (paidAmount > 0) {
+          await requestJson('/api/financial/receipts', {
+            method: 'POST',
+            headers: { 'Idempotency-Key': receiptKey },
+            body: {
+              tenantId: paymentForm.tenantId,
+              amount: paidAmount,
+              receivedOn: paymentForm.paidDate,
+              paymentMethod: paymentForm.method,
+              idempotencyKey: receiptKey,
+              allocations: [{ paymentId, amount: paidAmount }],
+              reviewNote: 'Receipt recorded directly from Add Payment.',
+            },
+          });
+          setInfoMessage('Payment and receipt recorded successfully.');
+        } else {
+          setInfoMessage('Payment entry created successfully.');
+        }
       }
 
       setPaymentForm(emptyPaymentForm);
       setEditingPaymentId(null);
+      setPendingReceiptPaymentId(null);
+      setPendingReceiptIdempotencyKey('');
       await fetchDashboard();
     } catch (err) {
       setError(err.message);
@@ -5357,7 +5406,7 @@ const handleLogin = async (event) => {
                       </label>
                       <label>
                         Paid date
-                        <input type="date" value={paymentForm.paidDate} onChange={(e) => setPaymentValue('paidDate', e.target.value)} />
+                        <input type="date" value={paymentForm.paidDate} onChange={(e) => setPaymentValue('paidDate', e.target.value)} required={Number(paymentForm.paidAmount || 0) > 0} />
                       </label>
                       <label>
                         Status
@@ -5369,11 +5418,11 @@ const handleLogin = async (event) => {
                       </label>
                       <label>
                         Payment method
-                        <select value={paymentForm.method} onChange={(e) => setPaymentValue('method', e.target.value)}>
-                          <option value="ACH">ACH</option>
-                          <option value="Card">Card</option>
-                          <option value="Check">Check</option>
-                          <option value="Bank transfer">Bank transfer</option>
+                        <select value={paymentForm.method} onChange={(e) => setPaymentValue('method', e.target.value)} required={Number(paymentForm.paidAmount || 0) > 0}>
+                          <option value="Cash">Cash</option>
+                          <option value="Bank Transfer">Bank Transfer</option>
+                          <option value="Mobile Money">Mobile Money</option>
+                          <option value="Other">Other</option>
                         </select>
                       </label>
                     </div>
