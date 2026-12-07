@@ -3064,9 +3064,6 @@ const handleLogin = async (event) => {
   const handlePaymentSubmit = async (event) => {
     event.preventDefault();
     setError('');
-   const handlePaymentSubmit = async (event) => {
-    event.preventDefault();
-    setError('');
     setInfoMessage('');
 
     try {
@@ -3104,13 +3101,11 @@ const handleLogin = async (event) => {
         });
         setInfoMessage('Payment updated successfully.');
       } else {
-        // If a previous receipt attempt failed, retry the exact same receipt against
-        // the already-created obligation. Never create a duplicate obligation or
-        // use edited form values with the previous idempotency key.
+        // Retry the exact original receipt after a failed submission. This avoids
+        // duplicate obligations and prevents edited form values from changing it.
         let receiptDraft = pendingReceiptDraft;
-        let paymentId = receiptDraft?.paymentId;
 
-        if (!paymentId) {
+        if (!receiptDraft) {
           let receiptKey = null;
           if (paidAmount > 0) {
             if (!globalThis.crypto?.randomUUID) {
@@ -3123,7 +3118,7 @@ const handleLogin = async (event) => {
             method: 'POST',
             body: payload,
           });
-          paymentId = createdPayment?.id;
+          const paymentId = createdPayment?.id;
           if (!paymentId) {
             throw new Error('The rent obligation was created, but its payment ID was not returned. Refresh the payment list before recording the receipt.');
           }
@@ -3183,7 +3178,9 @@ const handleLogin = async (event) => {
     }
   };
 
-   try {
+  const deleteUnit = async (unitId) => {
+    if (!window.confirm('Delete this unit?')) return;
+    try {
       await requestJson(`/api/units/${unitId}`, { method: 'DELETE' });
       setInfoMessage('Unit deleted.');
       await fetchDashboard();
