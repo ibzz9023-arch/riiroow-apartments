@@ -2932,11 +2932,11 @@ const handleLogin = async (event) => {
     </div>
   </div>
 
-  <h2>4. Additional Notes</h2>
+  <h2>Additional Notes</h2>
   <div class="notes">${safe(getLeaseAdditionalNotes(lease) || 'No additional notes.')}</div>
 
   <section class="agreement-clauses">
-    <h2>5. Agreement Clauses</h2>
+    <h2>4. Agreement Clauses</h2>
     ${LEASE_AGREEMENT_CLAUSES.map((clause) => `
       <div class="clause">
         <strong>${safe(clause.title)}</strong>
@@ -2962,6 +2962,8 @@ const handleLogin = async (event) => {
       <p>This document is not the final executed lease.</p>
     </section>
   ` : signingStatusVerified ? `
+    <h2>Signatures and Acknowledgement</h2>
+    <p>The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.</p>
     <div class="signatures">
       <div class="signature">
         <strong class="signature-title">Tenant Signature</strong>
