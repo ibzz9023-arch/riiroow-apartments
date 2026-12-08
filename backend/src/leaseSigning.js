@@ -178,48 +178,49 @@ const drawSignatureBlock = (doc, {
   const leftX = PAGE.margin;
   const rightX = leftX + columnWidth + gap;
   const top = y + 41.25; // signatures margin-top: 55px
-  const blockBottom = top + 160;
+  const signatureBoxTop = top + 23;
+  const signatureBoxHeight = 42;
+  const blockBottom = top + 125;
 
+  doc.font('Helvetica-Bold').fontSize(9.75).fillColor('#222222')
+    .text('TENANT', leftX, top + 5, { width: columnWidth, lineBreak: false });
+  doc.font('Helvetica-Bold').fontSize(9.75).fillColor('#222222')
+    .text('LANDLORD / AUTHORISED MANAGER', rightX, top + 5, { width: columnWidth, lineBreak: false });
+
+  // Each handwritten signature is contained within a clearly defined box.
+  // PDFKit's fit option preserves the original signature proportions.
   [leftX, rightX].forEach((x) => {
-    doc.moveTo(x, top).lineTo(x + columnWidth, top)
-      .strokeColor('#222222').lineWidth(0.75).stroke();
+    doc.rect(x, signatureBoxTop, columnWidth, signatureBoxHeight)
+      .lineWidth(0.75).strokeColor('#888888').stroke();
   });
-
-  doc.font('Helvetica-Bold').fontSize(9.75).fillColor('#222222')
-    .text('Tenant Signature', leftX, top + 6, { width: columnWidth, lineBreak: false });
-  doc.font('Helvetica-Bold').fontSize(9.75).fillColor('#222222')
-    .text('Riiroow Apartments Management', rightX, top + 6, { width: columnWidth, lineBreak: false });
-
-  // Signatures are overlaid inside the blank line area of the original form.
-  // They never change the baseline of the printed name or date fields.
-  doc.image(tenantSignature, leftX, top + 17, {
-    fit: [Math.min(195, columnWidth - 8), 24],
-    align: 'left',
+  doc.image(tenantSignature, leftX + 7, signatureBoxTop + 5, {
+    fit: [columnWidth - 14, signatureBoxHeight - 10],
+    align: 'center',
     valign: 'center',
   });
-  doc.image(managerSignature, rightX, top + 17, {
-    fit: [Math.min(195, columnWidth - 8), 24],
-    align: 'left',
+  doc.image(managerSignature, rightX + 7, signatureBoxTop + 5, {
+    fit: [columnWidth - 14, signatureBoxHeight - 10],
+    align: 'center',
     valign: 'center',
   });
 
-  doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
-    .text('Name: ' + String(tenantName || '—'), leftX, top + 44, {
+  doc.font('Helvetica').fontSize(9.25).fillColor('#222222')
+    .text('Full name: ' + String(tenantName || '—'), leftX, top + 73, {
       width: columnWidth,
       lineBreak: false,
     });
-  doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
-    .text('Name: ' + String(managerName || '—'), rightX, top + 44, {
+  doc.font('Helvetica').fontSize(9.25).fillColor('#222222')
+    .text('Full name: ' + String(managerName || '—'), rightX, top + 73, {
       width: columnWidth,
       lineBreak: false,
     });
   doc.font('Helvetica').fontSize(8.25).fillColor('#222222')
-    .text('Date: ' + formatSigningDate(tenantSignedAt) + ' EAT', leftX, top + 62, {
+    .text('Date signed: ' + formatSigningDate(tenantSignedAt) + ' EAT', leftX, top + 92, {
       width: columnWidth,
       lineBreak: false,
     });
   doc.font('Helvetica').fontSize(8.25).fillColor('#222222')
-    .text('Date: ' + formatSigningDate(managerSignedAt) + ' EAT', rightX, top + 62, {
+    .text('Date signed: ' + formatSigningDate(managerSignedAt) + ' EAT', rightX, top + 92, {
       width: columnWidth,
       lineBreak: false,
     });
@@ -338,7 +339,7 @@ export const createSignedLeasePdf = ({
       ['Security Deposit', '$' + Number(snapshot.security_deposit || 0).toFixed(2)],
     ], y);
 
-    y = addSectionHeading(doc, '4. Additional Notes', y);
+    y = addSectionHeading(doc, 'Additional Notes', y);
     const notesHeight = 72.5; // 70px min-height + 2px border + 24px padding
     y = addPageIfNeeded(doc, y, notesHeight + 41.25 + LAYOUT.signatureHeight + 50);
     doc.rect(PAGE.margin, y, LAYOUT.contentWidth, notesHeight)
@@ -363,7 +364,7 @@ export const createSignedLeasePdf = ({
       y,
       agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
     );
-    y = addSectionHeading(doc, '5. Agreement Clauses', y);
+    y = addSectionHeading(doc, '4. Agreement Clauses', y);
     for (const clause of LEASE_AGREEMENT_CLAUSES) {
       const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
         .heightOfString(clause.title, { width: LAYOUT.contentWidth });
@@ -383,8 +384,20 @@ export const createSignedLeasePdf = ({
       y += bodyHeight + 9;
     }
 
+    // Keep the acknowledgement heading, text, and both signature boxes together.
+    const acknowledgement = 'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.';
+    const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
+      acknowledgement,
+      { width: LAYOUT.contentWidth },
+    );
+    y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addSectionHeading(doc, 'Signatures and Acknowledgement', y);
+    doc.font('Helvetica').fontSize(9).fillColor('#333333')
+      .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
+    y += acknowledgementHeight + 12;
+
     // Keep both signature blocks together, after all agreement clauses.
-    y = addPageIfNeeded(doc, y, 41.25 + 160 + 12);
+    y = addPageIfNeeded(doc, y, 41.25 + 125 + 12);
     y = drawSignatureBlock(doc, {
       y,
       tenantSignature,
