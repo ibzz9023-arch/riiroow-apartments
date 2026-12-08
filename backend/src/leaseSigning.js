@@ -384,14 +384,14 @@ export const createSignedLeasePdf = ({
       y += bodyHeight + 9;
     }
 
-    // The signature section is the execution portion after Section 4.
-    y = addSectionHeading(doc, 'Signatures and Acknowledgement', y);
+    // Keep the acknowledgement heading, text, and both signature boxes together.
     const acknowledgement = 'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.';
     const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
       acknowledgement,
       { width: LAYOUT.contentWidth },
     );
-    y = addPageIfNeeded(doc, y, acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addSectionHeading(doc, 'Signatures and Acknowledgement', y);
     doc.font('Helvetica').fontSize(9).fillColor('#333333')
       .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
     y += acknowledgementHeight + 12;
