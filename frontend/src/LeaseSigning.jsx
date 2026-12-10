@@ -61,7 +61,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         }
       })
       .catch((loadError) => {
-        if (active) setError(loadError.message || t.unableStart);
+        if (active) setError(isTenantFlow ? t.unableStart : (loadError.message || t.unableStart));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -84,7 +84,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       if (data.lease) setTenantLease(data.lease);
       setSourceDocument(data.sourceDocument || null);
     } catch (refreshError) {
-      setError(refreshError.message || t.unableRefresh);
+      setError(isTenantFlow ? t.unableRefresh : (refreshError.message || t.unableRefresh));
     } finally {
       setLoading(false);
     }
@@ -110,7 +110,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       }
     } catch (documentError) {
       newWindow?.close();
-      setError(documentError.message || t.unableOpen);
+      setError(t.unableOpen);
     } finally {
       setDocumentLoading(false);
     }
@@ -229,7 +229,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       setConfirmed(false);
       if (data.session?.status === 'signed') onCompleted?.();
     } catch (saveError) {
-      setError(saveError.message || t.unableSave);
+      setError(isTenantFlow ? t.unableSave : (saveError.message || t.unableSave));
     } finally {
       setSaving(false);
     }
