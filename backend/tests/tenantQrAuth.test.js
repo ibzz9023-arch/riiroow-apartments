@@ -5,7 +5,7 @@ mock.module(new URL('../src/supabaseClient.js', import.meta.url).href, {
   exports: { supabaseServiceRole: null },
 });
 mock.module(new URL('../src/dataService.js', import.meta.url).href, {
-  exports: { getLeases: async () => [] },
+  exports: { getLeases: async () => [], getTenants: async () => [] },
 });
 
 const { formatTenantId, normalizeTenantId, findActiveLeaseForTenant } = await import('../src/tenantQrAuth.js');
