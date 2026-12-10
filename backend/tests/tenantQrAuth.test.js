@@ -10,23 +10,24 @@ mock.module(new URL('../src/dataService.js', import.meta.url).href, {
 
 const { formatTenantId, normalizeTenantId, findActiveLeaseForTenant } = await import('../src/tenantQrAuth.js');
 
-const tenantUuid = '550e8400-e29b-41d4-a716-446655440000';
+const tenantNumber = '000100';
 
-test('formats the existing tenant UUID as a stable human-readable Tenant ID', () => {
-  assert.equal(formatTenantId(tenantUuid), `TN-${tenantUuid.toUpperCase()}`);
+test('formats the database tenant number as a six-digit human-readable Tenant ID', () => {
+  assert.equal(formatTenantId(tenantNumber), 'TN-000100');
 });
 
-test('normalizes a formatted Tenant ID to the original database UUID', () => {
-  assert.equal(normalizeTenantId(`TN-${tenantUuid.toUpperCase()}`), tenantUuid);
+test('normalizes a formatted Tenant ID to its six-digit database number', () => {
+  assert.equal(normalizeTenantId('TN-000100'), '000100');
 });
 
-test('normalizes a raw UUID for backwards-compatible internal callers', () => {
-  assert.equal(normalizeTenantId(tenantUuid), tenantUuid);
+test('normalizes a raw six-digit number for tenant login', () => {
+  assert.equal(normalizeTenantId(tenantNumber), tenantNumber);
 });
 
 test('rejects malformed or incomplete Tenant IDs', () => {
   assert.equal(formatTenantId('101'), '');
   assert.equal(normalizeTenantId('TN-101'), '');
+  assert.equal(normalizeTenantId('TN-1000000'), '');
   assert.equal(normalizeTenantId(''), '');
 });
 
