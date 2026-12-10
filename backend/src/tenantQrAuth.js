@@ -92,6 +92,14 @@ export const normalizeTenantId = (tenantId) => {
 const isActiveLease = (lease) =>
   String(lease?.status || '').trim().toLowerCase() === 'active';
 
+export const findActiveLeaseForTenant = (leases, unitNumber, tenantId) =>
+  (Array.isArray(leases) ? leases : []).find(
+    (item) =>
+      getUnitNumber(item) === Number(unitNumber) &&
+      String(item.tenantId ?? item.tenant_id ?? '').toLowerCase() === String(tenantId || '').toLowerCase() &&
+      isActiveLease(item)
+  );
+
 const findActiveLease = async (leaseId) => {
   const leases = await getLeases();
 
@@ -212,12 +220,7 @@ export const verifyTenantPin = async (req, res) => {
     }
 
     const leases = await getLeases();
-    const lease = leases.find(
-      (item) =>
-        getUnitNumber(item) === unitNumber &&
-        String(item.tenantId ?? item.tenant_id ?? '').toLowerCase() === tenantId &&
-        isActiveLease(item)
-    );
+    const lease = findActiveLeaseForTenant(leases, unitNumber, tenantId);
 
     if (!lease) {
       return res.status(401).json({
