@@ -205,9 +205,9 @@ export const verifyTenantPin = async (req, res) => {
       return res.status(400).json({ error: 'Invalid unit number.' });
     }
 
-    if (!/^\d{4}$/.test(pin)) {
+    if (!tenantId || !/^\d{4}$/.test(pin)) {
       return res.status(401).json({
-        error: 'Invalid PIN or unavailable tenant access.',
+        error: 'Invalid Tenant ID or PIN.',
       });
     }
 
