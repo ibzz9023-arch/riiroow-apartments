@@ -163,8 +163,8 @@ const qrTranslations = {
     moveOutRequest: 'Move-out Request',
     handoverRecords: 'Handover & Property History',
     backToServices: 'Back to Services',
-    verifiedMessage: 'Tenant PIN verified. You can now access the available tenant services; private payment and lease records remain protected.',
-    verificationTitle: 'Tenant PIN Verification',
+    verifiedMessage: 'Tenant identity verified. You can now access the available tenant services; private payment and lease records remain protected.',
+    verificationTitle: 'Tenant Verification',
     tenantIdLabel: 'Tenant ID',
     tenantIdHint: 'Enter the Tenant ID provided by property management.',
     pinLabel: 'Tenant PIN',
@@ -277,8 +277,8 @@ const qrTranslations = {
     moveOutRequest: 'Codsiga Ka Bixitaan',
     handoverRecords: 'Diiwaanka Wareejinta iyo Taariikhda Guriga',
     backToServices: 'Ku Laabo Adeegyada',
-    verifiedMessage: 'PIN-ga kiraystaha waa la xaqiijiyey. Hadda waxaad geli kartaa adeegyada kiraystaha; diiwaannada lacag-bixinta iyo heshiiska gaarka ah weli waa la ilaaliyey.',
-    verificationTitle: 'Xaqiijinta PIN-ga Kireystaha',
+    verifiedMessage: 'Aqoonsiga kiraystaha waa la xaqiijiyey. Hadda waxaad geli kartaa adeegyada kiraystaha; diiwaannada lacag-bixinta iyo heshiiska gaarka ah weli waa la ilaaliyey.',
+    verificationTitle: 'Xaqiijinta Kiraystaha',
     tenantIdLabel: 'Aqoonsiga Kiraystaha',
     tenantIdHint: 'Geli aqoonsiga kiraystaha ee maamulka ku siiyey.',
     pinLabel: 'PIN-ka Kiraystaha',
@@ -391,8 +391,8 @@ const qrTranslations = {
     moveOutRequest: 'طلب الخروج',
     handoverRecords: 'سجل تسليم الشقة وتاريخها',
     backToServices: 'العودة إلى الخدمات',
-    verifiedMessage: 'تم التحقق من PIN المستأجر. يمكنك الآن الوصول إلى خدمات المستأجر المتاحة، مع بقاء سجلات الدفع وعقد الإيجار الخاصة محمية.',
-    verificationTitle: 'تحقق من PIN المستأجر',
+    verifiedMessage: 'تم التحقق من هوية المستأجر. يمكنك الآن الوصول إلى خدمات المستأجر المتاحة، مع بقاء سجلات الدفع وعقد الإيجار الخاصة محمية.',
+    verificationTitle: 'التحقق من هوية المستأجر',
     tenantIdLabel: 'معرّف المستأجر',
     tenantIdHint: 'أدخل معرّف المستأجر الذي قدمته لك الإدارة.',
     pinLabel: 'الرقم السري للمستأجر',
@@ -2328,7 +2328,7 @@ const handleLogin = async (event) => {
       );
 
       setInfoMessage(
-        `A new tenant PIN was generated for Unit ${lease.unitNumber}. Share it privately with the authorized tenant.`
+        `Tenant ID and PIN generated for Unit ${lease.unitNumber}. Share both privately with the authorized tenant.`
       );
     } catch (requestError) {
       setError(requestError.message || 'Unable to generate the tenant PIN.');
