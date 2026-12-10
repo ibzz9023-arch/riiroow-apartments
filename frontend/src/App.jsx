@@ -1770,7 +1770,7 @@ const printUnitQRCodes = async () => {
 
     const enteredTenantId = qrPaymentTenantId.trim().toUpperCase();
     const enteredPin = qrPaymentPin.trim();
-    const tenantIdPattern = /^TN-\d{6}$/;
+    const tenantIdPattern = /^\d{6}$/;
 
     if (!tenantIdPattern.test(enteredTenantId)) {
       setQrPaymentPinError(localizeQrError('Enter the Tenant ID provided by property management.', qrLanguage));
@@ -3531,23 +3531,27 @@ const handleLogin = async (event) => {
               <form className="crud-form" onSubmit={handleQrPaymentPinSubmit}>
                 <label>
                   {qrT.tenantIdLabel}
-                  <input
-                    type="text"
-                    name="tenantId"
-                    value={qrPaymentTenantId}
-                    onChange={(event) => {
-                      setQrPaymentTenantId(event.target.value.toUpperCase());
-                      setQrPaymentPinError('');
-                      setQrPaymentVerified(false);
-                      setQrTenantToken('');
-                    }}
-                    placeholder="TN-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
-                    autoComplete="off"
-                    autoCapitalize="characters"
-                    spellCheck={false}
-                    maxLength={39}
-                    aria-describedby="qr-payment-tenant-id-note"
-                  />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span aria-hidden="true" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>TN-</span>
+                    <input
+                      type="text"
+                      name="tenantId"
+                      inputMode="numeric"
+                      value={qrPaymentTenantId}
+                      onChange={(event) => {
+                        setQrPaymentTenantId(event.target.value.replace(/\D/g, '').slice(0, 6));
+                        setQrPaymentPinError('');
+                        setQrPaymentVerified(false);
+                        setQrTenantToken('');
+                      }}
+                      placeholder="100006"
+                      autoComplete="off"
+                      maxLength={6}
+                      pattern="[0-9]{6}"
+                      aria-label="Six-digit Tenant ID"
+                      aria-describedby="qr-payment-tenant-id-note"
+                    />
+                  </div>
                 </label>
                 <p id="qr-payment-tenant-id-note">{qrT.tenantIdHint}</p>
                 <label>
