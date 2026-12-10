@@ -1770,7 +1770,7 @@ const printUnitQRCodes = async () => {
 
     const enteredTenantId = qrPaymentTenantId.trim().toUpperCase();
     const enteredPin = qrPaymentPin.trim();
-    const tenantIdPattern = /^TN-\d{6}$/;
+    const tenantIdPattern = /^(?:TN-)?\d{6}$/;
 
     if (!tenantIdPattern.test(enteredTenantId)) {
       setQrPaymentPinError(localizeQrError('Enter the Tenant ID provided by property management.', qrLanguage));
