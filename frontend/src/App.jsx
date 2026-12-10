@@ -3544,7 +3544,6 @@ const handleLogin = async (event) => {
                         setQrPaymentVerified(false);
                         setQrTenantToken('');
                       }}
-                      placeholder="100006"
                       autoComplete="off"
                       maxLength={6}
                       pattern="[0-9]{6}"
