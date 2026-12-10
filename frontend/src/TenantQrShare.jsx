@@ -77,7 +77,7 @@ export default function TenantQrShare({ unitNumber }) {
       <div className="panel-header">
         <div>
           <h4>Share tenant QR — Unit {unit}</h4>
-          <p className="muted">Share this link with the tenant. Their private services remain protected by Tenant PIN verification.</p>
+          <p className="muted">Share this unit link with the tenant. Access requires the Tenant ID and PIN assigned to their lease.</p>
         </div>
       </div>
       {qrDataUrl ? <img src={qrDataUrl} alt={`Tenant portal QR code for Unit ${unit}`} style={{ display: 'block', width: '180px', height: '180px', objectFit: 'contain', margin: '0 auto 12px' }} /> : <p role="status">Generating QR code…</p>}

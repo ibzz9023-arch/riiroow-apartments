@@ -74,8 +74,31 @@ const hashToken = (token) =>
 const getUnitNumber = (lease) =>
   Number(lease?.unitNumber ?? lease?.unit_number);
 
+const TENANT_ID_PATTERN = /^TN-([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const formatTenantId = (tenantId) => {
+  const value = String(tenantId || '').trim();
+  return UUID_PATTERN.test(value) ? `TN-${value.toUpperCase()}` : '';
+};
+
+export const normalizeTenantId = (tenantId) => {
+  const value = String(tenantId || '').trim();
+  const match = value.match(TENANT_ID_PATTERN);
+  const normalized = match ? match[1] : value;
+  return UUID_PATTERN.test(normalized) ? normalized.toLowerCase() : '';
+};
+
 const isActiveLease = (lease) =>
   String(lease?.status || '').trim().toLowerCase() === 'active';
+
+export const findActiveLeaseForTenant = (leases, unitNumber, tenantId) =>
+  (Array.isArray(leases) ? leases : []).find(
+    (item) =>
+      getUnitNumber(item) === Number(unitNumber) &&
+      String(item.tenantId ?? item.tenant_id ?? '').toLowerCase() === String(tenantId || '').toLowerCase() &&
+      isActiveLease(item)
+  );
 
 const findActiveLease = async (leaseId) => {
   const leases = await getLeases();
@@ -133,6 +156,13 @@ export const generateTenantPin = async (req, res) => {
       });
     }
 
+    const tenantId = formatTenantId(lease.tenantId ?? lease.tenant_id);
+    if (!tenantId) {
+      return res.status(409).json({
+        error: 'This lease is missing a valid tenant identity. Review the tenant record before generating access.',
+      });
+    }
+
     const pin = String(unitNumber).padStart(4, '0');
     const pinHash = await argon2.hash(hashPinInput(pin), ARGON2_OPTIONS);
 
@@ -146,6 +176,7 @@ export const generateTenantPin = async (req, res) => {
     return res.status(200).json({
       success: true,
       unitNumber: getUnitNumber(lease),
+      tenantId,
       pin,
       message: 'Share this PIN privately. It will not be shown again.',
     });
@@ -175,24 +206,21 @@ export const verifyTenantPin = async (req, res) => {
     }
 
     const unitNumber = Number(req.params.unitNumber);
+    const tenantId = normalizeTenantId(req.body?.tenantId);
     const pin = String(req.body?.pin ?? '');
 
     if (!Number.isInteger(unitNumber) || unitNumber <= 0) {
       return res.status(400).json({ error: 'Invalid unit number.' });
     }
 
-    if (!/^\d{4}$/.test(pin)) {
+    if (!tenantId || !/^\d{4}$/.test(pin)) {
       return res.status(401).json({
-        error: 'Invalid PIN or unavailable tenant access.',
+        error: 'Invalid Tenant ID or PIN.',
       });
     }
 
     const leases = await getLeases();
-    const lease = leases.find(
-      (item) =>
-        getUnitNumber(item) === unitNumber &&
-        isActiveLease(item)
-    );
+    const lease = findActiveLeaseForTenant(leases, unitNumber, tenantId);
 
     if (!lease) {
       return res.status(401).json({
