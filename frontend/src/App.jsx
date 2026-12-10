@@ -2307,10 +2307,9 @@ const handleLogin = async (event) => {
         }
       );
 
-      const expectedTenantId = `TN-${String(lease.tenantId ?? lease.tenant_id ?? '').toUpperCase()}`;
       if (
         String(response.unitNumber) !== typedUnitNumber.trim() ||
-        String(response.tenantId || '') !== expectedTenantId ||
+        !/^TN-\\d{6}$/.test(String(response.tenantId || '')) ||
         String(response.pin || '') !== String(lease.unitNumber).padStart(4, '0') ||
         !/^\d{4}$/.test(String(response.pin || ''))
       ) {
