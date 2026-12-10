@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import argon2 from 'argon2';
 import { supabaseServiceRole as supabase } from './supabaseClient.js';
-import { getLeases } from './dataService.js';
+import { getLeases, getTenants } from './dataService.js';
 
 const ARGON2_OPTIONS = {
   type: argon2.argon2id,
@@ -74,19 +74,19 @@ const hashToken = (token) =>
 const getUnitNumber = (lease) =>
   Number(lease?.unitNumber ?? lease?.unit_number);
 
-const TENANT_ID_PATTERN = /^TN-([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const TENANT_ID_PATTERN = /^TN-(\d{6})$/i;
+const TENANT_NUMBER_PATTERN = /^\d{6}$/;
 
-export const formatTenantId = (tenantId) => {
-  const value = String(tenantId || '').trim();
-  return UUID_PATTERN.test(value) ? `TN-${value.toUpperCase()}` : '';
+export const formatTenantId = (tenantNumber) => {
+  const value = String(tenantNumber ?? '').trim();
+  return TENANT_NUMBER_PATTERN.test(value) ? `TN-${value}` : '';
 };
 
 export const normalizeTenantId = (tenantId) => {
-  const value = String(tenantId || '').trim();
+  const value = String(tenantId ?? '').trim();
   const match = value.match(TENANT_ID_PATTERN);
-  const normalized = match ? match[1] : value;
-  return UUID_PATTERN.test(normalized) ? normalized.toLowerCase() : '';
+  if (match) return match[1];
+  return TENANT_NUMBER_PATTERN.test(value) ? value : '';
 };
 
 const isActiveLease = (lease) =>
@@ -156,7 +156,11 @@ export const generateTenantPin = async (req, res) => {
       });
     }
 
-    const tenantId = formatTenantId(lease.tenantId ?? lease.tenant_id);
+    const tenants = await getTenants();
+    const tenant = tenants.find(
+      (item) => String(item.id) === String(lease.tenantId ?? lease.tenant_id)
+    );
+    const tenantId = formatTenantId(tenant?.tenantNumber ?? tenant?.tenant_number);
     if (!tenantId) {
       return res.status(409).json({
         error: 'This lease is missing a valid tenant identity. Review the tenant record before generating access.',
@@ -206,21 +210,29 @@ export const verifyTenantPin = async (req, res) => {
     }
 
     const unitNumber = Number(req.params.unitNumber);
-    const tenantId = normalizeTenantId(req.body?.tenantId);
+    const tenantNumber = normalizeTenantId(req.body?.tenantId);
     const pin = String(req.body?.pin ?? '');
 
     if (!Number.isInteger(unitNumber) || unitNumber <= 0) {
       return res.status(400).json({ error: 'Invalid unit number.' });
     }
 
-    if (!tenantId || !/^\d{4}$/.test(pin)) {
+    if (!tenantNumber || !/^\d{4}$/.test(pin)) {
       return res.status(401).json({
         error: 'Invalid Tenant ID or PIN.',
       });
     }
 
-    const leases = await getLeases();
-    const lease = findActiveLeaseForTenant(leases, unitNumber, tenantId);
+    const [leases, tenants] = await Promise.all([getLeases(), getTenants()]);
+    const tenant = tenants.find(
+      (item) => String(item.tenantNumber ?? item.tenant_number ?? '') === tenantNumber
+    );
+    if (!tenant) {
+      return res.status(401).json({
+        error: 'Invalid PIN or unavailable tenant access.',
+      });
+    }
+    const lease = findActiveLeaseForTenant(leases, unitNumber, tenant.id);
 
     if (!lease) {
       return res.status(401).json({

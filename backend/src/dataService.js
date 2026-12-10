@@ -63,6 +63,7 @@ const toLegacyUnit = (row = {}) => ({
 
 const toLegacyTenant = (row = {}) => ({
   id: row.id,
+  tenantNumber: row.tenant_number ?? row.tenantNumber ?? null,
   name: row.name,
   unitId: row.unit_id ?? row.unitId ?? null,
   unitNumber: row.unit_number ?? row.unitNumber,
