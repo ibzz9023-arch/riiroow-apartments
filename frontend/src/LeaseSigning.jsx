@@ -38,6 +38,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
   const signerType = isTenantFlow ? 'tenant' : 'manager';
   const signerName = signerType === 'tenant' ? session?.tenantName : 'Authorized manager';
   const t = tenantTranslations[language] || tenantTranslations.en;
+  const formatSignedAt = (value) => value ? new Intl.DateTimeFormat(({ en: 'en-US', so: 'so-SO', ar: 'ar' })[language] || 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
 
   useEffect(() => {
     if (!open || (!tenantAccessToken && !lease?.id)) return;
@@ -290,7 +291,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
     <section className="panel" style={{ marginTop: '14px' }}>
       <div className="panel-header">
         <div>
-          <h4>Smart Lease Signing</h4>
+          <h4>{t.title}</h4>
           <p className="muted">{t.intro}</p>
         </div>
         <button className="small-btn" type="button" onClick={() => { clearSignature(); setConfirmed(false); setOpen(false); }} disabled={saving}>{t.close}</button>
@@ -314,8 +315,8 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
               </button>
             </div>
           ) : null}
-          <p className="muted">{t.tenant}: {session.tenantSignedAt ? new Date(session.tenantSignedAt).toLocaleString() : '—'}</p>
-          <p className="muted">{t.manager}: {session.managerSignedAt ? new Date(session.managerSignedAt).toLocaleString() : '—'}</p>
+          <p className="muted">{t.tenant}: {session.tenantSignedAt ? formatSignedAt(session.tenantSignedAt) : '—'}</p>
+          <p className="muted">{t.manager}: {session.managerSignedAt ? formatSignedAt(session.managerSignedAt) : '—'}</p>
           {!isTenantFlow && session.canRegeneratePdf ? (
             <div className="form-actions">
               <button className="small-btn" type="button" onClick={regenerateSignedPdf} disabled={saving}>
@@ -339,7 +340,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         <div role="status" className="empty-state">
           <h4>{t.tenantReceived}</h4>
           <p>{t.signatureRecorded}</p>
-          <p className="muted">Tenant signed: {new Date(session.tenantSignedAt).toLocaleString()}</p>
+          <p className="muted">{t.tenantSigned} {formatSignedAt(session.tenantSignedAt)}</p>
           <button className="small-btn" type="button" onClick={refreshSigningStatus} disabled={loading}>{t.refresh}</button>
         </div>
       ) : null}
@@ -347,7 +348,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         <div role="status" className="empty-state">
           <h4>{t.managerReceived}</h4>
           <p>{t.managerSignedInfo}</p>
-          <p className="muted">Manager signed: {new Date(session.managerSignedAt).toLocaleString()}</p>
+          <p className="muted">{t.managerSigned} {formatSignedAt(session.managerSignedAt)}</p>
           <button className="small-btn" type="button" onClick={refreshSigningStatus} disabled={loading}>Refresh signing status</button>
         </div>
       ) : null}
@@ -374,9 +375,9 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
           <strong>{t.reviewComplete}</strong>
           <p className="muted">{sourceDocument.name}</p>
           {sourceDocument.mimeType === 'application/pdf' ? (
-            <iframe className="qr-lease-source-preview" title="Lease agreement preview" src={sourceDocument.previewUrl} />
+            <iframe className="qr-lease-source-preview" title={t.reviewComplete} src={sourceDocument.previewUrl} />
           ) : sourceDocument.mimeType?.startsWith('image/') ? (
-            <img className="qr-lease-source-image" src={sourceDocument.previewUrl} alt="Lease agreement preview" />
+            <img className="qr-lease-source-image" src={sourceDocument.previewUrl} alt={t.reviewComplete} />
           ) : (
             <p className="muted">{t.cannotPreview}</p>
           )}
@@ -413,7 +414,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
                 ? t.tenantSigning.replace('{name}', signerName || t.tenant)
                 : t.managerSigning}
             </p>
-            {session.tenantSignedAt ? <p className="muted">Tenant signed: {new Date(session.tenantSignedAt).toLocaleString()}</p> : null}
+            {session.tenantSignedAt ? <p className="muted">{t.tenantSigned} {formatSignedAt(session.tenantSignedAt)}</p> : null}
           </div>
 
           <label style={{ display: 'block', marginBottom: '8px' }}>
