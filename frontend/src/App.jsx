@@ -165,9 +165,11 @@ const qrTranslations = {
     backToServices: 'Back to Services',
     verifiedMessage: 'Tenant PIN verified. You can now access the available tenant services; private payment and lease records remain protected.',
     verificationTitle: 'Tenant PIN Verification',
-    pinLabel: 'Unit number PIN',
-    verifyPin: 'Verify PIN',
-    pinHint: 'The unit number is guessable and is not strong authentication. This check does not grant access to private records.',
+    tenantIdLabel: 'Tenant ID',
+    tenantIdHint: 'Enter the Tenant ID provided by property management.',
+    pinLabel: 'Tenant PIN',
+    verifyPin: 'Verify identity',
+    pinHint: 'Your Tenant ID identifies your tenancy. Your PIN confirms access.',
     maintenanceSuccessTitle: 'Submitted Successfully!',
     maintenanceSuccessMessage: 'Your maintenance request for Unit {unitNumber} has been submitted. The management team can now review it.',
     paymentSuccessTitle: 'Payment Notification Submitted Successfully!',
@@ -277,9 +279,11 @@ const qrTranslations = {
     backToServices: 'Ku Laabo Adeegyada',
     verifiedMessage: 'PIN-ga kiraystaha waa la xaqiijiyey. Hadda waxaad geli kartaa adeegyada kiraystaha; diiwaannada lacag-bixinta iyo heshiiska gaarka ah weli waa la ilaaliyey.',
     verificationTitle: 'Xaqiijinta PIN-ga Kireystaha',
-    pinLabel: 'PIN-ga lambar unuga',
-    verifyPin: 'Xaqiiji PIN',
-    pinHint: 'Lambarka unuga waa la qiyaasi karaa waana ma ahan amni adag. Tani ma siiso gelitaanka diiwaanka gaarka ah.',
+    tenantIdLabel: 'Aqoonsiga Kiraystaha',
+    tenantIdHint: 'Geli aqoonsiga kiraystaha ee maamulka ku siiyey.',
+    pinLabel: 'PIN-ka Kiraystaha',
+    verifyPin: 'Xaqiiji aqoonsiga',
+    pinHint: 'Aqoonsiga kiraystuhu wuxuu tilmaamayaa heshiiskaaga; PIN-kuna wuxuu xaqiijiyaa gelitaanka.',
     maintenanceSuccessTitle: 'Si guul leh baa loo gudbiyey!',
     maintenanceSuccessMessage: 'Codsigaaga dayactirka ee Unug {unitNumber} waa la gudbiyey. Kooxda maareynta waxay hadda dib u eegi doontaa.',
     paymentSuccessTitle: 'Ogeysiiska lacagta ayaa si guul leh loo gudbiyey!',
@@ -389,9 +393,11 @@ const qrTranslations = {
     backToServices: 'العودة إلى الخدمات',
     verifiedMessage: 'تم التحقق من PIN المستأجر. يمكنك الآن الوصول إلى خدمات المستأجر المتاحة، مع بقاء سجلات الدفع وعقد الإيجار الخاصة محمية.',
     verificationTitle: 'تحقق من PIN المستأجر',
-    pinLabel: 'PIN رقم الوحدة',
-    verifyPin: 'تحقق من PIN',
-    pinHint: 'رقم الوحدة يمكن التخمين ولا يعد تأكيدًا قويًا. هذا التحقق لا يمنح الوصول إلى السجلات الخاصة.',
+    tenantIdLabel: 'معرّف المستأجر',
+    tenantIdHint: 'أدخل معرّف المستأجر الذي قدمته لك الإدارة.',
+    pinLabel: 'الرقم السري للمستأجر',
+    verifyPin: 'تحقق من الهوية',
+    pinHint: 'يحدد معرّف المستأجر عقدك، ويؤكد الرقم السري صلاحية الدخول.',
     maintenanceSuccessTitle: 'تم الإرسال بنجاح!',
     maintenanceSuccessMessage: 'تم إرسال طلب الصيانة الخاص بوحدة {unitNumber}. يمكن لفريق الإدارة الآن مراجعته.',
     paymentSuccessTitle: 'تم إرسال إشعار الدفع بنجاح!',
@@ -781,6 +787,7 @@ const [user, setUser] = useState(null);
   const [qrMaintenanceSuccess, setQrMaintenanceSuccess] = useState(false);
   const [qrMaintenanceSubmitting, setQrMaintenanceSubmitting] = useState(false);
 
+  const [qrPaymentTenantId, setQrPaymentTenantId] = useState('');
   const [qrPaymentPin, setQrPaymentPin] = useState('');
   const [qrPaymentPinError, setQrPaymentPinError] = useState('');
   const [qrPaymentVerified, setQrPaymentVerified] = useState(false);
@@ -1761,10 +1768,19 @@ const printUnitQRCodes = async () => {
   const handleQrPaymentPinSubmit = async (event) => {
     event.preventDefault();
 
+    const enteredTenantId = qrPaymentTenantId.trim().toUpperCase();
     const enteredPin = qrPaymentPin.trim();
+    const tenantIdPattern = /^TN-[0-9A-F]{8}-[0-9A-F]{4}-[1-8][0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/;
+
+    if (!tenantIdPattern.test(enteredTenantId)) {
+      setQrPaymentPinError(localizeQrError('Enter the Tenant ID provided by property management.', qrLanguage));
+      setQrPaymentVerified(false);
+      setQrTenantToken('');
+      return;
+    }
 
     if (!/^\d{4}$/.test(enteredPin)) {
-      setQrPaymentPinError(localizeQrError('Enter your tenant PIN.', qrLanguage));
+      setQrPaymentPinError(localizeQrError('Enter your four-digit tenant PIN.', qrLanguage));
       setQrPaymentVerified(false);
       setQrTenantToken('');
       return;
@@ -1779,7 +1795,7 @@ const printUnitQRCodes = async () => {
         `/api/public/qr/${encodeURIComponent(qrUnitNumber)}/verify-pin`,
         {
           method: 'POST',
-          body: { pin: enteredPin },
+          body: { tenantId: enteredTenantId, pin: enteredPin },
           headers: { Authorization: '' },
         }
       );
@@ -1789,12 +1805,13 @@ const printUnitQRCodes = async () => {
       }
 
       setQrTenantToken(response.token);
+      setQrPaymentTenantId('');
       setQrPaymentPin('');
       setQrPaymentPinError('');
       setQrPaymentVerified(true);
     } catch (requestError) {
       setQrPaymentPinError(
-        localizeQrError(requestError.message || 'Unable to verify your PIN. Please try again.', qrLanguage)
+        localizeQrError(requestError.message || 'Unable to verify your tenant ID and PIN. Please try again.', qrLanguage)
       );
       setQrPaymentVerified(false);
       setQrTenantToken('');
@@ -2290,21 +2307,24 @@ const handleLogin = async (event) => {
         }
       );
 
+      const expectedTenantId = `TN-${String(lease.tenantId ?? lease.tenant_id ?? '').toUpperCase()}`;
       if (
         String(response.unitNumber) !== typedUnitNumber.trim() ||
+        String(response.tenantId || '') !== expectedTenantId ||
         String(response.pin || '') !== String(lease.unitNumber).padStart(4, '0') ||
         !/^\d{4}$/.test(String(response.pin || ''))
       ) {
         throw new Error(
-          'Safety check failed: the server returned a different unit. Do not share a PIN.'
+          'Safety check failed: the server returned a different tenant or unit. Do not share these credentials.'
         );
       }
 
       window.alert(
-        `NEW TENANT PIN — UNIT ${lease.unitNumber}\n\n` +
-        `${response.pin}\n\n` +
-        'Give this PIN directly to the authorized tenant. ' +
-        'It will not be shown again. Do not share it publicly.'
+        `NEW TENANT CREDENTIALS — UNIT ${lease.unitNumber}\n\n` +
+        `Tenant ID: ${response.tenantId}\n` +
+        `PIN: ${response.pin}\n\n` +
+        'Give both credentials directly to the tenant named on this lease. ' +
+        'They will not be shown again. Do not share them publicly.'
       );
 
       setInfoMessage(
@@ -3511,18 +3531,41 @@ const handleLogin = async (event) => {
               </div>
               <form className="crud-form" onSubmit={handleQrPaymentPinSubmit}>
                 <label>
+                  {qrT.tenantIdLabel}
+                  <input
+                    type="text"
+                    name="tenantId"
+                    value={qrPaymentTenantId}
+                    onChange={(event) => {
+                      setQrPaymentTenantId(event.target.value.toUpperCase());
+                      setQrPaymentPinError('');
+                      setQrPaymentVerified(false);
+                      setQrTenantToken('');
+                    }}
+                    placeholder="TN-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    maxLength={39}
+                    aria-describedby="qr-payment-tenant-id-note"
+                  />
+                </label>
+                <p id="qr-payment-tenant-id-note">{qrT.tenantIdHint}</p>
+                <label>
                   {qrT.pinLabel}
                   <input
                     type="password"
                     name="pin"
+                    inputMode="numeric"
                     value={qrPaymentPin}
                     onChange={(event) => {
-                      setQrPaymentPin(event.target.value);
+                      setQrPaymentPin(event.target.value.replace(/\D/g, '').slice(0, 4));
                       setQrPaymentPinError('');
                       setQrPaymentVerified(false);
+                      setQrTenantToken('');
                     }}
                     autoComplete="off"
-                    maxLength={64}
+                    maxLength={4}
                     aria-describedby="qr-payment-pin-note"
                   />
                 </label>
