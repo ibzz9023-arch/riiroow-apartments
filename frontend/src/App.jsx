@@ -2309,7 +2309,7 @@ const handleLogin = async (event) => {
 
       if (
         String(response.unitNumber) !== typedUnitNumber.trim() ||
-        !/^TN-\\d{6}$/.test(String(response.tenantId || '')) ||
+        !/^TN-\d{6}$/.test(String(response.tenantId || '')) ||
         String(response.pin || '') !== String(lease.unitNumber).padStart(4, '0') ||
         !/^\d{4}$/.test(String(response.pin || ''))
       ) {
