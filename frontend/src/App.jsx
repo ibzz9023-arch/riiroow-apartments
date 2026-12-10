@@ -227,6 +227,7 @@ const qrTranslations = {
     paymentMethodBank: 'Bank Transfer',
     paymentMethodCash: 'Cash',
     paymentMethodOther: 'Other',
+    tenantIdAria: 'Six-digit Tenant ID',
   },
   so: {
     residentPortal: "BOGGA KIRAYSTAHA",
@@ -341,6 +342,7 @@ const qrTranslations = {
     paymentMethodBank: 'Wareejinta Bangiga',
     paymentMethodCash: 'Lacag Cad',
     paymentMethodOther: 'Kale',
+    tenantIdAria: 'Aqoonsiga kiraystaha oo lix lambar ah',
   },
   ar: {
     residentPortal: "بوابة السكان",
@@ -455,6 +457,7 @@ const qrTranslations = {
     paymentMethodBank: 'حوالة بنكية',
     paymentMethodCash: 'نقدًا',
     paymentMethodOther: 'أخرى',
+    tenantIdAria: 'معرّف المستأجر المكوّن من ستة أرقام',
   },
 };
 
@@ -3480,13 +3483,14 @@ const handleLogin = async (event) => {
           {qrTenantToken && qrActiveService === 'lease-signing' ? (
             <section className="panel" style={{ marginTop: '16px' }}>
               <div className="panel-header">
-                <h3>Review &amp; Sign Lease</h3>
-                <button className="small-btn" type="button" onClick={() => setQrActiveService('')}>Back</button>
+                <h3>{qrT.reviewSignLease}</h3>
+                <button className="small-btn" type="button" onClick={() => setQrActiveService('')}>{qrT.backToServices}</button>
               </div>
               <LeaseSigning
                 requestJson={requestJson}
                 tenantAccessToken={qrTenantToken}
                 unitNumber={qrUnitNumber}
+                language={qrLanguage}
               />
             </section>
           ) : null}
@@ -3547,7 +3551,7 @@ const handleLogin = async (event) => {
                       autoComplete="off"
                       maxLength={6}
                       pattern="[0-9]{6}"
-                      aria-label="Six-digit Tenant ID"
+                      aria-label={qrT.tenantIdAria}
                       aria-describedby="qr-payment-tenant-id-note"
                     />
                   </div>

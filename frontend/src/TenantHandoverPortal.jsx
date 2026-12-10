@@ -1,9 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import HandoverSignaturePad from './HandoverSignaturePad.jsx';
 
-const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
+const dateLabel = (value, language = 'en') => value ? new Intl.DateTimeFormat(({ en: 'en-GB', so: 'so-SO', ar: 'ar' })[language] || 'en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
 const copy = {
   en: {
+    tenantRecords: 'Tenant records', preview: 'Preview in browser', openPdf: 'Open PDF separately', closePreview: 'Close preview',
+    signPrompt: 'Review the generated PDF above, then sign the property handover', signedArchive: 'Your signature is recorded. The signed handover PDF is now archived.',
+    signedRetry: 'Your signature is recorded. Management can retry final PDF generation from the handover record.',
+    acknowledged: 'Acknowledgement recorded.', loadError: 'Unable to load your handover and history records.',
+    correctionError: 'Unable to submit correction request.', acknowledgementError: 'Unable to record acknowledgement.',
+    statusDraft: 'Draft', statusCompleted: 'Completed', statusPending: 'Pending', statusInProgress: 'In progress',
     title: 'Handover & Property History', intro: 'Review your apartment condition records and ask management to correct a factual error.',
     back: 'Back to Services', handovers: 'Apartment handovers', history: 'Documented tenant history',
     noneHandover: 'No handover records are currently available for this lease.', noneHistory: 'No documented tenant history is available.',
@@ -17,6 +23,12 @@ const copy = {
     date: 'Date', type: 'Type', summary: 'Summary', resolution: 'Resolution', reviewed: 'Reviewed',
   },
   so: {
+    tenantRecords: 'Diiwaannada kiraystaha', preview: 'Ku eeg biraawsarka', openPdf: 'PDF gooni u fur', closePreview: 'Xir eegista',
+    signPrompt: 'Dib u eeg PDF-ga kore, kadibna saxiix wareejinta guriga', signedArchive: 'Saxiixaaga waa la diiwaangeliyey. PDF-ga wareejinta ee saxiixan hadda waa la kaydiyey.',
+    signedRetry: 'Saxiixaaga waa la diiwaangeliyey. Maamulka ayaa mar kale ka samayn kara PDF-ga kama dambaysta ah diiwaanka wareejinta.',
+    acknowledged: 'Xaqiijinta waa la diiwaangeliyey.', loadError: 'Lama soo gelin karo diiwaannada wareejinta iyo taariikhda.',
+    correctionError: 'Lama gudbin karo codsiga sixitaanka.', acknowledgementError: 'Lama diiwaangelin karo xaqiijinta.',
+    statusDraft: 'Qabyo', statusCompleted: 'Dhammaystiran', statusPending: 'Sugaya', statusInProgress: 'Socda',
     title: 'Wareejinta iyo Taariikhda Guriga', intro: 'Dib u eeg diiwaanka xaaladda gurigaaga, kana codso maamulka inuu saxo xog khaldan.',
     back: 'Ku Laabo Adeegyada', handovers: 'Diiwaanka wareejinta guriga', history: 'Taariikhda kiraystaha',
     noneHandover: 'Ma jiro diiwaan wareejin oo hadda u diyaar ah heshiiskan.', noneHistory: 'Ma jiro taariikh kirayste oo la diiwaangeliyey.',
@@ -30,6 +42,12 @@ const copy = {
     date: 'Taariikh', type: 'Nooc', summary: 'Soo koobid', resolution: 'Xallinta', reviewed: 'Dib loo eegay',
   },
   ar: {
+    tenantRecords: 'سجلات المستأجر', preview: 'معاينة في المتصفح', openPdf: 'فتح PDF بشكل منفصل', closePreview: 'إغلاق المعاينة',
+    signPrompt: 'راجع ملف PDF أعلاه ثم وقّع على تسليم العقار', signedArchive: 'تم تسجيل توقيعك وأرشفة ملف PDF الخاص بالتسليم الموقع.',
+    signedRetry: 'تم تسجيل توقيعك. يمكن للإدارة إعادة إنشاء ملف PDF النهائي من سجل التسليم.',
+    acknowledged: 'تم تسجيل الإقرار.', loadError: 'تعذر تحميل سجلات التسليم والسجل التاريخي.',
+    correctionError: 'تعذر إرسال طلب التصحيح.', acknowledgementError: 'تعذر تسجيل الإقرار.',
+    statusDraft: 'مسودة', statusCompleted: 'مكتمل', statusPending: 'قيد الانتظار', statusInProgress: 'قيد التنفيذ',
     title: 'سجل تسليم الشقة وتاريخها', intro: 'راجع سجلات حالة شقتك واطلب من الإدارة تصحيح أي معلومة غير دقيقة.',
     back: 'العودة إلى الخدمات', handovers: 'سجلات تسليم الشقة', history: 'السجل الموثق للمستأجر',
     noneHandover: 'لا توجد سجلات تسليم متاحة لهذا العقد حاليًا.', noneHistory: 'لا يوجد سجل موثق للمستأجر.',
@@ -46,6 +64,8 @@ const copy = {
 
 export default function TenantHandoverPortal({ requestJson, token, unitNumber, language = 'en', backLabel, onBack }) {
   const t = copy[language] || copy.en;
+  const formatDate = (value) => dateLabel(value, language);
+  const translateStatus = (value) => ({ draft: t.statusDraft, completed: t.statusCompleted, pending: t.statusPending, 'in progress': t.statusInProgress })[String(value || '').toLowerCase()] || value || '—';
   const [handovers, setHandovers] = useState([]);
   const [entries, setEntries] = useState([]);
   const [correctionEntryId, setCorrectionEntryId] = useState('');
@@ -72,7 +92,7 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
       setHandovers(handoverData.handovers || []);
       setEntries(historyData.entries || []);
     } catch (loadError) {
-      setError(loadError.message || 'Unable to load your handover and history records.');
+      setError(t.loadError);
     }
   }, [tenantRequest, unitNumber]);
 
@@ -91,7 +111,7 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
       setCorrectionText('');
       setNotice(t.submitted);
     } catch (submitError) {
-      setError(submitError.message || 'Unable to submit correction request.');
+      setError(t.correctionError);
     } finally { setBusy(false); }
   };
 
@@ -100,16 +120,16 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
     setBusy(true); setError(''); setNotice('');
     try {
       await tenantRequest(`/api/handovers/tenant/${encodeURIComponent(unitNumber)}/${encodeURIComponent(handover.id)}/acknowledge`, { method: 'POST', body: {} });
-      setNotice('Acknowledgement recorded.');
+      setNotice(t.acknowledged);
       await load();
-    } catch (ackError) { setError(ackError.message || 'Unable to record acknowledgement.'); }
+    } catch (ackError) { setError(t.acknowledgementError); }
     finally { setBusy(false); }
   };
 
   return (
     <section className="panel qr-form-panel" dir={language === 'ar' ? 'rtl' : 'ltr'} style={{ marginTop: '16px' }}>
       <div className="panel-header">
-        <div><p className="eyebrow">Tenant records</p><h3>{t.title}</h3><p>{t.intro}</p></div>
+        <div><p className="eyebrow">{t.tenantRecords}</p><h3>{t.title}</h3><p>{t.intro}</p></div>
         <button className="small-btn" type="button" onClick={() => onBack?.()}>{backLabel || t.back}</button>
       </div>
       {error ? <p className="error-text" role="alert">{error}</p> : null}
@@ -118,8 +138,8 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
       <h4>{t.handovers}</h4>
       {handovers.length ? handovers.map((item) => (
         <article key={item.id} style={{ border: '1px solid var(--border-color, #ddd)', borderRadius: 10, padding: 14, marginBottom: 12 }}>
-          <strong>{item.handover_type} — {dateLabel(item.handover_date)}</strong>
-          <p>{t.status}: {item.status}</p>
+          <strong>{item.handover_type} — {formatDate(item.handover_date)}</strong>
+          <p>{t.status}: {translateStatus(item.status)}</p>
           <p>{t.room}: {Array.isArray(item.room_conditions) ? item.room_conditions.map((room) => [room.room, room.condition, room.notes].filter(Boolean).join(': ')).join('; ') || '—' : '—'}</p>
           <p>{t.inventory}: {Array.isArray(item.inventory) ? item.inventory.map((entry) => [entry.item, entry.condition].filter(Boolean).join(' — ')).filter(Boolean).join(', ') || '—' : '—'}</p>
           <p>{t.keys}: {Array.isArray(item.keys_and_access_items) ? item.keys_and_access_items.map((entry) => [entry.item, entry.quantity].filter(Boolean).join(' — ')).filter(Boolean).join(', ') || '—' : '—'}</p>
@@ -142,12 +162,12 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
                   return isDocument ? (
                     <div key={file.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '8px 0' }}>
                       <span>{label}</span>
-                      <button type="button" className="small-btn" onClick={() => setPreviewDocument({ id: file.id, url: file.url, label })}>Preview in browser</button>
-                      <a href={file.url} target="_blank" rel="noreferrer">Open PDF separately</a>
+                      <button type="button" className="small-btn" onClick={() => setPreviewDocument({ id: file.id, url: file.url, label })}>{t.preview}</button>
+                      <a href={file.url} target="_blank" rel="noreferrer">{t.openPdf}</a>
                       {previewDocument?.id === file.id ? <div style={{ flexBasis: '100%', marginTop: 8 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                           <strong>{label}</strong>
-                          <button type="button" className="small-btn" onClick={() => setPreviewDocument(null)}>Close preview</button>
+                          <button type="button" className="small-btn" onClick={() => setPreviewDocument(null)}>{t.closePreview}</button>
                         </div>
                         <iframe title={label} src={file.url} style={{ width: '100%', height: 'min(75vh, 900px)', border: '1px solid var(--border-color, #ddd)', borderRadius: 8, background: '#fff' }} />
                       </div> : null}
@@ -167,8 +187,9 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
               endpoint={`/api/handovers/tenant/${encodeURIComponent(unitNumber)}/${encodeURIComponent(item.id)}/signing/tenant`}
               headers={{ Authorization: `Bearer ${token}` }}
               signerType="tenant"
-              label="Review the generated PDF above, then sign the property handover"
-              onCompleted={async (result) => { setNotice(result.signedDocumentReady ? 'Your signature is recorded. The signed handover PDF is now archived.' : 'Your signature is recorded. Management can retry final PDF generation from the handover record.'); await load(); }}
+              label={t.signPrompt}
+              language={language}
+              onCompleted={async (result) => { setNotice(result.signedDocumentReady ? t.signedArchive : t.signedRetry); await load(); }}
             />
           ) : null}
           {item.status === 'Completed' && !item.tenant_acknowledged_at ? <button type="button" className="primary-btn" disabled={busy} onClick={() => void acknowledge(item)}>{t.acknowledge}</button> : null}
@@ -176,12 +197,12 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
       )) : <p className="muted">{t.noneHandover}</p>}
 
       <h4>{t.history}</h4>
-      {entries.length ? <div className="table-wrap"><table><thead><tr><th>{t.date}</th><th>{t.type}</th><th>{t.summary}</th><th>{t.resolution}</th></tr></thead><tbody>{entries.map((item) => <tr key={item.id}><td>{dateLabel(item.event_date)}</td><td>{item.entry_type}</td><td><strong>{item.summary}</strong><br />{item.details}</td><td>{item.resolution_status}<br />{item.resolution_notes}</td></tr>)}</tbody></table></div> : <p className="muted">{t.noneHistory}</p>}
+      {entries.length ? <div className="table-wrap"><table><thead><tr><th>{t.date}</th><th>{t.type}</th><th>{t.summary}</th><th>{t.resolution}</th></tr></thead><tbody>{entries.map((item) => <tr key={item.id}><td>{formatDate(item.event_date)}</td><td>{item.entry_type}</td><td><strong>{item.summary}</strong><br />{item.details}</td><td>{item.resolution_status}<br />{item.resolution_notes}</td></tr>)}</tbody></table></div> : <p className="muted">{t.noneHistory}</p>}
 
       {entries.length ? <form className="crud-form" onSubmit={submitCorrection} style={{ marginTop: 18 }}>
         <h4>{t.correctionTitle}</h4>
         <p>{t.correctionIntro}</p>
-        <label>{t.record}<select required value={correctionEntryId} onChange={(event) => setCorrectionEntryId(event.target.value)}><option value="">{t.choose}</option>{entries.map((item) => <option key={item.id} value={item.id}>{dateLabel(item.event_date)} — {item.summary}</option>)}</select></label>
+        <label>{t.record}<select required value={correctionEntryId} onChange={(event) => setCorrectionEntryId(event.target.value)}><option value="">{t.choose}</option>{entries.map((item) => <option key={item.id} value={item.id}>{formatDate(item.event_date)} — {item.summary}</option>)}</select></label>
         <label>{t.requested}<textarea required rows="3" maxLength={2000} value={correctionText} onChange={(event) => setCorrectionText(event.target.value)} placeholder={t.requested} /></label>
         <div className="form-actions"><button type="submit" className="primary-btn" disabled={busy || !correctionEntryId || !correctionText.trim()}>{busy ? t.submitting : t.submit}</button></div>
       </form> : null}

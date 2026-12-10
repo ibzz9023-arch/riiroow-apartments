@@ -1,9 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 
+const tenantTranslations = {
+ en: {
+  title:'Smart Lease Signing', review:'Review and sign lease', continueManager:'Continue manager signing', intro:'Handwrite directly on the screen. The server records each signer’s date and time independently.', close:'Close', preparing:'Preparing signing session…', archived:'Lease signed and archived', bothSaved:'Both signatures have been saved. You can now view or download your signed lease below.', view:'View Signed Lease', download:'Download Signed Lease', preparingPdf:'Preparing PDF…', tenant:'Tenant', manager:'Manager', tenantSigned:'Tenant signed:', managerSigned:'Manager signed:', correctedPreparing:'Preparing corrected copy…', correctedCopy:'Create corrected PDF copy', legacy:'This lease was signed before secure signature retention was added. Its original signed PDF is preserved, but the original signature files are unavailable for safe regeneration.', notPrepared:'Management has not prepared this lease for signing yet. Please contact the property manager.', checkAgain:'Check again', tenantReceived:'Tenant signature received', signatureRecorded:'Your handwritten signature has been securely recorded. Management can sign independently when ready.', refresh:'Refresh signing status', managerReceived:'Management signature received', managerSignedInfo:'The manager has signed this lease. The tenant can review and sign independently through the PIN-verified unit QR portal.', bothReceived:'Both signatures received', archivePending:'Your signature and the manager’s signature have been saved. Management is completing the final PDF archive.', finalPending:'Both signatures are saved. The final PDF still needs to be generated or uploaded.', retrying:'Retrying…', retryPdf:'Retry PDF generation', reviewComplete:'Review the complete lease before signing', openLease:'Open Lease', downloadLease:'Download Lease', cannotPreview:'This lease file cannot be previewed in the browser. Download it to review the complete agreement before signing.', notUploaded:'Management has not uploaded a lease document for review yet. Please contact the property manager before signing.', reviewBefore:'Review lease before signing', unit:'Unit', starts:'Lease starts', ends:'Lease ends', rent:'Monthly rent', deposit:'Security deposit', tenantSigMgmt:'Tenant signature — management has already signed', tenantSig:'Tenant signature', managerSigTenant:'Management signature — tenant has already signed', tenantSigning:'Tenant signing: {name}. Review the complete lease and sign when ready.', managerSigning:'The authorized manager can review and sign this lease independently, before or after the tenant.', managerHand:'Manager handwritten signature', pen:'Use Apple Pencil or your finger to write naturally. Your signature is captured as handwritten pen strokes.', undo:'Undo', clear:'Clear', tenantConfirm:'The tenant confirms that they reviewed this lease and are signing it voluntarily.', managerConfirm:'I confirm that I am the authorized manager and approve this lease for signing.', saving:'Saving signature…', confirmTenant:'Confirm tenant signature', confirmManager:'Confirm manager signature', enterSignature:'Please write the signature before continuing.', unableStart:'Unable to start lease signing.', unableRefresh:'Unable to refresh signing status.', missingLink:'The signed lease link was not returned.', allowPopups:'Please allow pop-ups to open or download your signed lease.', unableOpen:'Unable to open the signed lease PDF.', unableSave:'Unable to save this signature.', unableFinalize:'Unable to generate the signed lease PDF.', correctedAdded:'A corrected signed-lease copy was added to the lease documents.', unableCorrect:'Unable to regenerate the signed lease PDF.', signatureArea:'{signer} handwritten signature area', signerTenant:'Tenant', signerManager:'Manager'
+ },
+ so: {
+  title:'Saxiixa Heshiiska Casriga ah', review:'Dib u eeg oo saxiix heshiiska', continueManager:'Sii wad saxiixa maareeyaha', intro:'Si toos ah shaashadda ugu qor saxiixaaga. Server-ku si gooni ah ayuu u diiwaangeliyaa taariikhda iyo waqtiga saxiix kasta.', close:'Xir', preparing:'Waxaa la diyaarinayaa kulanka saxiixa…', archived:'Heshiiska waa la saxiixay waana la kaydiyey', bothSaved:'Labada saxiix waa la kaydiyey. Hadda waxaad hoos ka daawan kartaa ama kala soo bixi kartaa heshiiska saxiixan.', view:'Daawo Heshiiska Saxiixan', download:'Soo Degso Heshiiska Saxiixan', preparingPdf:'PDF-ga ayaa la diyaarinayaa…', tenant:'Kirayste', manager:'Maareeye', tenantSigned:'Kiraystuhu saxiixay:', managerSigned:'Maareeyuhu saxiixay:', correctedPreparing:'Nuqulka la saxay ayaa la diyaarinayaa…', correctedCopy:'Samee nuqul PDF oo la saxay', legacy:'Heshiiskan waxaa la saxiixay ka hor inta aan la hirgelin kaydinta saxiixyada ammaan ah. PDF-gii asalka ahaa waa la ilaaliyey, balse faylasha saxiixa asalka ah lama hayo si ammaan ah dib loogu sameeyo.', notPrepared:'Maamulka weli uma diyaarin heshiiskan saxiixa. Fadlan la xiriir maareeyaha guriga.', checkAgain:'Mar kale hubi', tenantReceived:'Saxiixa kiraystaha waa la helay', signatureRecorded:'Saxiixaaga gacanta lagu qoray si ammaan ah ayaa loo diiwaangeliyey. Maamulka ayaa isaguna saxiixi kara marka uu diyaar yahay.', refresh:'Cusboonaysii xaaladda saxiixa', managerReceived:'Saxiixa maamulka waa la helay', managerSignedInfo:'Maareeyuhu wuu saxiixay heshiiskan. Kiraystuhu si gooni ah ayuu u eegi karaa una saxiixi karaa isagoo adeegsanaya QR-ga Unugga ee PIN-ka lagu xaqiijiyey.', bothReceived:'Labada saxiix waa la helay', archivePending:'Saxiixaaga iyo kan maareeyaha waa la kaydiyey. Maamulka ayaa dhammaystiraya kaydinta PDF-ga ugu dambeeya.', finalPending:'Labada saxiix waa la kaydiyey. PDF-ga ugu dambeeya weli waa in la sameeyo ama la soo geliyo.', retrying:'Mar kale ayaa la isku dayayaa…', retryPdf:'Mar kale samee PDF-ga', reviewComplete:'Dib u eeg heshiiska oo dhan ka hor saxiixa', openLease:'Fur Heshiiska', downloadLease:'Soo Degso Heshiiska', cannotPreview:'Heshiiskan laguma daawan karo biraawsarka. Soo degso si aad u akhrido heshiiska oo dhan ka hor saxiixa.', notUploaded:'Maamulka weli ma soo gelin dukumentiga heshiiska si loo eego. Fadlan la xiriir maareeyaha ka hor saxiixa.', reviewBefore:'Dib u eeg heshiiska ka hor saxiixa', unit:'Unug', starts:'Heshiisku bilaabmayo', ends:'Heshiisku dhammaanayo', rent:'Kirada billaha ah', deposit:'Debaajiga dammaanadda', tenantSigMgmt:'Saxiixa kiraystaha — maamulka horay ayuu u saxiixay', tenantSig:'Saxiixa kiraystaha', managerSigTenant:'Saxiixa maamulka — kiraystuhu horay ayuu u saxiixay', tenantSigning:'Kiraystaha saxiixaya: {name}. Dib u eeg heshiiska oo dhan, kadibna saxiix markaad diyaar tahay.', managerSigning:'Maareeyaha loo idmaday wuxuu dib u eegi karaa oo saxiixi karaa heshiiskan, ka hor ama ka dib kiraystaha.', managerHand:'Saxiixa gacanta ee maareeyaha', pen:'Isticmaal Apple Pencil ama fartaada si dabiici ah ugu qor. Saxiixa waxaa loo kaydinayaa xarriiqo qalin-gacmeed ah.', undo:'Ka noqo', clear:'Tirtir', tenantConfirm:'Kiraystuhu wuxuu xaqiijinayaa inuu dib u eegay heshiiskan oo uu si ikhtiyaari ah u saxiixayo.', managerConfirm:'Waxaan xaqiijinayaa inaan ahay maareeyaha loo idmaday, isla markaana aan oggolahay heshiiskan.', saving:'Saxiixa ayaa la kaydinayaa…', confirmTenant:'Xaqiiji saxiixa kiraystaha', confirmManager:'Xaqiiji saxiixa maareeyaha', enterSignature:'Fadlan qor saxiixa ka hor intaadan sii wadin.', unableStart:'Lama bilaabi karo saxiixa heshiiska.', unableRefresh:'Lama cusboonaysiin karo xaaladda saxiixa.', missingLink:'Lama helin xiriirka heshiiska saxiixan.', allowPopups:'Fadlan oggolow daaqadaha soo booda si aad u furto ama u soo dejiso heshiiska saxiixan.', unableOpen:'Lama furi karo PDF-ga heshiiska saxiixan.', unableSave:'Saxiixa lama kaydin karo.', unableFinalize:'Lama samayn karo PDF-ga heshiiska saxiixan.', correctedAdded:'Nuqul heshiis saxiixan oo la saxay ayaa lagu daray dukumentiyada heshiiska.', unableCorrect:'Lama samayn karo PDF-ga heshiiska ee la saxay.', signatureArea:'Meesha saxiixa gacanta ee {signer}', signerTenant:'Kirayste', signerManager:'Maareeye'
+ },
+ ar: {
+  title:'التوقيع الذكي لعقد الإيجار', review:'مراجعة عقد الإيجار وتوقيعه', continueManager:'متابعة توقيع المدير', intro:'اكتب توقيعك مباشرة على الشاشة. يسجل الخادم تاريخ ووقت كل توقيع بشكل مستقل.', close:'إغلاق', preparing:'جارٍ إعداد جلسة التوقيع…', archived:'تم توقيع عقد الإيجار وأرشفته', bothSaved:'تم حفظ التوقيعين. يمكنك الآن عرض عقد الإيجار الموقع أو تنزيله أدناه.', view:'عرض عقد الإيجار الموقع', download:'تنزيل عقد الإيجار الموقع', preparingPdf:'جارٍ إعداد PDF…', tenant:'المستأجر', manager:'المدير', tenantSigned:'توقيع المستأجر:', managerSigned:'توقيع المدير:', correctedPreparing:'جارٍ إعداد النسخة المصححة…', correctedCopy:'إنشاء نسخة PDF مصححة', legacy:'تم توقيع هذا العقد قبل إضافة الحفظ الآمن للتوقيعات. تم الاحتفاظ بملف PDF الموقع الأصلي، لكن ملفات التوقيع الأصلية غير متاحة لإعادة الإنشاء بأمان.', notPrepared:'لم تُعد الإدارة هذا العقد للتوقيع بعد. يُرجى التواصل مع مدير العقار.', checkAgain:'تحقق مرة أخرى', tenantReceived:'تم استلام توقيع المستأجر', signatureRecorded:'تم حفظ توقيعك المكتوب بخط اليد بأمان. يمكن للإدارة التوقيع بشكل مستقل عندما تكون مستعدة.', refresh:'تحديث حالة التوقيع', managerReceived:'تم استلام توقيع الإدارة', managerSignedInfo:'وقع المدير هذا العقد. يمكن للمستأجر مراجعته وتوقيعه بشكل مستقل عبر بوابة QR الخاصة بالوحدة بعد التحقق من PIN.', bothReceived:'تم استلام التوقيعين', archivePending:'تم حفظ توقيعك وتوقيع المدير. تعمل الإدارة على إكمال أرشفة ملف PDF النهائي.', finalPending:'تم حفظ التوقيعين. لا يزال يتعين إنشاء ملف PDF النهائي أو تحميله.', retrying:'جارٍ إعادة المحاولة…', retryPdf:'إعادة إنشاء PDF', reviewComplete:'راجع عقد الإيجار كاملًا قبل التوقيع', openLease:'فتح عقد الإيجار', downloadLease:'تنزيل عقد الإيجار', cannotPreview:'لا يمكن معاينة ملف العقد في المتصفح. قم بتنزيله لمراجعة الاتفاقية كاملة قبل التوقيع.', notUploaded:'لم ترفع الإدارة مستند عقد الإيجار للمراجعة بعد. يُرجى التواصل مع مدير العقار قبل التوقيع.', reviewBefore:'مراجعة العقد قبل التوقيع', unit:'الوحدة', starts:'بداية العقد', ends:'نهاية العقد', rent:'الإيجار الشهري', deposit:'مبلغ التأمين', tenantSigMgmt:'توقيع المستأجر — وقعت الإدارة بالفعل', tenantSig:'توقيع المستأجر', managerSigTenant:'توقيع الإدارة — وقع المستأجر بالفعل', tenantSigning:'توقيع المستأجر: {name}. راجع العقد كاملًا ووقع عندما تكون مستعدًا.', managerSigning:'يمكن للمدير المفوض مراجعة هذا العقد وتوقيعه بشكل مستقل، قبل المستأجر أو بعده.', managerHand:'توقيع المدير بخط اليد', pen:'استخدم Apple Pencil أو إصبعك للكتابة بشكل طبيعي. يتم التقاط توقيعك كخطوط قلم مكتوبة يدويًا.', undo:'تراجع', clear:'مسح', tenantConfirm:'يؤكد المستأجر أنه راجع هذا العقد ويوقعه طوعًا.', managerConfirm:'أؤكد أنني المدير المفوض وأوافق على هذا العقد للتوقيع.', saving:'جارٍ حفظ التوقيع…', confirmTenant:'تأكيد توقيع المستأجر', confirmManager:'تأكيد توقيع المدير', enterSignature:'يرجى كتابة التوقيع قبل المتابعة.', unableStart:'تعذر بدء توقيع عقد الإيجار.', unableRefresh:'تعذر تحديث حالة التوقيع.', missingLink:'لم يتم إرجاع رابط عقد الإيجار الموقع.', allowPopups:'يرجى السماح بالنوافذ المنبثقة لفتح عقد الإيجار الموقع أو تنزيله.', unableOpen:'تعذر فتح ملف PDF لعقد الإيجار الموقع.', unableSave:'تعذر حفظ هذا التوقيع.', unableFinalize:'تعذر إنشاء ملف PDF لعقد الإيجار الموقع.', correctedAdded:'تمت إضافة نسخة مصححة من عقد الإيجار الموقع إلى مستندات العقد.', unableCorrect:'تعذر إعادة إنشاء ملف PDF المصحح.', signatureArea:'منطقة توقيع {signer} بخط اليد', signerTenant:'المستأجر', signerManager:'المدير'
+ }
+};
+
 const canvasWidth = 1400;
 const canvasHeight = 420;
 
-export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAccessToken = '', unitNumber = '' }) {
+export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAccessToken = '', unitNumber = '', language = 'en' }) {
   const [open, setOpen] = useState(Boolean(tenantAccessToken));
   const [session, setSession] = useState(null);
   const [tenantLease, setTenantLease] = useState(null);
@@ -25,6 +37,8 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
   const displayLease = lease || tenantLease || {};
   const signerType = isTenantFlow ? 'tenant' : 'manager';
   const signerName = signerType === 'tenant' ? session?.tenantName : 'Authorized manager';
+  const t = tenantTranslations[language] || tenantTranslations.en;
+  const formatSignedAt = (value) => value ? new Intl.DateTimeFormat(({ en: 'en-US', so: 'so-SO', ar: 'ar' })[language] || 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
 
   useEffect(() => {
     if (!open || (!tenantAccessToken && !lease?.id)) return;
@@ -47,7 +61,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         }
       })
       .catch((loadError) => {
-        if (active) setError(loadError.message || 'Unable to start lease signing.');
+        if (active) setError(isTenantFlow ? t.unableStart : (loadError.message || t.unableStart));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -70,7 +84,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       if (data.lease) setTenantLease(data.lease);
       setSourceDocument(data.sourceDocument || null);
     } catch (refreshError) {
-      setError(refreshError.message || 'Unable to refresh signing status.');
+      setError(isTenantFlow ? t.unableRefresh : (refreshError.message || t.unableRefresh));
     } finally {
       setLoading(false);
     }
@@ -87,16 +101,16 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         method: 'GET',
         headers: { Authorization: `Bearer ${tenantAccessToken}` },
       });
-      if (!data.url) throw new Error('The signed lease link was not returned.');
+      if (!data.url) throw new Error(t.missingLink);
       if (newWindow) {
         newWindow.opener = null;
         newWindow.location.href = data.url;
       } else {
-        throw new Error('Please allow pop-ups to open or download your signed lease.');
+        throw new Error(t.allowPopups);
       }
     } catch (documentError) {
       newWindow?.close();
-      setError(documentError.message || 'Unable to open the signed lease PDF.');
+      setError(t.unableOpen);
     } finally {
       setDocumentLoading(false);
     }
@@ -195,7 +209,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
 
   const saveSignature = async () => {
     if (!canvasRef.current || !strokesRef.current.length || !session?.id) {
-      setError('Please write the signature before continuing.');
+      setError(t.enterSignature);
       return;
     }
     setSaving(true);
@@ -215,7 +229,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       setConfirmed(false);
       if (data.session?.status === 'signed') onCompleted?.();
     } catch (saveError) {
-      setError(saveError.message || 'Unable to save this signature.');
+      setError(isTenantFlow ? t.unableSave : (saveError.message || t.unableSave));
     } finally {
       setSaving(false);
     }
@@ -233,7 +247,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       setSession(data.session || null);
       if (data.session?.status === 'signed') onCompleted?.();
     } catch (retryError) {
-      setError(retryError.message || 'Unable to generate the signed lease PDF.');
+      setError(retryError.message || t.unableFinalize);
     } finally {
       setSaving(false);
     }
@@ -248,10 +262,10 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         `/api/leases/${encodeURIComponent(displayLease.id)}/signing/${encodeURIComponent(session.id)}/regenerate-pdf`,
         { method: 'POST', body: {} }
       );
-      setSuccessMessage(data.message || 'A corrected signed-lease copy was added to the lease documents.');
+      setSuccessMessage(data.message || t.correctedAdded);
       onCompleted?.();
     } catch (regenerateError) {
-      setError(regenerateError.message || 'Unable to regenerate the signed lease PDF.');
+      setError(regenerateError.message || t.unableCorrect);
     } finally {
       setSaving(false);
     }
@@ -262,11 +276,11 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       <div className="panel" style={{ marginTop: '14px' }}>
         <div className="panel-header">
           <div>
-            <h4>Smart Lease Signing</h4>
+            <h4>{t.title}</h4>
             <p className="muted">Tenant signs through the PIN-verified unit QR portal; management signs separately using the manager account.</p>
           </div>
           <button className="primary-btn" type="button" onClick={() => setOpen(true)}>
-            {isTenantFlow ? 'Review and sign lease' : 'Continue manager signing'}
+            {isTenantFlow ? t.review : t.continueManager}
           </button>
         </div>
       </div>
@@ -277,80 +291,80 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
     <section className="panel" style={{ marginTop: '14px' }}>
       <div className="panel-header">
         <div>
-          <h4>Smart Lease Signing</h4>
-          <p className="muted">Handwrite directly on the screen. The server records each signer’s date and time independently.</p>
+          <h4>{t.title}</h4>
+          <p className="muted">{t.intro}</p>
         </div>
-        <button className="small-btn" type="button" onClick={() => { clearSignature(); setConfirmed(false); setOpen(false); }} disabled={saving}>Close</button>
+        <button className="small-btn" type="button" onClick={() => { clearSignature(); setConfirmed(false); setOpen(false); }} disabled={saving}>{t.close}</button>
       </div>
 
-      {loading ? <p role="status">Preparing signing session…</p> : null}
+      {loading ? <p role="status">{t.preparing}</p> : null}
       {error ? <p className="error-text" role="alert">{error}</p> : null}
       {successMessage ? <p className="success-text" role="status">{successMessage}</p> : null}
 
       {!loading && session?.documentReady ? (
         <div className="empty-state" role="status">
-          <h4>Lease signed and archived</h4>
-          <p>Both signatures have been saved. You can now view or download your signed lease below.</p>
+          <h4>{t.archived}</h4>
+          <p>{t.bothSaved}</p>
           {isTenantFlow ? (
             <div className="form-actions">
               <button className="small-btn" type="button" onClick={() => openSignedLease(false)} disabled={documentLoading}>
-                {documentLoading ? 'Preparing PDF…' : 'View Signed Lease'}
+                {documentLoading ? t.preparingPdf : t.view}
               </button>
               <button className="small-btn" type="button" onClick={() => openSignedLease(true)} disabled={documentLoading}>
-                {documentLoading ? 'Preparing PDF…' : 'Download Signed Lease'}
+                {documentLoading ? t.preparingPdf : t.download}
               </button>
             </div>
           ) : null}
-          <p className="muted">Tenant: {session.tenantSignedAt ? new Date(session.tenantSignedAt).toLocaleString() : '—'}</p>
-          <p className="muted">Manager: {session.managerSignedAt ? new Date(session.managerSignedAt).toLocaleString() : '—'}</p>
+          <p className="muted">{t.tenant}: {session.tenantSignedAt ? formatSignedAt(session.tenantSignedAt) : '—'}</p>
+          <p className="muted">{t.manager}: {session.managerSignedAt ? formatSignedAt(session.managerSignedAt) : '—'}</p>
           {!isTenantFlow && session.canRegeneratePdf ? (
             <div className="form-actions">
               <button className="small-btn" type="button" onClick={regenerateSignedPdf} disabled={saving}>
-                {saving ? 'Preparing corrected copy…' : 'Create corrected PDF copy'}
+                {saving ? t.correctedPreparing : t.correctedCopy}
               </button>
             </div>
           ) : null}
           {!isTenantFlow && !session.canRegeneratePdf ? (
-            <p className="muted">This lease was signed before secure signature retention was added. Its original signed PDF is preserved, but the original signature files are unavailable for safe regeneration.</p>
+            <p className="muted">{t.legacy}</p>
           ) : null}
         </div>
       ) : null}
 
       {!loading && !session && isTenantFlow ? (
         <div role="status" className="empty-state">
-          <p>Management has not prepared this lease for signing yet. Please contact the property manager.</p>
-          <button className="small-btn" type="button" onClick={refreshSigningStatus} disabled={loading}>Check again</button>
+          <p>{t.notPrepared}</p>
+          <button className="small-btn" type="button" onClick={refreshSigningStatus} disabled={loading}>{t.checkAgain}</button>
         </div>
       ) : null}
       {!loading && isTenantFlow && session?.tenantSignedAt && !session?.managerSignedAt ? (
         <div role="status" className="empty-state">
-          <h4>Tenant signature received</h4>
-          <p>Your handwritten signature has been securely recorded. Management can sign independently when ready.</p>
-          <p className="muted">Tenant signed: {new Date(session.tenantSignedAt).toLocaleString()}</p>
-          <button className="small-btn" type="button" onClick={refreshSigningStatus} disabled={loading}>Refresh signing status</button>
+          <h4>{t.tenantReceived}</h4>
+          <p>{t.signatureRecorded}</p>
+          <p className="muted">{t.tenantSigned} {formatSignedAt(session.tenantSignedAt)}</p>
+          <button className="small-btn" type="button" onClick={refreshSigningStatus} disabled={loading}>{t.refresh}</button>
         </div>
       ) : null}
       {!loading && !isTenantFlow && session?.managerSignedAt && !session?.tenantSignedAt ? (
         <div role="status" className="empty-state">
-          <h4>Management signature received</h4>
-          <p>The manager has signed this lease. The tenant can review and sign independently through the PIN-verified unit QR portal.</p>
-          <p className="muted">Manager signed: {new Date(session.managerSignedAt).toLocaleString()}</p>
+          <h4>{t.managerReceived}</h4>
+          <p>{t.managerSignedInfo}</p>
+          <p className="muted">{t.managerSigned} {formatSignedAt(session.managerSignedAt)}</p>
           <button className="small-btn" type="button" onClick={refreshSigningStatus} disabled={loading}>Refresh signing status</button>
         </div>
       ) : null}
 
       {!loading && isTenantFlow && session?.tenantSignedAt && session?.managerSignedAt && !session?.documentReady ? (
         <div role="status" className="empty-state">
-          <h4>Both signatures received</h4>
-          <p>Your signature and the manager’s signature have been saved. Management is completing the final PDF archive.</p>
+          <h4>{t.bothReceived}</h4>
+          <p>{t.archivePending}</p>
         </div>
       ) : null}
       {!loading && !isTenantFlow && session?.tenantSignedAt && session?.managerSignedAt && !session?.documentReady ? (
         <div>
-          <p>Both signatures are saved. The final PDF still needs to be generated or uploaded.</p>
+          <p>{t.finalPending}</p>
           <div className="form-actions">
             <button className="primary-btn" type="button" onClick={retryFinalDocument} disabled={saving}>
-              {saving ? 'Retrying…' : 'Retry PDF generation'}
+              {saving ? t.retrying : t.retryPdf}
             </button>
           </div>
         </div>
@@ -358,53 +372,53 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
 
       {!loading && isTenantFlow && sourceDocument ? (
         <div className="panel qr-lease-source-panel" style={{ marginBottom: '12px' }}>
-          <strong>Review the complete lease before signing</strong>
+          <strong>{t.reviewComplete}</strong>
           <p className="muted">{sourceDocument.name}</p>
           {sourceDocument.mimeType === 'application/pdf' ? (
-            <iframe className="qr-lease-source-preview" title="Lease agreement preview" src={sourceDocument.previewUrl} />
+            <iframe className="qr-lease-source-preview" title={t.reviewComplete} src={sourceDocument.previewUrl} />
           ) : sourceDocument.mimeType?.startsWith('image/') ? (
-            <img className="qr-lease-source-image" src={sourceDocument.previewUrl} alt="Lease agreement preview" />
+            <img className="qr-lease-source-image" src={sourceDocument.previewUrl} alt={t.reviewComplete} />
           ) : (
-            <p className="muted">This lease file cannot be previewed in the browser. Download it to review the complete agreement before signing.</p>
+            <p className="muted">{t.cannotPreview}</p>
           )}
           <div className="form-actions">
-            <a className="small-btn" href={sourceDocument.previewUrl} target="_blank" rel="noopener noreferrer">Open Lease</a>
-            <a className="small-btn" href={sourceDocument.downloadUrl}>Download Lease</a>
+            <a className="small-btn" href={sourceDocument.previewUrl} target="_blank" rel="noopener noreferrer">{t.openLease}</a>
+            <a className="small-btn" href={sourceDocument.downloadUrl}>{t.downloadLease}</a>
           </div>
         </div>
       ) : null}
       {!loading && isTenantFlow && !sourceDocument ? (
         <div className="empty-state" role="status">
-          <p>Management has not uploaded a lease document for review yet. Please contact the property manager before signing.</p>
+          <p>{t.notUploaded}</p>
         </div>
       ) : null}
 
       {!loading && session && session.status !== 'signed' && session.status !== 'document_pending' && (isTenantFlow ? !session.tenantSignedAt : !session.managerSignedAt) ? (
         <div>
           <div className="panel" style={{ marginBottom: '12px' }}>
-            <strong>Review lease before signing</strong>
+            <strong>{t.reviewBefore}</strong>
             <div className="form-grid" style={{ marginTop: '10px' }}>
-              <div><span className="muted">Tenant</span><p>{displayLease.tenantName || displayLease.tenant_name || session.tenantName || '—'}</p></div>
-              <div><span className="muted">Unit</span><p>{displayLease.unitNumber ?? displayLease.unit_number ?? '—'}</p></div>
-              <div><span className="muted">Lease starts</span><p>{displayLease.startDate || displayLease.start_date || '—'}</p></div>
-              <div><span className="muted">Lease ends</span><p>{displayLease.endDate || displayLease.end_date || '—'}</p></div>
-              <div><span className="muted">Monthly rent</span><p>{displayLease.monthlyRent ?? displayLease.monthly_rent ?? '—'}</p></div>
-              <div><span className="muted">Security deposit</span><p>{displayLease.securityDeposit ?? displayLease.security_deposit ?? '—'}</p></div>
+              <div><span className="muted">{t.tenant}</span><p>{displayLease.tenantName || displayLease.tenant_name || session.tenantName || '—'}</p></div>
+              <div><span className="muted">{t.unit}</span><p>{displayLease.unitNumber ?? displayLease.unit_number ?? '—'}</p></div>
+              <div><span className="muted">{t.starts}</span><p>{displayLease.startDate || displayLease.start_date || '—'}</p></div>
+              <div><span className="muted">{t.ends}</span><p>{displayLease.endDate || displayLease.end_date || '—'}</p></div>
+              <div><span className="muted">{t.rent}</span><p>{displayLease.monthlyRent ?? displayLease.monthly_rent ?? '—'}</p></div>
+              <div><span className="muted">{t.deposit}</span><p>{displayLease.securityDeposit ?? displayLease.security_deposit ?? '—'}</p></div>
             </div>
             {displayLease.notes ? <p className="muted">{displayLease.notes}</p> : null}
           </div>
           <div className="panel" style={{ background: 'var(--panel-alt)', marginBottom: '12px' }}>
-            <strong>{signerType === 'tenant' ? (session.managerSignedAt ? 'Tenant signature — management has already signed' : 'Tenant signature') : (session.tenantSignedAt ? 'Management signature — tenant has already signed' : 'Management signature')}</strong>
+            <strong>{signerType === 'tenant' ? (session.managerSignedAt ? t.tenantSigMgmt : t.tenantSig) : (session.tenantSignedAt ? t.managerSigTenant : t.manager)}</strong>
             <p className="muted" style={{ marginBottom: 0 }}>
               {signerType === 'tenant'
-                ? `Tenant signing: ${signerName}. Review the complete lease and sign when ready.`
-                : 'The authorized manager can review and sign this lease independently, before or after the tenant.'}
+                ? t.tenantSigning.replace('{name}', signerName || t.tenant)
+                : t.managerSigning}
             </p>
-            {session.tenantSignedAt ? <p className="muted">Tenant signed: {new Date(session.tenantSignedAt).toLocaleString()}</p> : null}
+            {session.tenantSignedAt ? <p className="muted">{t.tenantSigned} {formatSignedAt(session.tenantSignedAt)}</p> : null}
           </div>
 
           <label style={{ display: 'block', marginBottom: '8px' }}>
-            {signerType === 'tenant' ? 'Tenant signature' : 'Manager handwritten signature'}
+            {signerType === 'tenant' ? t.tenantSig : t.managerHand}
           </label>
           <div style={{
             border: '1px solid var(--border)',
@@ -417,7 +431,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
               ref={canvasRef}
               width={canvasWidth}
               height={canvasHeight}
-              aria-label={`${signerType} handwritten signature area`}
+              aria-label={t.signatureArea.replace('{signer}', signerType === 'tenant' ? t.signerTenant : t.signerManager)}
               onPointerDown={startStroke}
               onPointerMove={continueStroke}
               onPointerUp={finishStroke}
@@ -425,21 +439,21 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
               style={{ display: 'block', width: '100%', height: '210px', touchAction: 'none', cursor: 'crosshair' }}
             />
           </div>
-          <p className="muted">Use Apple Pencil or your finger to write naturally. Your signature is captured as handwritten pen strokes.</p>
+          <p className="muted">{t.pen}</p>
           <div className="form-actions">
-            <button className="small-btn" type="button" onClick={undoStroke} disabled={!hasInk || saving}>Undo</button>
-            <button className="small-btn" type="button" onClick={clearSignature} disabled={saving}>Clear</button>
+            <button className="small-btn" type="button" onClick={undoStroke} disabled={!hasInk || saving}>{t.undo}</button>
+            <button className="small-btn" type="button" onClick={clearSignature} disabled={saving}>{t.clear}</button>
           </div>
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', margin: '12px 0' }}>
             <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
             <span>
               {signerType === 'tenant'
-                ? 'The tenant confirms that they reviewed this lease and are signing it voluntarily.'
-                : 'I confirm that I am the authorized manager and approve this lease for signing.'}
+                ? t.tenantConfirm
+                : t.managerConfirm}
             </span>
           </label>
           <button className="primary-btn" type="button" onClick={saveSignature} disabled={!confirmed || saving || !hasInk}>
-            {saving ? 'Saving signature…' : signerType === 'tenant' ? 'Confirm tenant signature' : 'Confirm manager signature'}
+            {saving ? t.saving : signerType === 'tenant' ? t.confirmTenant : t.confirmManager}
           </button>
         </div>
       ) : null}
