@@ -297,7 +297,7 @@ documentArchiveRouter.get('/linked-leases', async (req, res) => {
  * Read-only index of files already stored by the other Riiroow modules.
  * Signed URLs are short-lived; original private objects are never moved or copied.
  */
-documentArchiveRouter.get('/all-files', async (req, res) => {
+documentArchiveRouter.get('/all-files', requireRoles('Admin'), async (req, res) => {
   res.set('Cache-Control', 'private, no-store, max-age=0');
   try {
     if (!requireStorage(res)) return;
