@@ -112,7 +112,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
     }
     const path = item.source === 'lease'
       ? `/api/leases/${encodeURIComponent(item.leaseId)}/documents/${encodeURIComponent(item.id)}/${action === 'preview' ? 'file' : 'download'}`
-      : `/api/document-archive/${encodeURIComponent(item.id)}/download?version=${encodeURIComponent(item.version)}${action === 'preview' ? '&inline=true' : ''}`;
+      : `/api/document-archive/${encodeURIComponent(item.documentGroupId || item.id)}/download?version=${encodeURIComponent(item.version)}${action === 'preview' ? '&inline=true' : ''}`;
     const response = await fetch(api + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
     if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || (action === 'preview' ? 'Preview failed.' : 'Download failed.')); }
     return response.blob();
@@ -161,7 +161,11 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
     const label = item.title || item.originalName || 'this file';
     setBusy(true); setError('');
     try {
-      await requestJsonRef.current('/api/document-archive/file/' + encodeURIComponent(item.source) + '/' + encodeURIComponent(item.id), { method: 'DELETE' });
+      if (item.source !== 'archive' || !item.documentGroupId) {
+        setError('This file is managed by its original property module and cannot be deleted from the Vault.');
+        return;
+      }
+      await requestJsonRef.current('/api/document-archive/' + encodeURIComponent(item.documentGroupId), { method: 'DELETE' });
       if (preview?.title === label) setPreview(null);
       await load();
     } catch (e) {
@@ -209,7 +213,7 @@ export default function PropertyDocumentVault({ requestJson, token, role }) {
             <div><strong>{item.title || item.originalName}</strong><p>{item.category || 'Lease document'} · {item.originalName || item.title} · {item.generated ? 'Generated from saved records' : Number(item.fileSize) === 0 ? 'Empty original file (0 B)' : sizeLabel(item.fileSize)} · {dateLabel(item.uploadedAt)}{item.archived ? ' · Archived' : ''}</p></div>
             {['application/pdf'].includes(item.mimeType) || String(item.mimeType || '').startsWith('image/') || String(item.mimeType || '').startsWith('video/') || String(item.mimeType || '').startsWith('audio/') ? <button className="small-btn" onClick={() => void openPreview(item)} disabled={previewLoading}>{previewLoading ? 'Opening…' : String(item.mimeType || '').startsWith('video/') ? 'Open video' : String(item.mimeType || '').startsWith('audio/') ? 'Play voice' : String(item.mimeType || '').startsWith('image/') ? 'Open image' : 'Open PDF'}</button> : null}
             <button className="small-btn" onClick={() => void download(item)}>Download</button>
-            {!item.generated && role === 'Admin' ? <button className="small-btn property-vault-delete-btn" onClick={() => void deleteFile(item)} disabled={busy || loading}>Delete</button> : null}
+            {!item.generated && item.source === 'archive' && (String(role || '').toLowerCase() === 'admin') ? <button className="small-btn property-vault-delete-btn" onClick={() => { if (window.confirm(`Permanently delete "${item.title || item.originalName}" and every saved version? This cannot be undone.`)) void deleteFile(item); }} disabled={busy || loading}>Delete</button> : null}
           </article>) : <p className="document-archive-empty">This folder is empty.</p>}
         </section>
       </div>
