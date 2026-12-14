@@ -325,11 +325,11 @@ export default function DocumentArchive({ requestJson, token, role }) {
 
       <section className="panel">
         <div className="panel-header document-archive-toolbar">
-          <div><h3>Archive</h3><p>Search by title, filename, category, unit number, description, or tag. Searching a unit searches across all record categories, regardless of the selected category filter.</p></div>
+          <div><h3>Archive & universal search</h3><p>Search documents and linked property records by tenant name, unit number, document title, filename, lease date, or record reference. Results remain subject to your role permissions.</p></div>
           <button type="button" className="secondary-btn" onClick={loadDocuments} disabled={loading}>Refresh</button>
         </div>
         <div className="document-archive-filters">
-          <input aria-label="Search documents" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search documents…" />
+          <input aria-label="Search all property records" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tenant, unit, document, lease date, or reference…" />
           <select aria-label="Filter by category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select>
           <label className="document-archive-check"><input type="checkbox" checked={includeArchived} onChange={(event) => setIncludeArchived(event.target.checked)} /> Include archived</label>
         </div>
@@ -363,7 +363,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
       {search.trim().length >= 2 ? (
         <section className="panel">
           <div className="panel-header">
-            <div><h3>Search existing Riiroow records</h3><p>Related records are shown from their original modules. This search does not copy or alter payment, lease, or tenant data.</p>{role === 'manager' ? <p>Payment ledger and financial expense details remain restricted to Admin.</p> : null}</div>
+            <div><h3>Search existing Riiroow records</h3><p>Search results are read directly from their original modules. Former-tenant history is included where it remains linked to a tenant record; this search never copies or changes source records.</p>{role === 'manager' ? <p>Payment ledger and financial expense details remain restricted to Admin.</p> : null}</div>
             <span className="document-archive-badge">{linkedRecords.tenants.length} tenant matches</span>
           </div>
           {propertyRecords.length ? (
