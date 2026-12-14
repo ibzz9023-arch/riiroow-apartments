@@ -715,6 +715,37 @@ export const getUsers = async () => {
   return loadData().users;
 };
 
+export const updateUserPassword = async (userId, password) => {
+  const passwordHash = await argon2.hash(String(password), {
+    type: argon2.argon2id,
+    memoryCost: 65536,
+    timeCost: 3,
+    parallelism: 1,
+  });
+
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('users')
+      .update({ password: passwordHash, updated_at: new Date().toISOString() })
+      .eq('id', userId)
+      .select('id, email, role')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('User not found or password could not be updated.');
+    return data;
+  }
+
+  if (!localAuthenticationEnabled()) {
+    throw new Error('Local authentication is disabled; configure the user database.');
+  }
+  const state = loadData();
+  const target = (state.users || []).find((entry) => String(entry.id) === String(userId));
+  if (!target) throw new Error('User not found.');
+  target.password = passwordHash;
+  saveData(state);
+  return { id: target.id, email: target.email, role: target.role };
+};
+
 export const getAuthenticatedUserById = async (id) => {
   if (supabase) {
     const { data, error } = await supabase
