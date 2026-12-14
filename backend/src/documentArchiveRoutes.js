@@ -184,7 +184,7 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
     const [leasesResult, paymentsResult, maintenanceResult, inspectionsResult, handoversResult, expensesResult] = await Promise.all([
       relatedQuery('leases', 'id, tenant_id, unit_number, start_date, end_date, status, monthly_rent, created_at'),
       canSeeFinancialRecords
-        ? relatedQuery('payments', 'id, tenant_id, unit_number, amount, paid_amount, due_date, paid_date, status, verification_status, method, created_at')
+        ? relatedQuery('payments', 'id, tenant_id, unit_number, amount, paid_amount, due_date, paid_date, status, verification_status, notes, created_at')
         : Promise.resolve({ data: [], error: null }),
       relatedQuery('maintenance_requests', 'id, tenant_id, unit_number, title, description, priority, status, request_date, created_at'),
       relatedQuery('property_inspections', 'id, tenant_id, unit_number, inspection_type, inspection_date, status, summary, created_at'),
@@ -192,8 +192,8 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
         ? supabaseServiceRole.from('property_handovers').select('id, tenant_id, handover_type, handover_date, status, notes, created_at').eq('property_id', propertyId).in('tenant_id', tenantIds).order('created_at', { ascending: false }).limit(500)
         : Promise.resolve({ data: [], error: null }),
       canSeeFinancialRecords
-        ? supabaseServiceRole.from('financial_expenses').select('id, description, amount, currency, expense_on, paid_on, status, transaction_reference, receipt_storage_path, created_at')
-          .eq('property_id', propertyId).or('description.ilike.%' + term.replace(/[%,()]/g, ' ') + '%,transaction_reference.ilike.%' + term.replace(/[%,()]/g, ' ') + '%').order('created_at', { ascending: false }).limit(100)
+        ? supabaseServiceRole.from('financial_expenses').select('id, description, amount, currency, expense_on, paid_on, status, transaction_reference, receipt_storage_path, recorded_at')
+          .eq('property_id', propertyId).or('description.ilike.%' + term.replace(/[%,()]/g, ' ') + '%,transaction_reference.ilike.%' + term.replace(/[%,()]/g, ' ') + '%').order('recorded_at', { ascending: false }).limit(100)
         : Promise.resolve({ data: [], error: null }),
     ]);
     for (const result of [leasesResult, paymentsResult, maintenanceResult, inspectionsResult, handoversResult, expensesResult]) {
@@ -213,7 +213,7 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
     for (const item of paymentsResult.data || []) addRecord(item.tenant_id, {
       id: item.id, type: 'Payment', title: 'Payment · Unit ' + (item.unit_number ?? '—'),
       date: item.paid_date || item.due_date || item.created_at, status: item.verification_status || item.status,
-      details: 'Paid: USD ' + Number(item.paid_amount ?? item.amount ?? 0).toLocaleString('en-US') + ' · Method: ' + (item.method || '—') + ' · Due: ' + (item.due_date || '—'),
+      details: 'Paid: USD ' + Number(item.paid_amount ?? item.amount ?? 0).toLocaleString('en-US') + ' · Notes: ' + (item.notes || '—') + ' · Due: ' + (item.due_date || '—'),
     });
     for (const item of maintenanceResult.data || []) addRecord(item.tenant_id, {
       id: item.id, type: 'Maintenance', title: item.title || 'Maintenance request',
@@ -241,7 +241,7 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
     });
     const expenses = (expensesResult.data || []).map((item) => ({
       id: item.id, type: 'Expense', title: item.description || 'Property expense',
-      date: item.paid_on || item.expense_on || item.created_at, status: item.status,
+      date: item.paid_on || item.expense_on || item.recorded_at, status: item.status,
       details: (item.currency || 'USD') + ' ' + Number(item.amount || 0).toLocaleString('en-US') + ' · ' + (item.transaction_reference || 'No reference') + ' · Receipt ' + (item.receipt_storage_path ? 'attached' : 'not attached'),
     }));
     return res.json({ tenants: matchedTenants, expenses });
