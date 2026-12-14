@@ -75,3 +75,77 @@ test('legacy PBKDF2 passwords remain supported', async () => {
 
   assert.ok(result, 'legacy PBKDF2 password should still log in');
 });
+
+
+test('Manager login upgrades the existing password to Argon2id without changing it', async () => {
+  const existingPassword = 'manager-existing-password';
+  saveTestUser(existingPassword);
+
+  const managerUser = {
+    ...testUser,
+    email: 'manager@riiroow.com',
+    role: 'Manager',
+    password: existingPassword,
+  };
+  writeFileSync(process.env.RIIROOW_DATA_FILE, JSON.stringify({
+    users: [managerUser],
+    units: [],
+    tenants: [],
+    leases: [],
+    payments: [],
+    maintenance: [],
+  }));
+
+  const result = await loginUser({
+    email: 'manager@riiroow.com',
+    password: existingPassword,
+  });
+
+  assert.ok(result, 'Manager should still sign in with the existing password');
+  assert.equal(result.user.password, undefined);
+
+  const savedState = JSON.parse(
+    (await import('node:fs')).readFileSync(process.env.RIIROOW_DATA_FILE, 'utf8')
+  );
+  const storedPassword = savedState.users[0].password;
+  assert.match(storedPassword, /^\$argon2id\$/);
+  assert.notEqual(storedPassword, existingPassword);
+  assert.equal(await argon2.verify(storedPassword, existingPassword), true);
+  assert.equal(await loginUser({
+    email: 'manager@riiroow.com',
+    password: 'incorrect-password',
+  }), null);
+});
+
+test('Manager passwords already hashed with Argon2id are not rehashed on login', async () => {
+  const existingPassword = 'manager-secure-password';
+  const existingHash = await argon2.hash(existingPassword, {
+    type: argon2.argon2id,
+    memoryCost: 65536,
+    timeCost: 3,
+    parallelism: 1,
+  });
+  writeFileSync(process.env.RIIROOW_DATA_FILE, JSON.stringify({
+    users: [{
+      ...testUser,
+      email: 'manager@riiroow.com',
+      role: 'Manager',
+      password: existingHash,
+    }],
+    units: [],
+    tenants: [],
+    leases: [],
+    payments: [],
+    maintenance: [],
+  }));
+
+  const result = await loginUser({
+    email: 'manager@riiroow.com',
+    password: existingPassword,
+  });
+  assert.ok(result);
+  const savedState = JSON.parse(
+    (await import('node:fs')).readFileSync(process.env.RIIROOW_DATA_FILE, 'utf8')
+  );
+  assert.equal(savedState.users[0].password, existingHash);
+});
