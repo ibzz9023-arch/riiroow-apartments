@@ -3993,7 +3993,7 @@ const handleLogin = async (event) => {
     ['reports', 'Reports'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyPassport', 'propertyOperations', 'documents', 'propertyDocumentVault', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyOperations', 'documents', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
     if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
@@ -5579,7 +5579,7 @@ const handleLogin = async (event) => {
               <BusinessIntelligence requestJson={requestJson} dashboard={dashboard} />
             ) : null}
 
-            {activeTab === 'propertyPassport' && ['admin', 'manager', 'maintenance'].includes(role) ? (
+            {activeTab === 'propertyPassport' && ['admin', 'maintenance'].includes(role) ? (
               <PropertyPassport requestJson={requestJson} role={role} />
             ) : null}
 
@@ -5595,7 +5595,7 @@ const handleLogin = async (event) => {
               <DocumentArchive requestJson={requestJson} token={token} role={role} />
             ) : null}
 
-            {activeTab === 'propertyDocumentVault' && ['admin', 'manager'].includes(role) ? (
+            {activeTab === 'propertyDocumentVault' && role === 'admin' ? (
               <PropertyDocumentVault requestJson={requestJson} token={token} role={role} />
             ) : null}
 

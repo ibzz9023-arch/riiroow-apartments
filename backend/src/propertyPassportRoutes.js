@@ -58,9 +58,9 @@ export const createPropertyPassportRouter = ({
   authorize = requireRoles,
 } = {}) => {
   const router = Router();
-  const canRead = authorize('Admin', 'Manager', 'Maintenance');
-  const canManageAssets = authorize('Admin', 'Manager');
-  const canRecordEvents = authorize('Admin', 'Manager', 'Maintenance');
+  const canRead = authorize('Admin', 'Maintenance');
+  const canManageAssets = authorize('Admin');
+  const canRecordEvents = authorize('Admin', 'Maintenance');
 
   router.get('/', canRead, async (_req, res) => {
     try {
