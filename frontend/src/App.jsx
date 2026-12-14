@@ -732,6 +732,11 @@ function LeaseDocumentsPublicPage({ accessToken }) {
 function App() {
 const [user, setUser] = useState(null);
   const [token, setToken] = useState('');
+  const [managedUsers, setManagedUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [userPasswordDrafts, setUserPasswordDrafts] = useState({});
+  const [userPasswordBusyId, setUserPasswordBusyId] = useState('');
+  const [userManagementError, setUserManagementError] = useState('');
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -3991,6 +3996,7 @@ const handleLogin = async (event) => {
     ['maintenancePerformance', 'Maintenance Performance'],
     ['maintenance', 'Maintenance'],
     ['reports', 'Reports'],
+    ['userManagement', 'User Management'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
     if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyOperations', 'documents', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy'].includes(key);
@@ -4218,6 +4224,14 @@ const handleLogin = async (event) => {
                 setActiveTab(key);
                 if (key === 'paymentNotifications') void loadManagerPaymentNotifications();
                 if (key === 'moveOutRequests') void loadManagerMoveOutRequests();
+                if (key === 'userManagement') {
+                  setUsersLoading(true);
+                  setUserManagementError('');
+                  void requestJson('/api/users')
+                    .then((rows) => setManagedUsers(Array.isArray(rows) ? rows : []))
+                    .catch((loadError) => setUserManagementError(loadError.message || 'Unable to load users.'))
+                    .finally(() => setUsersLoading(false));
+                }
               }}
             >
               {label}
@@ -4267,6 +4281,78 @@ const handleLogin = async (event) => {
             {activeTab === 'propertyInspections' && ['admin', 'manager'].includes(role) ? <PropertyInspections requestJson={requestJson} requestDocumentDownload={requestDocumentDownload} units={units} tenants={tenants} leases={leases} user={user} /> : null}
             {activeTab === 'maintenancePerformance' && ['admin', 'manager'].includes(role) ? <MaintenancePerformanceTracker maintenance={maintenance} /> : null}
             {activeTab === 'occupancyVacancy' && ['admin', 'manager'].includes(role) ? <OccupancyVacancyManagement units={units} tenants={tenants} leases={leases} requestJson={requestJson} role={role} /> : null}
+
+            {activeTab === 'userManagement' && role === 'admin' ? (
+              <section className="panel">
+                <div className="panel-header">
+                  <div>
+                    <p className="eyebrow">Administration</p>
+                    <h2>User Management</h2>
+                    <p className="muted">View staff accounts and securely reset account passwords.</p>
+                  </div>
+                  <button type="button" className="secondary-btn" onClick={() => {
+                    setUsersLoading(true);
+                    setUserManagementError('');
+                    void requestJson('/api/users')
+                      .then((rows) => setManagedUsers(Array.isArray(rows) ? rows : []))
+                      .catch((loadError) => setUserManagementError(loadError.message || 'Unable to load users.'))
+                      .finally(() => setUsersLoading(false));
+                  }} disabled={usersLoading}>Refresh</button>
+                </div>
+                {userManagementError ? <div className="notice error" role="alert">{userManagementError}</div> : null}
+                {usersLoading ? <p>Loading user accounts...</p> : (
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>New password</th><th>Action</th></tr></thead>
+                      <tbody>
+                        {managedUsers.map((managedUser) => (
+                          <tr key={managedUser.id}>
+                            <td>{managedUser.name || '—'}</td>
+                            <td>{managedUser.email || '—'}</td>
+                            <td>{managedUser.role || '—'}</td>
+                            <td>{managedUser.is_active === false ? 'Inactive' : 'Active'}</td>
+                            <td>
+                              <input
+                                type="password"
+                                autoComplete="new-password"
+                                minLength={8}
+                                maxLength={128}
+                                value={userPasswordDrafts[managedUser.id] || ''}
+                                onChange={(event) => setUserPasswordDrafts((current) => ({ ...current, [managedUser.id]: event.target.value }))}
+                                placeholder="At least 8 characters"
+                                aria-label={`New password for ${managedUser.email || managedUser.name}`}
+                              />
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="small-btn"
+                                disabled={userPasswordBusyId === managedUser.id || (userPasswordDrafts[managedUser.id] || '').length < 8}
+                                onClick={async () => {
+                                  const newPassword = userPasswordDrafts[managedUser.id] || '';
+                                  if (!window.confirm(`Change the password for ${managedUser.email}?`)) return;
+                                  setUserPasswordBusyId(managedUser.id);
+                                  setUserManagementError('');
+                                  try {
+                                    await requestJson(`/api/users/${encodeURIComponent(managedUser.id)}/password`, { method: 'PUT', body: { password: newPassword } });
+                                    setUserPasswordDrafts((current) => ({ ...current, [managedUser.id]: '' }));
+                                    setInfoMessage(`Password updated for ${managedUser.email}.`);
+                                  } catch (updateError) {
+                                    setUserManagementError(updateError.message || 'Unable to update password.');
+                                  } finally {
+                                    setUserPasswordBusyId('');
+                                  }
+                                }}
+                              >{userPasswordBusyId === managedUser.id ? 'Saving...' : 'Change password'}</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            ) : null}
 
             {activeTab === 'overview' ? (
               <>

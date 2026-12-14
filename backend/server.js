@@ -54,6 +54,7 @@ import {
   updateTenantPhotoStoragePath,
   getUnits,
   getUsers,
+  updateUserPassword,
   loginUser,
   updateEntity,
   updateLease,
@@ -632,6 +633,23 @@ app.get('/api/users', requireRoles('Admin'), async (req, res) => {
   } catch (error) {
     console.error('Users fetch error:', error);
     res.status(500).json({ error: 'Unable to load users.' });
+  }
+});
+
+app.put('/api/users/:userId/password', requireRoles('Admin'), async (req, res) => {
+  try {
+    const password = String(req.body?.password || '');
+    if (password.length < 8 || password.length > 128) {
+      return res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
+    }
+    const users = await getUsers();
+    const target = users.find((entry) => String(entry.id) === String(req.params.userId));
+    if (!target) return res.status(404).json({ error: 'User not found.' });
+    const updated = await updateUserPassword(req.params.userId, password);
+    return res.json({ success: true, user: updated });
+  } catch (error) {
+    console.error('User password update error:', error);
+    return res.status(500).json({ error: 'Unable to update user password.' });
   }
 });
 
