@@ -726,7 +726,7 @@ export const updateUserPassword = async (userId, password) => {
   if (supabase) {
     const { data, error } = await supabase
       .from('users')
-      .update({ password: passwordHash, updated_at: new Date().toISOString() })
+      .update({ password: passwordHash })
       .eq('id', userId)
       .select('id, email, role')
       .maybeSingle();
