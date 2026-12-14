@@ -159,6 +159,8 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
     if (term.length < 2) return res.json({ tenants: [], expenses: [] });
     const normalized = term.toLocaleLowerCase();
     const numericUnit = /^\d{1,6}$/.test(term) ? Number(term) : null;
+    const isLeaseDate = /^\d{4}-\d{2}-\d{2}$/.test(term);
+    const isRecordId = /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(term);
     const { data: tenantRows, error: tenantError } = await supabaseServiceRole
       .from('tenants').select('id, name, unit_number, status, phone')
       .eq('property_id', propertyId).order('name').limit(2000);
@@ -174,6 +176,8 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
       let query = supabaseServiceRole.from(table).select(select).eq('property_id', propertyId);
       if (tenantIds.length) query = query.in('tenant_id', tenantIds);
       else if (numericUnit !== null && ['leases', 'payments', 'maintenance_requests', 'property_inspections'].includes(table)) query = query.eq('unit_number', numericUnit);
+      else if (table === 'leases' && isLeaseDate) query = query.or('start_date.eq.' + term + ',end_date.eq.' + term);
+      else if (isRecordId) query = query.eq('id', term);
       else return Promise.resolve({ data: [], error: null });
       return query.order('created_at', { ascending: false }).limit(500);
     };
@@ -189,7 +193,7 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
         : Promise.resolve({ data: [], error: null }),
       canSeeFinancialRecords
         ? supabaseServiceRole.from('financial_expenses').select('id, description, amount, currency, expense_on, paid_on, status, transaction_reference, receipt_storage_path, created_at')
-          .eq('property_id', propertyId).ilike('description', '%' + term.replace(/[%_,]/g, ' ') + '%').order('created_at', { ascending: false }).limit(100)
+          .eq('property_id', propertyId).or('description.ilike.%' + term.replace(/[%,()]/g, ' ') + '%,transaction_reference.ilike.%' + term.replace(/[%,()]/g, ' ') + '%').order('created_at', { ascending: false }).limit(100)
         : Promise.resolve({ data: [], error: null }),
     ]);
     for (const result of [leasesResult, paymentsResult, maintenanceResult, inspectionsResult, handoversResult, expensesResult]) {
@@ -199,7 +203,7 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
     const unitOnlyRecords = [];
     const addRecord = (tenantId, record) => {
       if (tenantId && recordsByTenant.has(tenantId)) recordsByTenant.get(tenantId).push(record);
-      else if (numericUnit !== null) unitOnlyRecords.push(record);
+      else if (numericUnit !== null || isLeaseDate || isRecordId) unitOnlyRecords.push(record);
     };
     for (const item of leasesResult.data || []) addRecord(item.tenant_id, {
       id: item.id, type: 'Lease', title: 'Lease · Unit ' + (item.unit_number ?? '—'),
@@ -231,8 +235,8 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
       phone: tenant.phone || '',
       records: (recordsByTenant.get(tenant.id) || []).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
     }));
-    if (numericUnit !== null && unitOnlyRecords.length) matchedTenants.push({
-      id: 'unit-' + numericUnit, name: 'Unit ' + numericUnit, unitNumber: numericUnit,
+    if (unitOnlyRecords.length) matchedTenants.push({
+      id: 'search-' + term, name: numericUnit !== null ? 'Unit ' + numericUnit : isLeaseDate ? 'Lease date ' + term : 'Record reference match', unitNumber: numericUnit ?? '',
       status: '', phone: '', records: unitOnlyRecords,
     });
     const expenses = (expensesResult.data || []).map((item) => ({
