@@ -1,6 +1,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import PDFDocument from 'pdfkit';
+import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
 import { DOCUMENT_TEMPLATES } from '../../shared/documentTemplates.js';
 import multer from 'multer';
 import { requireRoles } from './authSession.js';
@@ -667,6 +668,7 @@ documentArchiveRouter.post('/generate', express.json({ limit: '64kb' }), async (
       Title: bilingualTitle, Author: 'Riiroow Apartments',
       Subject: 'Generated document draft - ' + template.id,
     }});
+    drawRiiroowStampBehindText(pdf);
     const chunks = [];
     pdf.on('data', (chunk) => chunks.push(chunk));
     const finished = new Promise((resolve, reject) => { pdf.on('end', resolve); pdf.on('error', reject); });

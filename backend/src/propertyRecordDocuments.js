@@ -1,5 +1,6 @@
 import express from 'express';
 import PDFDocument from 'pdfkit';
+import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
 import { supabaseServiceRole } from './supabaseClient.js';
 import { requireRoles } from './authSession.js';
 
@@ -168,6 +169,7 @@ propertyRecordDocumentsRouter.get('/:type/:id.pdf', async (req, res) => {
     res.setHeader('Content-Disposition', (download ? 'attachment' : 'inline') + '; filename="' + safeName + '"');
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: config.title(row), Author: 'Riiroow Apartments', Subject: 'Generated from saved property table records' } });
+    drawRiiroowStampBehindText(doc);
     doc.pipe(res);
     doc.fontSize(18).fillColor('#172b4d').text('RIIROOW APARTMENTS', { align: 'center' });
     doc.moveDown(0.3);

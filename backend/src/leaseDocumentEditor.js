@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
 import { deflateRawSync } from 'node:zlib';
 import { PDFDocument as PdfLibDocument, StandardFonts, rgb } from 'pdf-lib';
 
@@ -96,6 +97,7 @@ export const editLeasePdf = async ({ sourcePdf, textItems = [], images = [], del
 export const createCorrectedLeaseDraftPdf = ({ lease, tenant, clauses }) => new Promise((resolve, reject) => {
   const doc = new PDFDocument({ size: 'A4', margins: { top: 48, bottom: 55, left: 52, right: 52 }, bufferPages: true,
     info: { Title: 'Corrected Lease Draft', Author: 'Riiroow Apartments', Subject: 'Unexecuted corrected lease draft' } });
+  drawRiiroowStampBehindText(doc);
   const chunks = [];
   doc.on('data', (chunk) => chunks.push(chunk));
   doc.on('error', reject);

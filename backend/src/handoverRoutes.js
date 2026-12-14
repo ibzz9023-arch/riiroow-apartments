@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import PDFDocument from 'pdfkit';
+import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import { requireRoles } from './authSession.js';
@@ -321,6 +322,7 @@ export const createHandoverRouter = ({
         bufferPages: true,
         info: { Title: 'Riiroow Apartments Property Handover Agreement', Author: 'Riiroow Apartments Management' },
       });
+      drawRiiroowStampBehindText(pdf);
       pdf.on('data', (chunk) => chunks.push(chunk));
       const finished = new Promise((resolve, reject) => {
         pdf.on('end', () => resolve(Buffer.concat(chunks)));
