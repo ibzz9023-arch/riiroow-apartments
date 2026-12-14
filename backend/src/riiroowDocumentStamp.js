@@ -11,11 +11,9 @@ export const drawRiiroowStampBehindText = (doc) => {
   const x = Math.max(8, page.width - 20 - RIIROOW_STAMP_WIDTH);
   const y = 16;
   doc.save();
-  doc.opacity(0.9);
   doc.image(STAMP, x, y, {
-    fit: [RIIROOW_STAMP_WIDTH, RIIROOW_STAMP_HEIGHT],
-    align: 'center',
-    valign: 'center',
+    width: RIIROOW_STAMP_WIDTH,
+    height: RIIROOW_STAMP_HEIGHT,
   });
   doc.restore();
 };
