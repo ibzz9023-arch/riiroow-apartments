@@ -203,7 +203,7 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
     const unitOnlyRecords = [];
     const addRecord = (tenantId, record) => {
       if (tenantId && recordsByTenant.has(tenantId)) recordsByTenant.get(tenantId).push(record);
-      else if (numericUnit !== null) unitOnlyRecords.push(record);
+      else if (numericUnit !== null || isLeaseDate || isRecordId) unitOnlyRecords.push(record);
     };
     for (const item of leasesResult.data || []) addRecord(item.tenant_id, {
       id: item.id, type: 'Lease', title: 'Lease · Unit ' + (item.unit_number ?? '—'),
@@ -235,8 +235,8 @@ documentArchiveRouter.get('/linked-records', async (req, res) => {
       phone: tenant.phone || '',
       records: (recordsByTenant.get(tenant.id) || []).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
     }));
-    if (numericUnit !== null && unitOnlyRecords.length) matchedTenants.push({
-      id: 'unit-' + numericUnit, name: 'Unit ' + numericUnit, unitNumber: numericUnit,
+    if (unitOnlyRecords.length) matchedTenants.push({
+      id: 'search-' + term, name: numericUnit !== null ? 'Unit ' + numericUnit : isLeaseDate ? 'Lease date ' + term : 'Record reference match', unitNumber: numericUnit ?? '',
       status: '', phone: '', records: unitOnlyRecords,
     });
     const expenses = (expensesResult.data || []).map((item) => ({
