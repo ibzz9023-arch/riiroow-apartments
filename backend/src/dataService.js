@@ -756,6 +756,30 @@ export const loginUser = async ({ email, password }) => {
       return null;
     }
 
+    if (
+      String(matchingUser.role || '').trim().toLowerCase() === 'manager' &&
+      !String(matchingUser.password || '').startsWith('$argon2')
+    ) {
+      const upgradedHash = await argon2.hash(String(password), {
+        type: argon2.argon2id,
+        memoryCost: 65536,
+        timeCost: 3,
+        parallelism: 1,
+      });
+      const { data: updatedUser, error: updateError } = await supabase
+        .from('users')
+        .update({ password: upgradedHash })
+        .eq('id', matchingUser.id)
+        .select('id')
+        .maybeSingle();
+
+      if (updateError) throw updateError;
+      if (!updatedUser) {
+        throw new Error('Manager password security upgrade could not be saved.');
+      }
+      matchingUser.password = upgradedHash;
+    }
+
     const user = toLegacyUser(matchingUser);
     const { password: _password, ...safeUser } = user;
     return {
@@ -782,6 +806,26 @@ export const loginUser = async ({ email, password }) => {
 
   if (!user) {
     return null;
+  }
+
+  if (
+    String(user.role || '').trim().toLowerCase() === 'manager' &&
+    !String(user.password || '').startsWith('$argon2')
+  ) {
+    const upgradedHash = await argon2.hash(String(password), {
+      type: argon2.argon2id,
+      memoryCost: 65536,
+      timeCost: 3,
+      parallelism: 1,
+    });
+    const state = loadData();
+    const storedUser = (state.users || []).find((entry) => String(entry.id) === String(user.id));
+    if (!storedUser) {
+      throw new Error('Manager password security upgrade could not be saved.');
+    }
+    storedUser.password = upgradedHash;
+    saveData(state);
+    user.password = upgradedHash;
   }
 
   const { password: _password, ...safeUser } = user;
