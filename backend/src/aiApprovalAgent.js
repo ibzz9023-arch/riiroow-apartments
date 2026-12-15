@@ -15,13 +15,14 @@ const database = () => {
 
 export const getAiApprovalSettings = async () => {
   const { data, error } = await database()
-    .from('approval_ai_settings')
-    .select('enabled, updated_at')
-    .eq('id', 1)
+    .from('users')
+    .select('ai_approvals_enabled')
+    .eq('id', AI_REVIEWER_ID)
+    .eq('email', AI_REVIEWER_EMAIL)
     .maybeSingle();
   if (error) throw error;
   return {
-    enabled: data?.enabled === true,
+    enabled: data?.ai_approvals_enabled === true,
     configured: Boolean(String(process.env.OPENAI_API_KEY || '').trim()),
     model: MODEL(),
     minimumConfidence: MIN_CONFIDENCE(),
@@ -33,12 +34,14 @@ export const setAiApprovalEnabled = async ({ enabled, adminId }) => {
     throw Object.assign(new Error('Add OPENAI_API_KEY to the Railway backend variables before enabling AI approvals.'), { statusCode: 503 });
   }
   const { data, error } = await database()
-    .from('approval_ai_settings')
-    .upsert({ id: 1, enabled: enabled === true, updated_by: adminId, updated_at: new Date().toISOString() })
-    .select('enabled, updated_at')
+    .from('users')
+    .update({ ai_approvals_enabled: enabled === true, ai_approvals_updated_by: adminId, ai_approvals_updated_at: new Date().toISOString() })
+    .eq('id', AI_REVIEWER_ID)
+    .eq('email', AI_REVIEWER_EMAIL)
+    .select('ai_approvals_enabled')
     .single();
   if (error) throw error;
-  return { enabled: data.enabled === true, configured: Boolean(process.env.OPENAI_API_KEY), model: MODEL(), minimumConfidence: MIN_CONFIDENCE() };
+  return { enabled: data.ai_approvals_enabled === true, configured: Boolean(process.env.OPENAI_API_KEY), model: MODEL(), minimumConfidence: MIN_CONFIDENCE() };
 };
 
 const getDecisionFromOpenAI = async (request) => {
