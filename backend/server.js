@@ -1758,7 +1758,10 @@ app.get('/api/approval-requests/options', requireRoles('Admin', 'Manager'), asyn
 });
 
 app.get('/api/admin/ai-approvals', requireRoles('Admin'), async (req, res) => {
-  try { return res.json(await getAiApprovalSettings()); }
+  try {
+    const { authorizingAdminId, ...settings } = await getAiApprovalSettings();
+    return res.json(settings);
+  }
   catch (error) {
     console.error('Load AI approval settings error:', error?.message || error);
     return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to load AI approval settings.' });
