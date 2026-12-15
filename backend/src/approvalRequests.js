@@ -45,9 +45,7 @@ export const submitApprovalRequest = async ({ requesterId, requestType, title, r
   if (cleanTitle.length < 3 || cleanTitle.length > 200) {
     throw Object.assign(new Error('Request title must be between 3 and 200 characters.'), { statusCode: 400 });
   }
-  if (cleanReason.length < 3 || cleanReason.length > 2000) {
-    throw Object.assign(new Error('A reason between 3 and 2,000 characters is required.'), { statusCode: 400 });
-  }
+  
   if (!details || typeof details !== 'object' || Array.isArray(details)) {
     throw Object.assign(new Error('Request details must be an object.'), { statusCode: 400 });
   }
