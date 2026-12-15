@@ -822,7 +822,7 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
         .select('id, tenant_id').eq('id', leaseId).eq('property_id', propertyId).maybeSingle();
       if (leaseError) throw leaseError;
       if (!lease) throw Object.assign(new Error('The linked lease could not be found. No final copy was published.'), { statusCode: 409 });
-      leaseStoragePath = leaseId + '/manual-final/' + crypto.randomUUID() + '.pdf';
+      leaseStoragePath = leaseId + '/manual-final/' + groupId + '/' + crypto.randomUUID() + '.pdf';
       const { error: leaseUploadError } = await supabaseServiceRole.storage.from('lease-documents').upload(leaseStoragePath, req.file.buffer, {
         contentType: 'application/pdf', upsert: false,
       });
@@ -860,7 +860,7 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
         storage_path: leaseStoragePath,
         mime_type: 'application/pdf',
         file_size: req.file.size,
-        document_type: 'manual_final_lease:' + groupId,
+        document_type: 'manual',
         created_by: req.auth.sub,
       }]).select('id').single();
       if (leaseDocError) throw leaseDocError;
@@ -1027,11 +1027,12 @@ documentArchiveRouter.delete('/:groupId', requireRoles('Admin', 'Manager'), asyn
         ?.tags.find((tag) => String(tag).startsWith('lease-id:'));
       if (leaseIdTag) {
         const leaseId = leaseIdTag.slice('lease-id:'.length);
-        const documentType = 'manual_final_lease:' + req.params.groupId;
-        const { data: linkedFinals, error: linkedFinalsError } = await supabaseServiceRole.from('lease_documents')
-          .select('id, storage_path').eq('lease_id', leaseId).eq('document_type', documentType);
+        const groupPathPrefix = leaseId + '/manual-final/' + req.params.groupId + '/';
+        const { data: leaseFiles, error: linkedFinalsError } = await supabaseServiceRole.from('lease_documents')
+          .select('id, storage_path').eq('lease_id', leaseId).like('storage_path', groupPathPrefix + '%');
         if (linkedFinalsError) throw linkedFinalsError;
-        if (linkedFinals?.length) {
+        const linkedFinals = leaseFiles || [];
+        if (linkedFinals.length) {
           const { error: linkedStorageError } = await supabaseServiceRole.storage.from('lease-documents')
             .remove(linkedFinals.map((item) => item.storage_path).filter(Boolean));
           if (linkedStorageError) throw linkedStorageError;
