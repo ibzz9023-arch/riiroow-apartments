@@ -32,6 +32,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
   const [tenantName, setTenantName] = useState('');
   const [uploadCategory, setUploadCategory] = useState('Other');
   const [versionOf, setVersionOf] = useState('');
+  const [finalizingGenerated, setFinalizingGenerated] = useState(false);
   const [history, setHistory] = useState(null);
   const [activity, setActivity] = useState(null);
   const [historyTitle, setHistoryTitle] = useState('');
@@ -100,7 +101,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
 
   const resetForm = () => {
     setSelectedFile(null); setTitle(''); setDescription(''); setTags(''); setUnitNumber(''); setTenantName('');
-    setUploadCategory('Other'); setVersionOf('');
+    setUploadCategory('Other'); setVersionOf(''); setFinalizingGenerated(false);
     const input = document.getElementById('archive-document-file');
     if (input) input.value = '';
   };
@@ -120,12 +121,13 @@ export default function DocumentArchive({ requestJson, token, role }) {
     payload.append('relatedUnitNumber', unitNumber.trim());
     payload.append('relatedTenantName', tenantName.trim());
     if (versionOf) payload.append('versionOf', versionOf);
+    if (finalizingGenerated) payload.append('finalizeGenerated', 'true');
     const isNewVersion = Boolean(versionOf);
     setBusy(true); setError(''); setNotice('');
     try {
       await requestJson('/api/document-archive', { method: 'POST', body: payload });
       resetForm();
-      setNotice(isNewVersion ? 'New document version saved. Previous versions remain available.' : 'Document uploaded to the private archive.');
+      setNotice(finalizingGenerated ? 'Final signed lease uploaded. It is now the active archive version and the tenant QR lease-review page will show this manually uploaded PDF. The earlier generated draft remains in version history.' : isNewVersion ? 'New document version saved. Previous versions remain available.' : 'Document uploaded to the private archive.');
       await loadDocuments();
     } catch (uploadError) {
       setError(uploadError.message || 'Unable to upload this document.');
@@ -289,6 +291,19 @@ export default function DocumentArchive({ requestJson, token, role }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const startFinalReplacement = (document) => {
+    setVersionOf(document.id);
+    setFinalizingGenerated(true);
+    setTitle(document.title);
+    setDescription('Final manually uploaded signed lease. Supersedes the generated draft for tenant review.');
+    setTags((document.tags || []).filter((tag) => tag !== 'draft').concat(['manually-uploaded-final', 'signed-final']).join(', '));
+    setUnitNumber(document.relatedUnitNumber || '');
+    setTenantName(document.relatedTenantName || '');
+    setUploadCategory(document.category);
+    setError(''); setNotice('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className="document-archive-page">
       <section className="panel document-archive-intro">
@@ -307,8 +322,8 @@ export default function DocumentArchive({ requestJson, token, role }) {
 
       <section className="panel">
         <div className="panel-header">
-          <div><h3>{versionOf ? 'Upload a new version' : 'Add a document'}</h3><p>Private storage · PDF, JPG, or PNG · Maximum 10 MB per file</p></div>
-          {versionOf ? <button type="button" className="secondary-btn" onClick={resetForm}>Cancel version</button> : null}
+          <div><h3>{finalizingGenerated ? 'Upload final signed lease' : versionOf ? 'Upload a new version' : 'Add a document'}</h3><p>Private storage · PDF, JPG, or PNG · Maximum 10 MB per file{finalizingGenerated ? ' · Final lease must be PDF' : ''}</p></div>
+          {versionOf ? <button type="button" className="secondary-btn" onClick={resetForm}>Cancel upload</button> : null}
         </div>
         <form className="document-archive-form" onSubmit={submitUpload}>
           <label>Document title<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} required placeholder="e.g. Unit 204 signed lease" /></label>
@@ -319,7 +334,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
           <label className="document-archive-wide">Description (optional)<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={3} placeholder="Add useful context for future searches." /></label>
           <label className="document-archive-wide">Select file<input id="archive-document-file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} required /></label>
           {selectedFile ? <p className="document-archive-file-note">{selectedFile.name} · {formatSize(selectedFile.size)}</p> : null}
-          <div className="document-archive-wide document-archive-actions"><button type="submit" className="primary-btn" disabled={busy}>{busy ? 'Saving…' : versionOf ? 'Save new version' : 'Upload document'}</button></div>
+          <div className="document-archive-wide document-archive-actions"><button type="submit" className="primary-btn" disabled={busy}>{busy ? 'Saving…' : finalizingGenerated ? 'Publish final lease' : versionOf ? 'Save new version' : 'Upload document'}</button></div>
         </form>
       </section>
 
@@ -348,9 +363,12 @@ export default function DocumentArchive({ requestJson, token, role }) {
                   {document.tags?.length ? <div className="document-archive-tags">{document.tags.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
                 </div>
                 <div className="document-archive-item-actions">
-                  <button type="button" className="small-btn" onClick={() => download(document)}>Download</button>
+                  <button type="button" className="small-btn" onClick={() => download(document)}>{document.tags?.includes('generated-template') ? 'Download to edit' : 'Download'}</button>
                   <button type="button" className="small-btn" onClick={() => openHistory(document)}>History</button>
                   {!document.archived ? <button type="button" className="small-btn" onClick={() => startNewVersion(document)}>New version</button> : null}
+                  {!document.archived && document.tags?.includes('generated-template') && document.tags?.some((tag) => String(tag).startsWith('lease-id:')) ? (
+                    <button type="button" className="small-btn" onClick={() => startFinalReplacement(document)}>Upload final signed lease</button>
+                  ) : null}
                   <button type="button" className="small-btn" onClick={() => changeArchiveState(document)} disabled={busy}>{document.archived ? 'Restore' : 'Archive'}</button>
                   {(role === 'admin' || (role === 'manager' && document.tags?.includes('generated-template'))) ? (
                     <button type="button" className="small-btn danger" onClick={() => permanentlyDelete(document)} disabled={busy}>Delete</button>
