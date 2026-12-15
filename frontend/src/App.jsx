@@ -5217,7 +5217,7 @@ const handleLogin = async (event) => {
                                 {document.mimeType === 'application/pdf' && ['admin', 'manager'].includes(role) ? (
                                   <button className="small-btn" type="button" onClick={() => { setEditingLeaseDocument(document); }}>Edit PDF</button>
                                 ) : null}
-                                {(['admin', 'manager'].includes(role) && !(role === 'manager' && document.documentType === 'signed_lease')) ? (
+                                {['admin', 'manager'].includes(role) ? (
                                   <button className="small-btn danger-btn" type="button" disabled={leaseDocumentsLoading} onClick={() => deleteLeaseDocument(document)}>Delete file</button>
                                 ) : null}
                               </div>
