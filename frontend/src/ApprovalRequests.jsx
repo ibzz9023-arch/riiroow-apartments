@@ -148,7 +148,7 @@ export default function ApprovalRequests({ role, token, onShare }) {
     try {
       const next = await request('/api/admin/ai-approvals', { method: 'PATCH', body: JSON.stringify({ enabled: !aiSettings.enabled }) });
       setAiSettings(next);
-      setNotice(next.enabled ? 'Riiroow AI Admin automatic review is enabled.' : 'Riiroow AI Admin automatic review is disabled.');
+      setNotice(next.enabled ? 'Riiroow AI Admin will automatically approve every Manager request.' : 'Riiroow AI Admin automatic approval is disabled.');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   };
@@ -203,14 +203,14 @@ export default function ApprovalRequests({ role, token, onShare }) {
       {isAdmin ? (
         <section className="panel">
           <div className="panel-header"><div><h3>Riiroow AI Admin</h3><p className="muted">Automatically reviews Manager approval requests using authority delegated by the Admin who enables it.</p></div><strong>{aiSettings.enabled ? 'Enabled' : 'Disabled'}</strong></div>
-          <p className="muted">{aiSettings.configured ? 'Model: ' + (aiSettings.model || 'configured') + ' · Minimum confidence: ' + Math.round((aiSettings.minimumConfidence || 0.9) * 100) + '%' : 'OpenAI API key is not configured. Add OPENAI_API_KEY to the Railway backend variables to enable AI reviews.'}</p>
+          <p className="muted">{aiSettings.configured ? 'Automatic approval policy · No AI model call or confidence check is used.' : 'Supabase service-role configuration is unavailable.'}</p>
           <div className="button-row"><button type="button" disabled={busy || !aiSettings.configured} onClick={toggleAiApprovals}>{aiSettings.enabled ? 'Disable automatic AI review' : 'Enable automatic AI review'}</button></div>
-          <small className="muted">Uncertain cases remain pending for human Admin review. AI decisions are recorded separately from human Admin decisions.</small>
+          <small className="muted">WARNING: When enabled, every Manager approval request is approved and its linked database action is applied automatically, regardless of the reason or request details. No human review or safety assessment is performed. Decisions are attributed to Riiroow AI Admin under your delegation.</small>
         </section>
       ) : null}
       {!isAdmin ? (
         <section className="panel">
-          <div className="panel-header"><h3>Submit an approval request</h3></div>
+          <div className="panel-header"><h3>Submit a Manager request</h3></div>
           <form className="crud-form" onSubmit={submit}>
             <div className="form-grid">
               <label>
@@ -224,8 +224,8 @@ export default function ApprovalRequests({ role, token, onShare }) {
                 <input maxLength="200" required value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} />
               </label>
               <label className="full-span">
-                Reason (required)
-                <textarea rows="3" maxLength="2000" required value={form.reason} onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))} />
+                Reason (optional)
+                <textarea rows="3" value={form.reason} onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))} />
               </label>
               {form.requestType === 'exceptional_expense' ? (
                 <>
@@ -279,7 +279,7 @@ export default function ApprovalRequests({ role, token, onShare }) {
                 </label>
               )}
             </div>
-            <button type="submit" disabled={busy}>{busy ? 'Submitting...' : 'Submit for Admin approval'}</button>
+            <button type="submit" disabled={busy}>{busy ? 'Submitting...' : 'Submit request'}</button>
           </form>
         </section>
       ) : null}
