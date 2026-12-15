@@ -935,15 +935,20 @@ const updateArchiveState = (archived) => async (req, res) => {
 documentArchiveRouter.post('/:groupId/archive', updateArchiveState(true));
 documentArchiveRouter.post('/:groupId/restore', updateArchiveState(false));
 
-// Permanent deletion is deliberately restricted to Admin. It removes every version
-// from the archive bucket and metadata table, while retaining a deletion audit event.
-documentArchiveRouter.delete('/:groupId', requireRoles('Admin'), async (req, res) => {
+// Admin may permanently delete any archived document. Managers may delete
+// only generated-template drafts; uploaded, signed, and other property records remain protected.
+documentArchiveRouter.delete('/:groupId', requireRoles('Admin', 'Manager'), async (req, res) => {
   try {
     if (!requireStorage(res)) return;
     const propertyId = await getPropertyId();
     if (!propertyId) return res.status(503).json({ error: 'Riiroow Apartments property record was not found.' });
     const rows = await getGroupRows(propertyId, req.params.groupId);
     if (!rows.length) return res.status(404).json({ error: 'Document not found.' });
+    if (req.auth.role === 'Manager' && !rows.every((row) =>
+      Array.isArray(row.tags) && row.tags.includes('generated-template') && row.tags.includes('draft')
+    )) {
+      return res.status(403).json({ error: 'Managers may delete generated draft documents only. Other archived and signed documents require Admin access.' });
+    }
 
     const storagePaths = rows.map((row) => row.storage_path).filter(Boolean);
     const { error: storageError } = await supabaseServiceRole.storage
