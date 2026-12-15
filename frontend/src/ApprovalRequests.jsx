@@ -26,6 +26,8 @@ export default function ApprovalRequests({ role, token, onShare }) {
   });
   const [reviewReasons, setReviewReasons] = useState({});
   const [expenseOptions, setExpenseOptions] = useState({ properties: [], expenseCategories: [] });
+  const [aiSettings, setAiSettings] = useState({ enabled: false, configured: false, model: '' });
+  const [aiBusyId, setAiBusyId] = useState('');
   const [expenseDetails, setExpenseDetails] = useState({
     propertyId: '',
     categoryId: '',
@@ -66,6 +68,15 @@ export default function ApprovalRequests({ role, token, onShare }) {
   }, [request]);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    let active = true;
+    request('/api/admin/ai-approvals')
+      .then((data) => { if (active) setAiSettings(data); })
+      .catch((err) => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, [isAdmin, request]);
 
   useEffect(() => {
     if (isAdmin || form.requestType !== 'exceptional_expense') return undefined;
@@ -132,6 +143,29 @@ export default function ApprovalRequests({ role, token, onShare }) {
     }
   };
 
+  const toggleAiApprovals = async () => {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const next = await request('/api/admin/ai-approvals', { method: 'PATCH', body: JSON.stringify({ enabled: !aiSettings.enabled }) });
+      setAiSettings(next);
+      setNotice(next.enabled ? 'Riiroow AI Admin automatic review is enabled.' : 'Riiroow AI Admin automatic review is disabled.');
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+
+  const runAiReview = async (item) => {
+    setAiBusyId(item.id); setError(''); setNotice('');
+    try {
+      const result = await request('/api/admin/ai-approvals/' + encodeURIComponent(item.id) + '/review', { method: 'POST' });
+      setNotice(result.status === 'escalated'
+        ? 'AI reviewed the request but escalated it to a human Admin. No approval action was taken.'
+        : result.status === 'disabled' ? 'AI automatic review is disabled or not configured.'
+          : result.status === 'not_pending' ? 'This request is no longer pending.'
+            : 'Riiroow AI Admin ' + (result.decision || result.status) + ' the request.');
+      await refresh();
+    } catch (err) { setError(err.message); }
+    finally { setAiBusyId(''); }
+  };
   const review = async (item, action) => {
     const reviewReason = String(reviewReasons[item.id] || '').trim();
     if (action === 'reject' && reviewReason.length < 3) {
@@ -166,6 +200,14 @@ export default function ApprovalRequests({ role, token, onShare }) {
     <div className="stacked-sections">
       {error ? <div className="notice error" role="alert">{error}</div> : null}
       {notice ? <div className="notice success" role="status">{notice}</div> : null}
+      {isAdmin ? (
+        <section className="panel">
+          <div className="panel-header"><div><h3>Riiroow AI Admin</h3><p className="muted">Automatically reviews Manager approval requests using authority delegated by the Admin who enables it.</p></div><strong>{aiSettings.enabled ? 'Enabled' : 'Disabled'}</strong></div>
+          <p className="muted">{aiSettings.configured ? 'Model: ' + (aiSettings.model || 'configured') + ' · Minimum confidence: ' + Math.round((aiSettings.minimumConfidence || 0.9) * 100) + '%' : 'OpenAI API key is not configured. Add OPENAI_API_KEY to the Railway backend variables to enable AI reviews.'}</p>
+          <div className="button-row"><button type="button" disabled={busy || !aiSettings.configured} onClick={toggleAiApprovals}>{aiSettings.enabled ? 'Disable automatic AI review' : 'Enable automatic AI review'}</button></div>
+          <small className="muted">Uncertain cases remain pending for human Admin review. AI decisions are recorded separately from human Admin decisions.</small>
+        </section>
+      ) : null}
       {!isAdmin ? (
         <section className="panel">
           <div className="panel-header"><h3>Submit an approval request</h3></div>
@@ -278,12 +320,15 @@ export default function ApprovalRequests({ role, token, onShare }) {
                         <div className="stacked-sections">
                           <textarea rows="2" value={reviewReasons[item.id] || ''} onChange={(event) => setReviewReasons((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Rejection reason required; approval comment optional." />
                           <div className="button-row">
+                            <button type="button" className="secondary-btn" disabled={busy || aiBusyId === item.id || !aiSettings.configured} onClick={() => runAiReview(item)}>{aiBusyId === item.id ? 'AI reviewing...' : 'Run AI review'}</button>
                             <button type="button" disabled={busy} onClick={() => review(item, 'approve')}>Approve</button>
                             <button type="button" className="danger-btn" disabled={busy} onClick={() => review(item, 'reject')}>Reject</button>
                           </div>
                         </div>
                       ) : item.status === 'pending' ? 'Awaiting Admin review' : (
                         <div>
+                          <div>{item.reviewerType === 'ai' ? 'Reviewed by Riiroow AI Admin (authorized by Admin)' : 'Reviewed by Admin'}</div>
+                          {item.aiConfidence != null ? <small>AI confidence: {Math.round(item.aiConfidence * 100)}%</small> : null}
                           <div>{item.status === 'approved' ? ({
                             rent_change: 'Approved — rent updated',
                             security_deposit_refund: 'Approved — deposit refund recorded',

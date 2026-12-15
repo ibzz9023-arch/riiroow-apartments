@@ -28,6 +28,8 @@ const toPublicRequest = (row) => ({
   status: row.status,
   requesterId: row.requester_id,
   reviewerId: row.reviewer_id,
+  reviewerType: row.reviewer_type || 'human',
+  aiConfidence: row.ai_confidence == null ? null : Number(row.ai_confidence),
   reviewReason: row.review_reason,
   submittedAt: row.submitted_at,
   reviewedAt: row.reviewed_at,
@@ -112,7 +114,7 @@ const mapReviewError = (error) => {
   );
 };
 
-export const reviewApprovalRequest = async ({ requestId, action, reviewerId, reviewReason }) => {
+export const reviewApprovalRequest = async ({ requestId, action, reviewerId, reviewReason, reviewerType = 'human', aiConfidence = null }) => {
   if (!['approve', 'reject'].includes(action)) {
     throw Object.assign(new Error('Choose approve or reject.'), { statusCode: 400 });
   }
@@ -124,12 +126,22 @@ export const reviewApprovalRequest = async ({ requestId, action, reviewerId, rev
   // The database function locks the request, executes the requested operation,
   // and records the decision in one transaction. A failed operation rolls back
   // the decision, and concurrent Admin reviews cannot execute it twice.
-  const { data, error } = await requireDatabase().rpc('review_approval_request', {
-    p_request_id: requestId,
-    p_action: action,
-    p_reviewer_id: reviewerId,
-    p_review_reason: reason || null,
-  });
+  const rpcName = reviewerType === 'ai' ? 'review_approval_request_by_ai' : 'review_approval_request';
+  const parameters = reviewerType === 'ai'
+    ? {
+      p_request_id: requestId,
+      p_action: action,
+      p_authorizing_admin_id: reviewerId,
+      p_review_reason: reason || null,
+      p_ai_confidence: aiConfidence,
+    }
+    : {
+      p_request_id: requestId,
+      p_action: action,
+      p_reviewer_id: reviewerId,
+      p_review_reason: reason || null,
+    };
+  const { data, error } = await requireDatabase().rpc(rpcName, parameters);
   if (error) throw mapReviewError(error);
   if (!data || typeof data !== 'object') {
     throw Object.assign(new Error('The approval decision returned no request record.'), { statusCode: 500 });
