@@ -1,8 +1,6 @@
 import { supabaseServiceRole } from './supabaseClient.js';
 import { reviewApprovalRequest } from './approvalRequests.js';
 
-const AI_REVIEWER_EMAIL = 'riiroow-ai-admin@system.riiroow.internal';
-const AI_REVIEWER_ID = 'f6a4d3e2-7b91-4c08-9a62-1d5e8f0b3c71';
 const MODEL = () => String(process.env.OPENAI_MODEL || 'gpt-6.3-astra').trim();
 const MIN_CONFIDENCE = () => {
   const value = Number(process.env.RIIROOW_AI_APPROVAL_MIN_CONFIDENCE || 0.9);
@@ -16,13 +14,17 @@ const database = () => {
 export const getAiApprovalSettings = async () => {
   const { data, error } = await database()
     .from('users')
-    .select('ai_approvals_enabled')
-    .eq('id', AI_REVIEWER_ID)
-    .eq('email', AI_REVIEWER_EMAIL)
+    .select('id, ai_approvals_enabled, ai_approvals_updated_at')
+    .eq('role', 'Admin')
+    .eq('is_active', true)
+    .eq('ai_approvals_enabled', true)
+    .order('ai_approvals_updated_at', { ascending: false })
+    .limit(1)
     .maybeSingle();
   if (error) throw error;
   return {
-    enabled: data?.ai_approvals_enabled === true,
+    enabled: Boolean(data?.id),
+    authorizingAdminId: data?.id || null,
     configured: Boolean(String(process.env.OPENAI_API_KEY || '').trim()),
     model: MODEL(),
     minimumConfidence: MIN_CONFIDENCE(),
@@ -33,15 +35,25 @@ export const setAiApprovalEnabled = async ({ enabled, adminId }) => {
   if (enabled && !String(process.env.OPENAI_API_KEY || '').trim()) {
     throw Object.assign(new Error('Add OPENAI_API_KEY to the Railway backend variables before enabling AI approvals.'), { statusCode: 503 });
   }
+  const timestamp = new Date().toISOString();
+  const { error: disableError } = await database()
+    .from('users')
+    .update({ ai_approvals_enabled: false, ai_approvals_updated_by: adminId, ai_approvals_updated_at: timestamp })
+    .eq('role', 'Admin');
+  if (disableError) throw disableError;
+  if (!enabled) return { enabled: false, configured: Boolean(process.env.OPENAI_API_KEY), model: MODEL(), minimumConfidence: MIN_CONFIDENCE() };
+
   const { data, error } = await database()
     .from('users')
-    .update({ ai_approvals_enabled: enabled === true, ai_approvals_updated_by: adminId, ai_approvals_updated_at: new Date().toISOString() })
-    .eq('id', AI_REVIEWER_ID)
-    .eq('email', AI_REVIEWER_EMAIL)
-    .select('ai_approvals_enabled')
-    .single();
+    .update({ ai_approvals_enabled: true, ai_approvals_updated_by: adminId, ai_approvals_updated_at: timestamp })
+    .eq('id', adminId)
+    .eq('role', 'Admin')
+    .eq('is_active', true)
+    .select('id')
+    .maybeSingle();
   if (error) throw error;
-  return { enabled: data.ai_approvals_enabled === true, configured: Boolean(process.env.OPENAI_API_KEY), model: MODEL(), minimumConfidence: MIN_CONFIDENCE() };
+  if (!data) throw Object.assign(new Error('Only an active Admin can enable AI approval authority.'), { statusCode: 403 });
+  return { enabled: true, configured: Boolean(process.env.OPENAI_API_KEY), model: MODEL(), minimumConfidence: MIN_CONFIDENCE() };
 };
 
 const getDecisionFromOpenAI = async (request) => {
@@ -123,17 +135,9 @@ export const processAiApprovalRequest = async (requestId, { force = false } = {}
   if (error) throw error;
   if (!request) return { status: 'not_pending' };
 
-  const { data: reviewer, error: reviewerError } = await database()
-    .from('users')
-    .select('id, role, is_active, is_service_account')
-    .eq('id', AI_REVIEWER_ID)
-    .eq('email', AI_REVIEWER_EMAIL)
-    .maybeSingle();
-  if (reviewerError) throw reviewerError;
-  if (!reviewer || reviewer.is_active !== true || reviewer.role !== 'Admin' || reviewer.is_service_account !== true) {
-    throw new Error('The delegated Riiroow AI Admin service identity is not configured correctly.');
+  if (!settings.authorizingAdminId || String(request.requester_id) === String(settings.authorizingAdminId)) {
+    throw new Error('No eligible authorizing Admin is available to review this request.');
   }
-  if (String(request.requester_id) === AI_REVIEWER_ID) throw new Error('The AI service identity cannot review its own request.');
 
   const safeRequest = {
     id: request.id,
@@ -161,14 +165,10 @@ export const processAiApprovalRequest = async (requestId, { force = false } = {}
   const reviewed = await reviewApprovalRequest({
     requestId,
     action: decision.decision,
-    reviewerId: reviewer.id,
+    reviewerId: settings.authorizingAdminId,
+    reviewerType: 'ai',
+    aiConfidence: decision.confidence,
     reviewReason,
   });
-  const { error: auditError } = await database()
-    .from('approval_requests')
-    .update({ ai_confidence: Number(decision.confidence.toFixed(3)) })
-    .eq('id', requestId)
-    .eq('reviewer_id', reviewer.id);
-  if (auditError) throw auditError;
   return { status: reviewed.status, decision: decision.decision, summary: reviewReason, confidence: decision.confidence };
 };
