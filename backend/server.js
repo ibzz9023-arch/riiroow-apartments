@@ -1776,7 +1776,7 @@ app.patch('/api/admin/ai-approvals', requireRoles('Admin'), async (req, res) => 
 });
 
 app.post('/api/admin/ai-approvals/:id/review', requireRoles('Admin'), async (req, res) => {
-  try { return res.json(await processAiApprovalRequest(req.params.id)); }
+  try { return res.json(await processAiApprovalRequest(req.params.id, { force: true })); }
   catch (error) {
     console.error('Manual AI approval review failed:', error?.message || error);
     return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to run the AI review.' });
