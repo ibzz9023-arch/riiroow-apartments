@@ -1932,47 +1932,50 @@ const printUnitQRCodes = async () => {
       const data = await requestJson('/api/dashboard');
       setDashboard(data);
 
-      const leaseList = Array.isArray(data?.leases) ? data.leases : [];
-      const depositResults = await Promise.all(
-        leaseList.filter((lease) => lease?.id).map(async (lease) => {
-          try {
-            const summary = await requestJson(
-              `/api/leases/${encodeURIComponent(lease.id)}/security-deposits`
-            );
-            return { lease, summary };
-          } catch (depositError) {
-            console.error(
-              `Unable to load security deposit summary for lease ${lease.id}:`,
-              depositError.message
-            );
-            return null;
-          }
-        })
-      );
+      // Load deposit summaries in the background so a slower connection or a
+      // large lease portfolio does not hold the entire management page open.
+      void (async () => {
+        const leaseList = Array.isArray(data?.leases) ? data.leases : [];
+        const depositResults = await Promise.all(
+          leaseList.filter((lease) => lease?.id).map(async (lease) => {
+            try {
+              const summary = await requestJson(
+                `/api/leases/${encodeURIComponent(lease.id)}/security-deposits`
+              );
+              return { lease, summary };
+            } catch (depositError) {
+              console.error(
+                `Unable to load security deposit summary for lease ${lease.id}:`,
+                depositError.message
+              );
+              return null;
+            }
+          })
+        );
 
-      const validDeposits = depositResults.filter(Boolean);
-      const depositTotal = (field) => validDeposits.reduce(
-        (total, item) => total + (Number(item.summary?.[field]) || 0),
-        0
-      );
+        const validDeposits = depositResults.filter(Boolean);
+        const depositTotal = (field) => validDeposits.reduce(
+          (total, item) => total + (Number(item.summary?.[field]) || 0),
+          0
+        );
+        const depositTransactions = validDeposits.flatMap(({ lease, summary }) =>
+          (Array.isArray(summary.transactions) ? summary.transactions : []).map((transaction) => ({
+            ...transaction,
+            leaseId: lease.id,
+            unitNumber: lease.unitNumber ?? lease.unit_number ?? '',
+            tenantName: lease.tenantName ?? lease.tenant_name ?? '',
+          }))
+        );
 
-      const depositTransactions = validDeposits.flatMap(({ lease, summary }) =>
-        (Array.isArray(summary.transactions) ? summary.transactions : []).map((transaction) => ({
-          ...transaction,
-          leaseId: lease.id,
-          unitNumber: lease.unitNumber ?? lease.unit_number ?? '',
-          tenantName: lease.tenantName ?? lease.tenant_name ?? '',
-        }))
-      );
-
-      setDepositOverview({
-        agreedDeposit: depositTotal('agreedDeposit'),
-        depositReceived: depositTotal('depositReceived'),
-        outstandingDeposit: depositTotal('outstandingDeposit'),
-        availableDeposit: depositTotal('availableDeposit'),
-        transactions: depositTransactions,
-        loaded: true,
-      });      setDashboard(data);
+        setDepositOverview({
+          agreedDeposit: depositTotal('agreedDeposit'),
+          depositReceived: depositTotal('depositReceived'),
+          outstandingDeposit: depositTotal('outstandingDeposit'),
+          availableDeposit: depositTotal('availableDeposit'),
+          transactions: depositTransactions,
+          loaded: true,
+        });
+      })();
     } catch (err) {
       setError(err.message);
     } finally {
