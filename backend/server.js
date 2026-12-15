@@ -34,6 +34,7 @@ import {
   getApprovalRequestOptions,
   reviewApprovalRequest,
 } from './src/approvalRequests.js';
+import { getAiApprovalSettings, setAiApprovalEnabled, processAiApprovalRequest } from './src/aiApprovalAgent.js';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'node:path';
@@ -1716,7 +1717,13 @@ app.post('/api/approval-requests', requireRoles('Manager'), async (req, res) => 
       reason: req.body?.reason,
       details: req.body?.details || {},
     });
-    return res.status(201).json(item);
+    res.status(201).json(item);
+    setImmediate(() => {
+      processAiApprovalRequest(item.id).catch((error) => {
+        console.error('Riiroow AI approval review failed:', error?.message || error);
+      });
+    });
+    return;
   } catch (error) {
     console.error('Submit approval request error:', error);
     return res.status(error.statusCode || 500).json({
@@ -1750,6 +1757,31 @@ app.get('/api/approval-requests/options', requireRoles('Admin', 'Manager'), asyn
   }
 });
 
+app.get('/api/admin/ai-approvals', requireRoles('Admin'), async (req, res) => {
+  try { return res.json(await getAiApprovalSettings()); }
+  catch (error) {
+    console.error('Load AI approval settings error:', error?.message || error);
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to load AI approval settings.' });
+  }
+});
+
+app.patch('/api/admin/ai-approvals', requireRoles('Admin'), async (req, res) => {
+  try {
+    if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ error: 'Choose whether AI automatic review should be enabled.' });
+    return res.json(await setAiApprovalEnabled({ enabled: req.body.enabled, adminId: req.auth.sub }));
+  } catch (error) {
+    console.error('Update AI approval settings error:', error?.message || error);
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to update AI approval settings.' });
+  }
+});
+
+app.post('/api/admin/ai-approvals/:id/review', requireRoles('Admin'), async (req, res) => {
+  try { return res.json(await processAiApprovalRequest(req.params.id)); }
+  catch (error) {
+    console.error('Manual AI approval review failed:', error?.message || error);
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to run the AI review.' });
+  }
+});
 app.patch('/api/approval-requests/:id', requireRoles('Admin'), async (req, res) => {
   try {
     const item = await reviewApprovalRequest({
