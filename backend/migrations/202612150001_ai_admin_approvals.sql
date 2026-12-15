@@ -23,7 +23,8 @@ VALUES (
   TRUE
 )
 ON CONFLICT (email) DO UPDATE
-  SET name = EXCLUDED.name,
+  SET id = EXCLUDED.id,
+      name = EXCLUDED.name,
       role = 'Admin',
       is_active = TRUE,
       is_service_account = TRUE,
