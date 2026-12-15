@@ -802,6 +802,9 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
     const relatedUnitNumber = String(req.body.relatedUnitNumber ?? inherited.related_unit_number ?? '').trim().slice(0, 40);
     const relatedTenantName = String(req.body.relatedTenantName ?? inherited.related_tenant_name ?? '').trim().slice(0, 160);
     let tags = normalizeArchiveTags(req.body.tags || inherited.tags || []);
+    if (!versionOf && req.auth.role === 'Manager' && tags.includes('generated-template')) {
+      return res.status(403).json({ error: 'The generated-template tag is reserved for documents created by the document generator.' });
+    }
     if (finalizeGenerated) {
       tags = [...new Set([...tags.filter((tag) => tag !== 'draft'), 'generated-template', 'manually-uploaded-final', 'signed-final'])];
     }
