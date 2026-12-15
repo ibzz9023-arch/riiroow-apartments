@@ -704,7 +704,7 @@ export const getMaintenance = async () => {
 export const getUsers = async () => {
   if (supabase) {
     try {
-      const { data, error } = await supabase.from('users').select('*').eq('is_service_account', false);
+      const { data, error } = await supabase.from('users').select('*');
       if (error) throw error;
       return (data || []).map(toLegacyUser);
     } catch (error) {
@@ -771,7 +771,6 @@ export const loginUser = async ({ email, password }) => {
       .from('users')
       .select('*')
       .eq('email', String(email).toLowerCase())
-      .eq('is_service_account', false)
       .limit(20);
 
     if (error) throw error;
