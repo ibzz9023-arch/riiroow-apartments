@@ -135,7 +135,18 @@ export const processAiApprovalRequest = async (requestId, { force = false } = {}
   }
   if (String(request.requester_id) === AI_REVIEWER_ID) throw new Error('The AI service identity cannot review its own request.');
 
-  const decision = await getDecisionFromOpenAI(request);
+  const safeRequest = {
+    id: request.id,
+    request_type: request.request_type,
+    title: request.title,
+    reason: request.reason,
+    details: Object.fromEntries(Object.entries(request.details || {}).filter(([key]) => !/(tenant.?id|lease.?id|unit.?id|email|phone|password|token|storage.?path|file.?url)/i.test(key))),
+    submitted_at: request.submitted_at,
+  };
+  if (JSON.stringify(safeRequest).length > 15000) {
+    return { status: 'escalated', summary: 'The request contains too much detail for automatic review; a human Admin must inspect it.' };
+  }
+  const decision = await getDecisionFromOpenAI(safeRequest);
   if (decision.decision === 'escalate' || decision.confidence < MIN_CONFIDENCE()) {
     return { status: 'escalated', summary: decision.summary, confidence: decision.confidence };
   }
