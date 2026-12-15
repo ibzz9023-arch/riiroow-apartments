@@ -221,7 +221,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (!/^image\\/(png|jpeg|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) {
       setError(t.invalidSignatureImage);
       return;
     }
