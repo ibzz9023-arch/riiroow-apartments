@@ -784,6 +784,7 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
       versionNumber = Math.max(...previousVersions.map((row) => Number(row.version_number))) + 1;
       inherited = previousVersions[0];
     }
+    let resolvedLeaseId = '';
     if (finalizeGenerated) {
       if (!versionOf || !previousVersions.some((row) => Array.isArray(row.tags) && row.tags.includes('generated-template'))) {
         return res.status(403).json({ error: 'Only a generated document can be replaced with a final signed copy.' });
@@ -791,8 +792,29 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
       if (detected.mimeType !== 'application/pdf') {
         return res.status(400).json({ error: 'The final signed lease must be uploaded as a PDF.' });
       }
-      if (!Array.isArray(inherited.tags) || !inherited.tags.some((tag) => String(tag).startsWith('lease-id:'))) {
-        return res.status(409).json({ error: 'This generated lease is not linked to a lease record. Regenerate it after selecting the tenant and lease, then upload the final signed PDF.' });
+      const existingLeaseTag = Array.isArray(inherited.tags)
+        ? inherited.tags.find((tag) => String(tag).startsWith('lease-id:')) : '';
+      resolvedLeaseId = existingLeaseTag ? existingLeaseTag.slice('lease-id:'.length) : '';
+      // Older generated leases predate lease-id tagging. Resolve those safely by
+      // requiring a unique match on both unit number and tenant name.
+      if (!resolvedLeaseId && inherited.related_unit_number && inherited.related_tenant_name) {
+        const { data: candidates, error: candidateError } = await supabaseServiceRole.from('leases')
+          .select('id, tenant_id, unit_number').eq('property_id', propertyId)
+          .eq('unit_number', inherited.related_unit_number);
+        if (candidateError) throw candidateError;
+        const tenantIds = [...new Set((candidates || []).map((item) => item.tenant_id).filter(Boolean))];
+        const { data: tenants, error: tenantError } = tenantIds.length
+          ? await supabaseServiceRole.from('tenants').select('id, name').in('id', tenantIds)
+          : { data: [], error: null };
+        if (tenantError) throw tenantError;
+        const tenantNames = new Map((tenants || []).map((item) => [item.id, String(item.name || '').trim().toLocaleLowerCase()]));
+        const matchingLeases = (candidates || []).filter((item) =>
+          tenantNames.get(item.tenant_id) === String(inherited.related_tenant_name).trim().toLocaleLowerCase()
+        );
+        if (matchingLeases.length === 1) resolvedLeaseId = matchingLeases[0].id;
+      }
+      if (!resolvedLeaseId) {
+        return res.status(409).json({ error: 'Riiroow could not identify one exact lease for this generated PDF. Regenerate it after selecting the correct tenant and lease, then upload the final signed PDF.' });
       }
     }
 
@@ -806,7 +828,7 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
       return res.status(403).json({ error: 'The generated-template tag is reserved for documents created by the document generator.' });
     }
     if (finalizeGenerated) {
-      tags = [...new Set([...tags.filter((tag) => tag !== 'draft'), 'generated-template', 'manually-uploaded-final', 'signed-final'])];
+      tags = [...new Set([...tags.filter((tag) => tag !== 'draft'), 'generated-template', 'manually-uploaded-final', 'signed-final', 'lease-id:' + resolvedLeaseId])];
     }
     if (!title) return res.status(400).json({ error: 'Enter a document title.' });
     if (!DOCUMENT_ARCHIVE_CATEGORIES.includes(category)) return res.status(400).json({ error: 'Choose a valid document category.' });
@@ -819,8 +841,7 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
     if (uploadError) throw uploadError;
 
     if (finalizeGenerated) {
-      const leaseIdTag = inherited.tags.find((tag) => String(tag).startsWith('lease-id:'));
-      const leaseId = leaseIdTag.slice('lease-id:'.length);
+      const leaseId = resolvedLeaseId;
       const { data: lease, error: leaseError } = await supabaseServiceRole.from('leases')
         .select('id, tenant_id').eq('id', leaseId).eq('property_id', propertyId).maybeSingle();
       if (leaseError) throw leaseError;
@@ -856,7 +877,7 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
     savedArchiveId = saved.id;
 
     if (finalizeGenerated) {
-      const leaseId = inherited.tags.find((tag) => String(tag).startsWith('lease-id:')).slice('lease-id:'.length);
+      const leaseId = resolvedLeaseId;
       const { data: leaseDoc, error: leaseDocError } = await supabaseServiceRole.from('lease_documents').insert([{
         lease_id: leaseId,
         original_name: originalName,

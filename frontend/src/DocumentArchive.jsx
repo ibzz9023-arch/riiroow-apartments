@@ -366,7 +366,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
                   <button type="button" className="small-btn" onClick={() => download(document)}>{document.tags?.includes('generated-template') ? 'Download to edit' : 'Download'}</button>
                   <button type="button" className="small-btn" onClick={() => openHistory(document)}>History</button>
                   {!document.archived ? <button type="button" className="small-btn" onClick={() => startNewVersion(document)}>New version</button> : null}
-                  {!document.archived && document.tags?.includes('generated-template') && document.tags?.some((tag) => String(tag).startsWith('lease-id:')) ? (
+                  {!document.archived && document.tags?.includes('generated-template') && document.category === 'Lease' && document.relatedUnitNumber && document.relatedTenantName ? (
                     <button type="button" className="small-btn" onClick={() => startFinalReplacement(document)}>Upload final signed lease</button>
                   ) : null}
                   <button type="button" className="small-btn" onClick={() => changeArchiveState(document)} disabled={busy}>{document.archived ? 'Restore' : 'Archive'}</button>
