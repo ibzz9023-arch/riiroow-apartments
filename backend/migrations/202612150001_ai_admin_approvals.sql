@@ -1,35 +1,12 @@
--- Delegated Riiroow AI Admin for manager approval requests.
+-- Delegated Riiroow AI Admin for Manager approval requests.
+-- The human Admin who enables the feature remains the authorizing account;
+-- AI actions are separately attributed in reviewer_type and ai_confidence.
 BEGIN;
 
 ALTER TABLE public.users
-  ADD COLUMN IF NOT EXISTS is_service_account BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS ai_approvals_enabled BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS ai_approvals_updated_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS ai_approvals_updated_at TIMESTAMPTZ;
-
--- A database-only Admin identity. Its random credential is never returned or
--- used for login; the backend uses it only as the reviewer for atomic approvals.
-INSERT INTO public.users (
-  id, name, email, password, role, is_active, permissions, is_service_account
-)
-VALUES (
-  'f6a4d3e2-7b91-4c08-9a62-1d5e8f0b3c71',
-  'Riiroow AI Admin',
-  'riiroow-ai-admin@system.riiroow.internal',
-  encode(gen_random_bytes(48), 'hex'),
-  'Admin',
-  TRUE,
-  '[]'::jsonb,
-  TRUE
-)
-ON CONFLICT (email) DO UPDATE
-  SET id = EXCLUDED.id,
-      name = EXCLUDED.name,
-      role = 'Admin',
-      is_active = TRUE,
-      is_service_account = TRUE,
-      password = encode(gen_random_bytes(48), 'hex'),
-      updated_at = NOW();
 
 ALTER TABLE public.approval_requests
   ADD COLUMN IF NOT EXISTS reviewer_type TEXT NOT NULL DEFAULT 'human'
@@ -37,32 +14,53 @@ ALTER TABLE public.approval_requests
   ADD COLUMN IF NOT EXISTS ai_confidence NUMERIC(4,3)
     CHECK (ai_confidence IS NULL OR ai_confidence BETWEEN 0 AND 1);
 
-CREATE OR REPLACE FUNCTION public.set_approval_reviewer_type()
-RETURNS TRIGGER
+CREATE OR REPLACE FUNCTION public.review_approval_request_by_ai(
+    p_request_id UUID,
+    p_action TEXT,
+    p_authorizing_admin_id UUID,
+    p_review_reason TEXT,
+    p_ai_confidence NUMERIC
+)
+RETURNS JSONB
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $function$
+DECLARE
+    v_result JSONB;
+    v_request public.approval_requests%ROWTYPE;
 BEGIN
-  IF NEW.reviewer_id IS NULL THEN
-    NEW.reviewer_type := 'human';
-    NEW.ai_confidence := NULL;
-  ELSE
-    SELECT CASE WHEN COALESCE(is_service_account, FALSE) THEN 'ai' ELSE 'human' END
-      INTO NEW.reviewer_type
-      FROM public.users
-     WHERE id = NEW.reviewer_id;
-    IF NEW.reviewer_type IS NULL THEN
-      RAISE EXCEPTION 'Approval reviewer account was not found.';
+    IF p_ai_confidence IS NULL OR p_ai_confidence < 0 OR p_ai_confidence > 1 THEN
+        RAISE EXCEPTION 'AI confidence must be between 0 and 1.'
+            USING ERRCODE = '22023';
     END IF;
-  END IF;
-  RETURN NEW;
+
+    -- Reuse the existing atomic business operation and its active-Admin check.
+    v_result := public.review_approval_request(
+        p_request_id,
+        p_action,
+        p_authorizing_admin_id,
+        p_review_reason
+    );
+
+    UPDATE public.approval_requests
+       SET reviewer_type = 'ai',
+           ai_confidence = ROUND(p_ai_confidence, 3)
+     WHERE id = p_request_id
+       AND reviewer_id = p_authorizing_admin_id
+    RETURNING * INTO v_request;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'AI approval audit attribution could not be saved.';
+    END IF;
+
+    RETURN TO_JSONB(v_request);
 END;
 $function$;
 
-DROP TRIGGER IF EXISTS approval_requests_reviewer_type ON public.approval_requests;
-CREATE TRIGGER approval_requests_reviewer_type
-BEFORE INSERT OR UPDATE OF reviewer_id, status ON public.approval_requests
-FOR EACH ROW EXECUTE FUNCTION public.set_approval_reviewer_type();
-
+REVOKE ALL ON FUNCTION public.review_approval_request_by_ai(UUID, TEXT, UUID, TEXT, NUMERIC)
+    FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.review_approval_request_by_ai(UUID, TEXT, UUID, TEXT, NUMERIC)
+    TO service_role;
 
 COMMIT;
