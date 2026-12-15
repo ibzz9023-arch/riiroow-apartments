@@ -363,7 +363,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
                   {document.tags?.length ? <div className="document-archive-tags">{document.tags.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
                 </div>
                 <div className="document-archive-item-actions">
-                  <button type="button" className="small-btn" onClick={() => download(document)}>Download</button>
+                  <button type="button" className="small-btn" onClick={() => download(document)}>{document.tags?.includes('generated-template') ? 'Download to edit' : 'Download'}</button>
                   <button type="button" className="small-btn" onClick={() => openHistory(document)}>History</button>
                   {!document.archived ? <button type="button" className="small-btn" onClick={() => startNewVersion(document)}>New version</button> : null}
                   {!document.archived && document.tags?.includes('generated-template') && document.tags?.some((tag) => String(tag).startsWith('lease-id:')) ? (
