@@ -28,6 +28,8 @@ const toPublicRequest = (row) => ({
   status: row.status,
   requesterId: row.requester_id,
   reviewerId: row.reviewer_id,
+  reviewerType: row.reviewer_type || 'human',
+  aiConfidence: row.ai_confidence == null ? null : Number(row.ai_confidence),
   reviewReason: row.review_reason,
   submittedAt: row.submitted_at,
   reviewedAt: row.reviewed_at,
