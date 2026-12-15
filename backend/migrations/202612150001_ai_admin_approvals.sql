@@ -2,7 +2,10 @@
 BEGIN;
 
 ALTER TABLE public.users
-  ADD COLUMN IF NOT EXISTS is_service_account BOOLEAN NOT NULL DEFAULT FALSE;
+  ADD COLUMN IF NOT EXISTS is_service_account BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS ai_approvals_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS ai_approvals_updated_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS ai_approvals_updated_at TIMESTAMPTZ;
 
 -- A database-only Admin identity. Its random credential is never returned or
 -- used for login; the backend uses it only as the reviewer for atomic approvals.
@@ -24,6 +27,7 @@ ON CONFLICT (email) DO UPDATE
       role = 'Admin',
       is_active = TRUE,
       is_service_account = TRUE,
+      password = encode(gen_random_bytes(48), 'hex'),
       updated_at = NOW();
 
 ALTER TABLE public.approval_requests
@@ -59,18 +63,5 @@ CREATE TRIGGER approval_requests_reviewer_type
 BEFORE INSERT OR UPDATE OF reviewer_id, status ON public.approval_requests
 FOR EACH ROW EXECUTE FUNCTION public.set_approval_reviewer_type();
 
-CREATE TABLE IF NOT EXISTS public.approval_ai_settings (
-  id SMALLINT PRIMARY KEY CHECK (id = 1),
-  enabled BOOLEAN NOT NULL DEFAULT FALSE,
-  updated_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-INSERT INTO public.approval_ai_settings (id, enabled)
-VALUES (1, FALSE)
-ON CONFLICT (id) DO NOTHING;
-
-ALTER TABLE public.approval_ai_settings ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.approval_ai_settings FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.approval_ai_settings TO service_role;
 
 COMMIT;
