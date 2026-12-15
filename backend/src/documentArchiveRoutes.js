@@ -722,11 +722,16 @@ documentArchiveRouter.post('/generate', express.json({ limit: '64kb' }), async (
     const tenantField = template.fields.find((field) => /tenant (full )?name/i.test(field.labelEn));
     const relatedUnitNumber = String(supplied.unit_number || (unitField ? supplied[unitField.id] : '') || '').trim().slice(0,40);
     const relatedTenantName = String(supplied.tenant_name || (tenantField ? supplied[tenantField.id] : '') || (template.fields.find((field) => /applicant full name/i.test(field.labelEn)) ? supplied[template.fields.find((field) => /applicant full name/i.test(field.labelEn)).id] : '') || '').trim().slice(0,160);
+    const leaseReferenceField = template.fields.find((field) => /^(existing lease reference|original lease reference|lease reference)$/i.test(field.labelEn));
+    const referencedLeaseId = String(leaseReferenceField ? supplied[leaseReferenceField.id] || '' : '').trim();
+    const leaseReferenceTag = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(referencedLeaseId)
+      ? 'lease-id:' + referencedLeaseId : '';
+    const generatedTags = ['generated-template', template.id, language, 'draft', documentNumber, ...(leaseReferenceTag ? [leaseReferenceTag] : [])];
     const { data: saved, error: insertError } = await supabaseServiceRole.from('property_documents').insert([{
       property_id: propertyId, document_group_id: groupId, version_number: 1,
       title: title + ' · ' + documentNumber,
       category: template.category, description: 'Generated ' + language.toUpperCase() + ' draft from template ' + template.id + '. Document number: ' + documentNumber + '. ' + emptyCount + ' fields left blank.',
-      tags: ['generated-template', template.id, language, 'draft', documentNumber],
+      tags: generatedTags,
       related_unit_number: relatedUnitNumber || null, related_tenant_name: relatedTenantName || null,
       original_name: originalName, storage_path: storagePath, mime_type: 'application/pdf',
       file_size: buffer.length, uploaded_by: req.auth.sub,
@@ -749,6 +754,9 @@ documentArchiveRouter.post('/generate', express.json({ limit: '64kb' }), async (
 
 documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
   let storagePath = '';
+  let leaseStoragePath = '';
+  let savedArchiveId = '';
+  let savedLeaseDocumentId = '';
   try {
     if (!requireStorage(res)) return;
     if (!req.file) return res.status(400).json({ error: 'Choose a PDF, JPG, or PNG document.' });
@@ -763,16 +771,29 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
     }
 
     const versionOf = String(req.body.versionOf || '').trim();
+    const finalizeGenerated = req.body.finalizeGenerated === 'true';
     let groupId = crypto.randomUUID();
     let versionNumber = 1;
     let inherited = {};
+    let previousVersions = [];
     if (versionOf) {
-      const previous = await getGroupRows(propertyId, versionOf);
-      if (!previous.length) return res.status(404).json({ error: 'The document to version was not found.' });
-      if (previous[0].archived_at) return res.status(409).json({ error: 'Restore this document before adding a new version.' });
+      previousVersions = await getGroupRows(propertyId, versionOf);
+      if (!previousVersions.length) return res.status(404).json({ error: 'The document to version was not found.' });
+      if (previousVersions[0].archived_at) return res.status(409).json({ error: 'Restore this document before adding a new version.' });
       groupId = versionOf;
-      versionNumber = Math.max(...previous.map((row) => Number(row.version_number))) + 1;
-      inherited = previous[0];
+      versionNumber = Math.max(...previousVersions.map((row) => Number(row.version_number))) + 1;
+      inherited = previousVersions[0];
+    }
+    if (finalizeGenerated) {
+      if (!versionOf || !previousVersions.some((row) => Array.isArray(row.tags) && row.tags.includes('generated-template'))) {
+        return res.status(403).json({ error: 'Only a generated document can be replaced with a final signed copy.' });
+      }
+      if (detected.mimeType !== 'application/pdf') {
+        return res.status(400).json({ error: 'The final signed lease must be uploaded as a PDF.' });
+      }
+      if (!Array.isArray(inherited.tags) || !inherited.tags.some((tag) => String(tag).startsWith('lease-id:'))) {
+        return res.status(409).json({ error: 'This generated lease is not linked to a lease record. Regenerate it after selecting the tenant and lease, then upload the final signed PDF.' });
+      }
     }
 
     const title = String(req.body.title || inherited.title || '').trim().slice(0, 160);
@@ -780,7 +801,10 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
     const description = String(req.body.description ?? inherited.description ?? '').trim().slice(0, 2000);
     const relatedUnitNumber = String(req.body.relatedUnitNumber ?? inherited.related_unit_number ?? '').trim().slice(0, 40);
     const relatedTenantName = String(req.body.relatedTenantName ?? inherited.related_tenant_name ?? '').trim().slice(0, 160);
-    const tags = normalizeArchiveTags(req.body.tags || inherited.tags || []);
+    let tags = normalizeArchiveTags(req.body.tags || inherited.tags || []);
+    if (finalizeGenerated) {
+      tags = [...new Set([...tags.filter((tag) => tag !== 'draft'), 'generated-template', 'manually-uploaded-final', 'signed-final'])];
+    }
     if (!title) return res.status(400).json({ error: 'Enter a document title.' });
     if (!DOCUMENT_ARCHIVE_CATEGORIES.includes(category)) return res.status(400).json({ error: 'Choose a valid document category.' });
 
@@ -790,6 +814,20 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
       upsert: false,
     });
     if (uploadError) throw uploadError;
+
+    if (finalizeGenerated) {
+      const leaseIdTag = inherited.tags.find((tag) => String(tag).startsWith('lease-id:'));
+      const leaseId = leaseIdTag.slice('lease-id:'.length);
+      const { data: lease, error: leaseError } = await supabaseServiceRole.from('leases')
+        .select('id, tenant_id').eq('id', leaseId).eq('property_id', propertyId).maybeSingle();
+      if (leaseError) throw leaseError;
+      if (!lease) throw Object.assign(new Error('The linked lease could not be found. No final copy was published.'), { statusCode: 409 });
+      leaseStoragePath = leaseId + '/manual-final/' + crypto.randomUUID() + '.pdf';
+      const { error: leaseUploadError } = await supabaseServiceRole.storage.from('lease-documents').upload(leaseStoragePath, req.file.buffer, {
+        contentType: 'application/pdf', upsert: false,
+      });
+      if (leaseUploadError) throw leaseUploadError;
+    }
 
     const row = {
       property_id: propertyId,
@@ -812,22 +850,49 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
       .select('id, document_group_id, version_number, title, category, description, tags, related_unit_number, related_tenant_name, original_name, mime_type, file_size, archived_at, created_at')
       .single();
     if (insertError) throw insertError;
+    savedArchiveId = saved.id;
+
+    if (finalizeGenerated) {
+      const leaseId = inherited.tags.find((tag) => String(tag).startsWith('lease-id:')).slice('lease-id:'.length);
+      const { data: leaseDoc, error: leaseDocError } = await supabaseServiceRole.from('lease_documents').insert([{
+        lease_id: leaseId,
+        original_name: originalName,
+        storage_path: leaseStoragePath,
+        mime_type: 'application/pdf',
+        file_size: req.file.size,
+        document_type: 'manual_final_lease',
+        created_by: req.auth.sub,
+      }]).select('id').single();
+      if (leaseDocError) throw leaseDocError;
+      savedLeaseDocumentId = leaseDoc.id;
+    }
 
     try {
-      await recordActivity(propertyId, groupId, req, versionNumber === 1 ? 'uploaded' : 'new_version', {
+      await recordActivity(propertyId, groupId, req, finalizeGenerated ? 'final_signed_copy_uploaded' : (versionNumber === 1 ? 'uploaded' : 'new_version'), {
         documentId: saved.id, version: versionNumber, fileName: originalName,
+        ...(finalizeGenerated ? { leaseDocumentId: savedLeaseDocumentId, tenantReviewUpdated: true } : {}),
       });
     } catch (activityError) {
+      if (savedLeaseDocumentId) await supabaseServiceRole.from('lease_documents').delete().eq('id', savedLeaseDocumentId);
       await supabaseServiceRole.from('property_documents').delete().eq('id', saved.id);
       throw activityError;
     }
     storagePath = '';
+    leaseStoragePath = '';
+    savedArchiveId = '';
+    savedLeaseDocumentId = '';
     const versions = await getGroupRows(propertyId, groupId);
-    return res.status(201).json({ document: serializeDocument(saved, versions) });
+    return res.status(201).json({ document: serializeDocument(saved, versions), finalLeasePublished: finalizeGenerated });
   } catch (error) {
+    if (savedLeaseDocumentId) await supabaseServiceRole.from('lease_documents').delete().eq('id', savedLeaseDocumentId).catch(() => {});
+    if (savedArchiveId) await supabaseServiceRole.from('property_documents').delete().eq('id', savedArchiveId).catch(() => {});
     if (storagePath) {
       const { error: cleanupError } = await supabaseServiceRole.storage.from(DOCUMENT_ARCHIVE_BUCKET).remove([storagePath]);
       if (cleanupError) console.warn('Document archive upload cleanup failed:', cleanupError.message || cleanupError);
+    }
+    if (leaseStoragePath) {
+      const { error: cleanupError } = await supabaseServiceRole.storage.from('lease-documents').remove([leaseStoragePath]);
+      if (cleanupError) console.warn('Lease final-copy cleanup failed:', cleanupError.message || cleanupError);
     }
     console.error('Document archive upload failed:', error?.message || error);
     return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to save this document.' });
@@ -935,8 +1000,8 @@ const updateArchiveState = (archived) => async (req, res) => {
 documentArchiveRouter.post('/:groupId/archive', updateArchiveState(true));
 documentArchiveRouter.post('/:groupId/restore', updateArchiveState(false));
 
-// Admin may permanently delete any archived document. Managers may delete
-// only generated-template drafts; uploaded, signed, and other property records remain protected.
+// Admin may permanently delete any archived document. Managers may delete generated-template
+// documents, including their manually uploaded final signed copies; unrelated property records stay protected.
 documentArchiveRouter.delete('/:groupId', requireRoles('Admin', 'Manager'), async (req, res) => {
   try {
     if (!requireStorage(res)) return;
@@ -945,9 +1010,9 @@ documentArchiveRouter.delete('/:groupId', requireRoles('Admin', 'Manager'), asyn
     const rows = await getGroupRows(propertyId, req.params.groupId);
     if (!rows.length) return res.status(404).json({ error: 'Document not found.' });
     if (req.auth.role === 'Manager' && !rows.every((row) =>
-      Array.isArray(row.tags) && row.tags.includes('generated-template') && row.tags.includes('draft')
+      Array.isArray(row.tags) && row.tags.includes('generated-template')
     )) {
-      return res.status(403).json({ error: 'Managers may delete generated draft documents only. Other archived and signed documents require Admin access.' });
+      return res.status(403).json({ error: 'Managers may delete generated lease documents only. Other archived and signed property documents require Admin access.' });
     }
 
     const storagePaths = rows.map((row) => row.storage_path).filter(Boolean);
