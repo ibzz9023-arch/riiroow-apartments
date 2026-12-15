@@ -1,11 +1,6 @@
 import { supabaseServiceRole } from './supabaseClient.js';
 import { reviewApprovalRequest } from './approvalRequests.js';
 
-const MODEL = () => String(process.env.OPENAI_MODEL || 'gpt-6.3-astra').trim();
-const MIN_CONFIDENCE = () => {
-  const value = Number(process.env.RIIROOW_AI_APPROVAL_MIN_CONFIDENCE || 0.9);
-  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.9;
-};
 const database = () => {
   if (!supabaseServiceRole) throw Object.assign(new Error('AI approvals require Supabase service-role configuration.'), { statusCode: 503 });
   return supabaseServiceRole;
