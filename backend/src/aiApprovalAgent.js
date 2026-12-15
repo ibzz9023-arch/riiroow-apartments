@@ -110,9 +110,9 @@ const getDecisionFromOpenAI = async (request) => {
   return decision;
 };
 
-export const processAiApprovalRequest = async (requestId) => {
+export const processAiApprovalRequest = async (requestId, { force = false } = {}) => {
   const settings = await getAiApprovalSettings();
-  if (!settings.enabled || !settings.configured) return { status: 'disabled' };
+  if ((!settings.enabled && !force) || !settings.configured) return { status: 'disabled' };
 
   const { data: request, error } = await database()
     .from('approval_requests')
