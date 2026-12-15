@@ -1284,10 +1284,6 @@ app.delete(
         .maybeSingle();
       if (documentError) throw documentError;
       if (!document) return res.status(404).json({ error: 'Lease document not found.' });
-      if (req.auth.role === 'Manager' && document.document_type === 'signed_lease') {
-        return res.status(403).json({ error: 'Original signed lease PDFs are protected. Managers can create and edit a separate corrected copy; Admin approval is required to remove the signed original.' });
-      }
-
       const bucket = supabaseServiceRole.storage.from(LEASE_DOCUMENT_BUCKET);
       const { data: storedFile, error: downloadError } = await bucket.download(document.storage_path);
       if (downloadError) throw downloadError;
