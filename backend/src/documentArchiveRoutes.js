@@ -860,7 +860,7 @@ documentArchiveRouter.post('/', parseMultipart, async (req, res) => {
         storage_path: leaseStoragePath,
         mime_type: 'application/pdf',
         file_size: req.file.size,
-        document_type: 'manual_final_lease',
+        document_type: 'manual_final_lease:' + groupId,
         created_by: req.auth.sub,
       }]).select('id').single();
       if (leaseDocError) throw leaseDocError;
@@ -1019,6 +1019,28 @@ documentArchiveRouter.delete('/:groupId', requireRoles('Admin', 'Manager'), asyn
     const { error: storageError } = await supabaseServiceRole.storage
       .from(DOCUMENT_ARCHIVE_BUCKET).remove(storagePaths);
     if (storageError) throw storageError;
+
+    // Final PDFs are also copied into the tenant QR lease-review bucket.
+    // Remove those linked copies when the generated-lease group is permanently deleted.
+    if (rows.some((row) => Array.isArray(row.tags) && row.tags.includes('generated-template'))) {
+      const leaseIdTag = rows.find((row) => Array.isArray(row.tags) && row.tags.some((tag) => String(tag).startsWith('lease-id:')))
+        ?.tags.find((tag) => String(tag).startsWith('lease-id:'));
+      if (leaseIdTag) {
+        const leaseId = leaseIdTag.slice('lease-id:'.length);
+        const documentType = 'manual_final_lease:' + req.params.groupId;
+        const { data: linkedFinals, error: linkedFinalsError } = await supabaseServiceRole.from('lease_documents')
+          .select('id, storage_path').eq('lease_id', leaseId).eq('document_type', documentType);
+        if (linkedFinalsError) throw linkedFinalsError;
+        if (linkedFinals?.length) {
+          const { error: linkedStorageError } = await supabaseServiceRole.storage.from('lease-documents')
+            .remove(linkedFinals.map((item) => item.storage_path).filter(Boolean));
+          if (linkedStorageError) throw linkedStorageError;
+          const { error: linkedDeleteError } = await supabaseServiceRole.from('lease_documents')
+            .delete().in('id', linkedFinals.map((item) => item.id));
+          if (linkedDeleteError) throw linkedDeleteError;
+        }
+      }
+    }
 
     const { data: deletedRows, error: deleteError } = await supabaseServiceRole
       .from('property_documents')
