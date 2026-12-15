@@ -202,10 +202,10 @@ export default function ApprovalRequests({ role, token, onShare }) {
       {notice ? <div className="notice success" role="status">{notice}</div> : null}
       {isAdmin ? (
         <section className="panel">
-          <div className="panel-header"><div><h3>Riiroow AI Admin</h3><p className="muted">Automatically reviews Manager approval requests using a dedicated AI service identity.</p></div><strong>{aiSettings.enabled ? 'Enabled' : 'Disabled'}</strong></div>
+          <div className="panel-header"><div><h3>Riiroow AI Admin</h3><p className="muted">Automatically reviews Manager approval requests using authority delegated by the Admin who enables it.</p></div><strong>{aiSettings.enabled ? 'Enabled' : 'Disabled'}</strong></div>
           <p className="muted">{aiSettings.configured ? 'Model: ' + (aiSettings.model || 'configured') + ' · Minimum confidence: ' + Math.round((aiSettings.minimumConfidence || 0.9) * 100) + '%' : 'OpenAI API key is not configured. Add OPENAI_API_KEY to the Railway backend variables to enable AI reviews.'}</p>
           <div className="button-row"><button type="button" disabled={busy || !aiSettings.configured} onClick={toggleAiApprovals}>{aiSettings.enabled ? 'Disable automatic AI review' : 'Enable automatic AI review'}</button></div>
-          <small className="muted">Uncertain cases remain pending for human Admin review. Every AI decision is marked separately from a human Admin.</small>
+          <small className="muted">Uncertain cases remain pending for human Admin review. AI decisions are recorded separately from human Admin decisions.</small>
         </section>
       ) : null}
       {!isAdmin ? (
@@ -327,7 +327,7 @@ export default function ApprovalRequests({ role, token, onShare }) {
                         </div>
                       ) : item.status === 'pending' ? 'Awaiting Admin review' : (
                         <div>
-                          <div>{item.reviewerType === 'ai' ? 'Reviewed by Riiroow AI Admin' : 'Reviewed by Admin'}</div>
+                          <div>{item.reviewerType === 'ai' ? 'Reviewed by Riiroow AI Admin (authorized by Admin)' : 'Reviewed by Admin'}</div>
                           {item.aiConfidence != null ? <small>AI confidence: {Math.round(item.aiConfidence * 100)}%</small> : null}
                           <div>{item.status === 'approved' ? ({
                             rent_change: 'Approved — rent updated',
