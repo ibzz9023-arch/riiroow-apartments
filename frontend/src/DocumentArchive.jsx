@@ -352,7 +352,9 @@ export default function DocumentArchive({ requestJson, token, role }) {
                   <button type="button" className="small-btn" onClick={() => openHistory(document)}>History</button>
                   {!document.archived ? <button type="button" className="small-btn" onClick={() => startNewVersion(document)}>New version</button> : null}
                   <button type="button" className="small-btn" onClick={() => changeArchiveState(document)} disabled={busy}>{document.archived ? 'Restore' : 'Archive'}</button>
-                  {role === 'admin' ? <button type="button" className="small-btn danger" onClick={() => permanentlyDelete(document)} disabled={busy}>Delete</button> : null}
+                  {(role === 'admin' || (role === 'manager' && document.tags?.includes('generated-template'))) ? (
+                    <button type="button" className="small-btn danger" onClick={() => permanentlyDelete(document)} disabled={busy}>Delete</button>
+                  ) : null}
                 </div>
               </article>
             ))}
