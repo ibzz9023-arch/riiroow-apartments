@@ -374,7 +374,8 @@ export default function PropertyOperations({ requestJson }) {
           <form className="crud-form" onSubmit={uploadEvidence}>
             <div className="form-grid">
               <label>Saved handover<select required value={selectedHandover} onChange={(e) => setSelectedHandover(e.target.value)}><option value="">Choose handover</option>{handovers.filter((item) => item.status === 'Draft').map((item) => <option key={item.id} value={item.id}>{unitName(item.unit_id)} — {item.handover_type} — {dateLabel(item.handover_date)}</option>)}</select></label>
-              <label>Evidence file<input id="handover-evidence-file" type="file" disabled={!canUploadEvidence} accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(e) => setEvidenceFiles(Array.from(e.target.files || []))} /></label>\n              <label>Photo label / room (optional)<input maxLength="500" disabled={!canUploadEvidence} value={evidenceCaption} onChange={(e) => setEvidenceCaption(e.target.value)} placeholder="e.g. Living room — move-in condition" /></label>
+              <label>Evidence file<input id="handover-evidence-file" type="file" disabled={!canUploadEvidence} accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(e) => setEvidenceFiles(Array.from(e.target.files || []))} /></label>
+              <label>Photo label / room (optional)<input maxLength="500" disabled={!canUploadEvidence} value={evidenceCaption} onChange={(e) => setEvidenceCaption(e.target.value)} placeholder="e.g. Living room — move-in condition" /></label>
             </div>
             <div className="form-actions"><button className="primary-btn" type="submit" disabled={busy || !canUploadEvidence || !evidenceFiles.length}>Upload private evidence</button></div>
           </form>
@@ -438,7 +439,8 @@ export default function PropertyOperations({ requestJson }) {
             )}
           </section>
         ) : null}
-        <HandoverSmartPanel requestJson={requestJson} handovers={handovers} selectedHandover={selectedHandover} onSelectedHandoverChange={setSelectedHandover} />\n        <section className="panel">
+        <HandoverSmartPanel requestJson={requestJson} handovers={handovers} selectedHandover={selectedHandover} onSelectedHandoverChange={setSelectedHandover} />
+        <section className="panel">
           <div className="panel-header"><div><p className="eyebrow">Saved records</p><h3>Handover history</h3></div></div>
           {loading ? <p>Loading handovers…</p> : handovers.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Unit</th><th>Tenant</th><th>Type</th><th>Status</th><th>Tenant acknowledgement</th><th>Action</th></tr></thead><tbody>{handovers.map((item) => <tr key={item.id}><td>{dateLabel(item.handover_date)}</td><td>{unitName(item.unit_id)}</td><td>{item.tenant_name}</td><td>{item.handover_type}</td><td>{item.status}</td><td>{item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</td><td>{<div className="action-cell"><button type="button" className="small-btn" disabled={busy} onClick={() => beginEditHandover(item)}>Edit</button>{item.status === 'Draft' ? <button type="button" className="small-btn" disabled={busy} onClick={() => setSelectedHandover(item.id)}>Review / sign</button> : null}<button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHandover(item)}>Delete</button></div>}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No handovers recorded</strong><p>Create a move-in or move-out handover when an apartment changes occupancy.</p></div>}
         </section>
