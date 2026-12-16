@@ -202,6 +202,7 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
         line('Linked deposit transaction', a.security_deposit_transaction_id || a.settlement_reference); line('Settlement evidence status', a.settlement_status);
         pdf.font('Helvetica-Oblique').fontSize(8).text('This is supporting evidence only. No deposit or financial ledger entry is changed by this report.');
       }
+      let embeddedImageBytes = 0;
       const addEvidence = async (rows, heading) => {
         pdf.addPage(); pdf.font('Helvetica-Bold').fontSize(12).text(heading);
         for (const row of rows) {
@@ -210,7 +211,12 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
           const { data: file, error: downloadError } = await client.storage.from(BUCKET).download(row.storage_path);
           if (downloadError) { pdf.text('Image unavailable for embedding; stored evidence remains preserved.'); continue; }
           const buffer = Buffer.from(await file.arrayBuffer());
-          try { pdf.image(buffer, { fit: [480, 560], align: 'center' }); } catch { pdf.text('Image format could not be embedded; stored evidence remains preserved.'); }
+          if (embeddedImageBytes + buffer.length > 8 * 1024 * 1024) {
+            pdf.text('Full-resolution photo is preserved in the private handover evidence gallery; omitted from this PDF to keep the report within the secure document size limit.');
+            continue;
+          }
+          try { pdf.image(buffer, { fit: [480, 560], align: 'center' }); embeddedImageBytes += buffer.length; }
+          catch { pdf.text('Image format could not be embedded; stored evidence remains preserved.'); }
         }
       };
       const moveInEvidence = (evidenceResult.data || []).filter(row => row.handover_id === moveIn?.id);
