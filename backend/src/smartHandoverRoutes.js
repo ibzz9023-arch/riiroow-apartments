@@ -208,8 +208,8 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       }
       let embeddedImageBytes = 0;
       const addEvidence = async (rows, heading) => {
-        pdf.addPage(); pdf.font('Helvetica-Bold').fontSize(12).text(heading);
         for (const row of rows) {
+          pdf.addPage(); pdf.font('Helvetica-Bold').fontSize(12).text(heading);
           pdf.moveDown(0.4); pdf.font('Helvetica').fontSize(9).text(row.caption || row.original_name);
           if (!row.mime_type.startsWith('image/')) { pdf.text(row.original_name + ' (document attachment)'); continue; }
           const { data: file, error: downloadError } = await client.storage.from(BUCKET).download(row.storage_path);
