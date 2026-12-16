@@ -13,7 +13,9 @@ import {
   archiveFileExtensionMatches,
   cleanArchiveFileName,
   detectArchiveFileFormat,
+  validateArchiveDocument,
   normalizeArchiveTags,
+  deleteTemporaryOpenAIFile,
 } from './documentArchiveHelpers.js';
 
 export const documentArchiveRouter = express.Router();
@@ -168,12 +170,8 @@ documentArchiveRouter.post('/ai-analyze', async (req, res) => {
       return res.status(413).json({ error: 'The stored document is empty or exceeds the 10 MB AI analysis limit.' });
     }
 
-    const detected = detectArchiveFileFormat(buffer);
-    if (
-      !detected ||
-      detected.mimeType !== mimeType ||
-      !archiveFileExtensionMatches(detected.mimeType, fileRow.original_name)
-    ) {
+    const detected = validateArchiveDocument(buffer, mimeType, fileRow.original_name);
+    if (!detected) {
       return res.status(415).json({ error: 'The stored file content, MIME type, and filename extension do not match a supported PDF, JPG, or PNG document.' });
     }
 
@@ -251,14 +249,14 @@ documentArchiveRouter.post('/ai-analyze', async (req, res) => {
     });
   } finally {
     if (uploadedFileId) {
-      try {
-        const cleanupResponse = await fetch('https://api.openai.com/v1/files/' + encodeURIComponent(uploadedFileId), {
-          method: 'DELETE',
-          headers: { Authorization: 'Bearer ' + apiKey },
+      const cleanup = await deleteTemporaryOpenAIFile(uploadedFileId, apiKey);
+      if (!cleanup.deleted) {
+        console.warn('OpenAI temporary file cleanup was not confirmed after retries:', {
+          fileId: uploadedFileId,
+          attempts: cleanup.attempts,
+          status: cleanup.status,
+          error: cleanup.error,
         });
-        if (!cleanupResponse.ok) console.warn('OpenAI temporary file cleanup was not confirmed.');
-      } catch (cleanupError) {
-        console.warn('OpenAI temporary file cleanup failed:', cleanupError?.message || cleanupError);
       }
     }
   }
