@@ -95,7 +95,7 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
       const propertyId = await propertyIdFor(client);
       const { data: handover, error: handoverError } = await client.from('property_handovers')
-        .select('id,handover_type').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
+        .select('id,handover_type,lease_id').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
       if (handoverError) throw handoverError;
       if (!handover || handover.handover_type !== 'Move-out') throw fail('Damage assessment is available for move-out handovers only.');
       const list = (value) => {
@@ -107,12 +107,20 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       const preExisting = list(req.body?.preExistingDamage || []);
       const newDamage = list(req.body?.newDamage || []);
       if (newDamage.some((item) => item.classification && item.classification !== 'New damage')) throw fail('New damage entries have an invalid classification.');
+      const depositTransactionId = clean(req.body?.settlementReference, 80);
+      if (depositTransactionId && !UUID.test(depositTransactionId)) throw fail('Choose a valid existing security-deposit transaction.');
+      if (depositTransactionId) {
+        const { data: depositTransaction, error: depositTransactionError } = await client.from('security_deposit_transactions')
+          .select('id,lease_id').eq('id', depositTransactionId).maybeSingle();
+        if (depositTransactionError) throw depositTransactionError;
+        if (!depositTransaction || String(depositTransaction.lease_id) !== String(handover.lease_id)) throw fail('The selected deposit transaction does not belong to this handover lease.');
+      }
       const amount = req.body?.proposedDeduction === '' || req.body?.proposedDeduction == null ? null : Number(req.body.proposedDeduction);
       if (amount !== null && (!Number.isFinite(amount) || amount < 0 || amount > 100000000)) throw fail('Proposed deduction must be a non-negative amount.');
       const payload = { property_id: propertyId, handover_id: handover.id, pre_existing_damage: preExisting,
         new_damage: newDamage.map((item) => ({ ...item, classification: 'New damage' })),
         assessment_notes: clean(req.body?.assessmentNotes, 5000), proposed_deduction: amount,
-        settlement_reference: clean(req.body?.settlementReference, 200),
+        settlement_reference: depositTransactionId || '', security_deposit_transaction_id: depositTransactionId || null,
         settlement_status: ['Evidence only','Pending manager review','Accepted','Rejected'].includes(req.body?.settlementStatus) ? req.body.settlementStatus : 'Evidence only',
         updated_by: req.auth.sub, updated_at: new Date().toISOString() };
       const { data, error } = await client.from('property_handover_damage_assessments')
@@ -191,7 +199,7 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
         for (const item of a.pre_existing_damage || []) line('Pre-existing — ' + item.area, item.description);
         for (const item of a.new_damage || []) line('New damage — ' + item.area, item.description);
         line('Assessment notes', a.assessment_notes); line('Proposed deduction (review only)', a.proposed_deduction);
-        line('Deposit settlement reference', a.settlement_reference); line('Settlement evidence status', a.settlement_status);
+        line('Linked deposit transaction', a.security_deposit_transaction_id || a.settlement_reference); line('Settlement evidence status', a.settlement_status);
         pdf.font('Helvetica-Oblique').fontSize(8).text('This is supporting evidence only. No deposit or financial ledger entry is changed by this report.');
       }
       const addEvidence = async (rows, heading) => {
