@@ -208,6 +208,7 @@ documentArchiveRouter.post('/ai-analyze', async (req, res) => {
       body: JSON.stringify({
         model: process.env.OPENAI_DOCUMENT_MODEL || 'gpt-4.1-mini',
         store: false,
+        max_output_tokens: 3000,
         input: [{ role: 'user', content: inputContent }],
         text: { format: { type: 'json_object' } },
       }),
