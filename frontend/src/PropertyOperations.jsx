@@ -154,7 +154,7 @@ export default function PropertyOperations({ requestJson }) {
     setBusy(true); setError(''); setNotice('');
     try {
       await requestJson(`/api/handovers/${encodeURIComponent(selectedHandover)}/evidence`, { method: 'POST', body: form });
-      setEvidenceFiles([]);
+      setEvidenceFiles([]); setEvidenceCaption('');
       const input = document.getElementById('handover-evidence-file'); if (input) input.value = '';
       setNotice('Evidence uploaded to private handover storage.');
       await loadEvidence(selectedHandover);
