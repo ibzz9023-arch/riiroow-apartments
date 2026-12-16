@@ -75,7 +75,7 @@ export default function HandoverSmartPanel({ requestJson, handovers, selectedHan
 
   const moveOutOptions = handovers.filter((item) => item.handover_type === 'Move-out');
   const moveInPhotos = (comparison?.evidence || []).filter((item) => item.handover_id === comparison?.moveIn?.id && item.mime_type?.startsWith('image/'));
-  const moveOutPhotos = (comparison?.evidence || []).filter((item) => item.handover_id === current.id && item.mime_type?.startsWith('image/'));
+  const moveOutPhotos = (comparison?.evidence || []).filter((item) => item.handover_id === current?.id && item.mime_type?.startsWith('image/'));
   return <section className="panel smart-handover-panel">
     <div className="panel-header"><div><p className="eyebrow">Smart Handover</p><h3>Move-in vs. move-out comparison</h3>
       <p>Compare preserved original evidence with the departure inspection. A comparison is supporting information, not an automatic finding of tenant liability.</p></div></div>
