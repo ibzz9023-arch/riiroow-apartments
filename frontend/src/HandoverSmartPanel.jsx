@@ -88,7 +88,7 @@ export default function HandoverSmartPanel({ requestJson, handovers, selectedHan
           {moveInOptions.map((item) => <option key={item.id} value={item.id}>{item.handover_date} — {item.status}</option>)}
         </select>
       </label>
-      <div><strong>Move-out date</strong><p>{current.handover_date}</p></div>
+      <div><strong>Move-out date</strong><p>{current?.handover_date || '—'}</p></div>
     </div>
     {!current || current.handover_type !== 'Move-out' ? <p className="muted">Choose a move-out handover to compare its photos and record damage.</p> : <>
     {error ? <p className="error-text" role="alert">{error}</p> : null}
