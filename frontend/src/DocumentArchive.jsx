@@ -37,8 +37,6 @@ export default function DocumentArchive({ requestJson, token, role }) {
   const [activity, setActivity] = useState(null);
   const [historyTitle, setHistoryTitle] = useState('');
   const [historyDocumentId, setHistoryDocumentId] = useState('');
-  const [aiAnalysis, setAiAnalysis] = useState(null);
-  const [aiBusy, setAiBusy] = useState('');
   const requestJsonRef = useRef(requestJson);
   useEffect(() => { requestJsonRef.current = requestJson; }, [requestJson]);
 
@@ -245,22 +243,6 @@ export default function DocumentArchive({ requestJson, token, role }) {
     }
   };
 
-  const analyzeDocument = async (document, source) => {
-    const key = source + ':' + document.id;
-    setAiBusy(key); setAiAnalysis(null); setError(''); setNotice('');
-    try {
-      const result = await requestJson('/api/document-archive/ai-analyze', {
-        method: 'POST',
-        body: { source, id: document.id, ...(source === 'archive' ? { version: document.version } : {}) },
-      });
-      setAiAnalysis(result);
-    } catch (analysisError) {
-      setError(analysisError.message || 'Unable to analyze this document.');
-    } finally {
-      setAiBusy('');
-    }
-  };
-
   const changeArchiveState = async (document) => {
     const action = document.archived ? 'restore' : 'archive';
     if (!window.confirm(document.archived
@@ -383,7 +365,6 @@ export default function DocumentArchive({ requestJson, token, role }) {
                 <div className="document-archive-item-actions">
                   <button type="button" className="small-btn" onClick={() => download(document)}>{document.tags?.includes('generated-template') ? 'Download to edit' : 'Download'}</button>
                   <button type="button" className="small-btn" onClick={() => openHistory(document)}>History</button>
-                  {!(role === 'manager' && ['Invoice', 'Receipt', 'Financial Record', 'Security Deposit'].includes(document.category)) ? <button type="button" className="small-btn" onClick={() => analyzeDocument(document, 'archive')} disabled={Boolean(aiBusy)}>{aiBusy === 'archive:' + document.id ? 'Analyzing…' : 'AI analysis'}</button> : null}
                   {!document.archived ? <button type="button" className="small-btn" onClick={() => startNewVersion(document)}>New version</button> : null}
                   {!document.archived && document.tags?.includes('generated-template') && document.category === 'Lease' && document.relatedUnitNumber && document.relatedTenantName ? (
                     <button type="button" className="small-btn" onClick={() => startFinalReplacement(document)}>Upload final signed lease</button>
@@ -495,7 +476,6 @@ export default function DocumentArchive({ requestJson, token, role }) {
                   </div>
                   <div className="document-archive-item-actions">
                     <button type="button" className="small-btn" onClick={() => downloadLeaseDocument(item)}>Download</button>
-                    <button type="button" className="small-btn" onClick={() => analyzeDocument(item, 'lease')} disabled={Boolean(aiBusy)}>{aiBusy === 'lease:' + item.id ? 'Analyzing…' : 'AI analysis'}</button>
                     {['admin', 'manager'].includes(role) && !(role === 'manager' && item.documentType === 'signed_lease') ? (
                       <button type="button" className="small-btn danger" onClick={() => permanentlyDeleteLeaseDocument(item)} disabled={busy}>Delete</button>
                     ) : null}
@@ -505,26 +485,6 @@ export default function DocumentArchive({ requestJson, token, role }) {
           </div>
         ) : <p className="document-archive-empty">No lease documents have been uploaded yet.</p>}
       </section>
-
-      {aiAnalysis ? (
-        <section className="panel document-archive-ai-result" aria-live="polite">
-          <div className="panel-header">
-            <div><p className="eyebrow">OpenAI · Private document review</p><h3>{aiAnalysis.document?.title || 'Document analysis'}</h3><p>Processed {formatDate(aiAnalysis.processedAt)} · Confidence: {aiAnalysis.analysis?.confidence || 'Not stated'}</p></div>
-            <button type="button" className="secondary-btn" onClick={() => setAiAnalysis(null)}>Close</button>
-          </div>
-          <p className="document-archive-ai-summary">{aiAnalysis.analysis?.summary || 'No summary was returned.'}</p>
-          <div className="document-archive-ai-grid">
-            {['documentType', 'parties', 'unit', 'dates', 'amounts', 'keyTerms', 'obligations', 'potentialIssues', 'missingInformation'].map((field) => {
-              const value = aiAnalysis.analysis?.[field];
-              if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) return null;
-              const label = field.replace(/[A-Z]/g, (letter) => ' ' + letter).replace(/^./, (letter) => letter.toUpperCase());
-              return <div className="document-archive-ai-field" key={field}><h4>{label}</h4>{Array.isArray(value) ? <ul>{value.map((item, index) => <li key={index}>{typeof item === 'string' ? item : JSON.stringify(item)}</li>)}</ul> : <p>{typeof value === 'string' ? value : JSON.stringify(value)}</p>}</div>;
-            })}
-          </div>
-          {aiAnalysis.analysis?.disclaimer ? <p className="document-archive-ai-disclaimer">{aiAnalysis.analysis.disclaimer}</p> : null}
-          <p className="document-archive-ai-disclaimer">AI output may contain errors. Verify all names, dates, amounts, and legal terms against the original document. Analysis is temporary and is not saved to Riiroow records.</p>
-        </section>
-      ) : null}
 
       {history !== null ? (
         <section className="panel document-archive-history">
