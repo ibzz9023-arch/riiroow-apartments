@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS public.property_handover_damage_assessments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   property_id uuid NOT NULL REFERENCES public.properties(id) ON DELETE RESTRICT,
   handover_id uuid NOT NULL UNIQUE REFERENCES public.property_handovers(id) ON DELETE RESTRICT,
+  security_deposit_transaction_id uuid REFERENCES public.security_deposit_transactions(id) ON DELETE SET NULL,
   pre_existing_damage jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(pre_existing_damage) = 'array'),
   new_damage jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(new_damage) = 'array'),
   assessment_notes text NOT NULL DEFAULT '' CHECK (char_length(assessment_notes) <= 5000),
