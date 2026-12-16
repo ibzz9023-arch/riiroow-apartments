@@ -142,9 +142,13 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       if (error) throw error;
       if (!current) return res.status(404).json({ error: 'Handover not found.' });
       let moveIn = null;
-      if (current.handover_type === 'Move-out' && current.move_in_handover_id) {
-        const result = await client.from('property_handovers').select('*').eq('id', current.move_in_handover_id)
-          .eq('property_id', propertyId).eq('lease_id', current.lease_id).maybeSingle();
+      if (current.handover_type === 'Move-out') {
+        const result = current.move_in_handover_id
+          ? await client.from('property_handovers').select('*').eq('id', current.move_in_handover_id)
+            .eq('property_id', propertyId).eq('lease_id', current.lease_id).eq('handover_type', 'Move-in').maybeSingle()
+          : await client.from('property_handovers').select('*').eq('property_id', propertyId)
+            .eq('lease_id', current.lease_id).eq('handover_type', 'Move-in')
+            .order('handover_date', { ascending: true }).limit(1).maybeSingle();
         if (result.error) throw result.error;
         moveIn = result.data;
       }
