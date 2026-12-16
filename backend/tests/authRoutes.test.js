@@ -33,6 +33,7 @@ const dataService = Object.fromEntries([
   'updateTenantPhotoStoragePath',
   'getUnits',
   'getUsers',
+  'updateUserPassword',
   'loginUser',
   'updateEntity',
   'updateLease',
