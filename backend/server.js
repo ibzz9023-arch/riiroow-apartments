@@ -26,6 +26,7 @@ import { documentArchiveRouter } from './src/documentArchiveRoutes.js';
 import { propertyRecordDocumentsRouter } from './src/propertyRecordDocuments.js';
 import { propertyPassportRouter } from './src/propertyPassportRoutes.js';
 import { handoverRouter, tenantHistoryRouter } from './src/handoverRoutes.js';
+import { createSmartHandoverRouter } from './src/smartHandoverRoutes.js';
 import { leaseSigningRouter, tenantLeaseSigningRouter } from './src/leaseSigningRoutes.js';
 import { editLeasePdf, createCorrectedLeaseDraftDocx } from './src/leaseDocumentEditor.js';
 import {
@@ -115,6 +116,7 @@ app.use('/api/document-archive/generated-records', propertyRecordDocumentsRouter
 app.use('/api/document-archive', documentArchiveRouter);
 app.use('/api/property-passport', propertyPassportRouter);
 app.use('/api/handovers', handoverRouter);
+app.use('/api/handovers', createSmartHandoverRouter());
 app.use('/api/tenant-history', tenantHistoryRouter);
 app.use('/api/former-tenant', formerTenantPortalRouter);
 
