@@ -73,13 +73,14 @@ export default function HandoverSmartPanel({ requestJson, handovers, selectedHan
     finally { setBusy(false); }
   };
 
-  if (!current || current.handover_type !== 'Move-out') return null;
+  const moveOutOptions = handovers.filter((item) => item.handover_type === 'Move-out');
   const moveInPhotos = (comparison?.evidence || []).filter((item) => item.handover_id === comparison?.moveIn?.id && item.mime_type?.startsWith('image/'));
   const moveOutPhotos = (comparison?.evidence || []).filter((item) => item.handover_id === current.id && item.mime_type?.startsWith('image/'));
   return <section className="panel smart-handover-panel">
     <div className="panel-header"><div><p className="eyebrow">Smart Handover</p><h3>Move-in vs. move-out comparison</h3>
       <p>Compare preserved original evidence with the departure inspection. A comparison is supporting information, not an automatic finding of tenant liability.</p></div></div>
     <div className="form-grid">
+      <label>Move-out handover<select value={selectedHandover || ''} onChange={(e) => onSelectedHandoverChange(e.target.value)}><option value="">Choose move-out record</option>{moveOutOptions.map((item) => <option key={item.id} value={item.id}>Unit {item.unit_number || item.unit_id} — {item.handover_date}</option>)}</select></label>
       <label>Original move-in inspection
         <select value={comparison?.moveIn?.id || ''} disabled={busy || !moveInOptions.length}
           onChange={linkMoveIn}>
@@ -89,6 +90,7 @@ export default function HandoverSmartPanel({ requestJson, handovers, selectedHan
       </label>
       <div><strong>Move-out date</strong><p>{current.handover_date}</p></div>
     </div>
+    {!current || current.handover_type !== 'Move-out' ? <p className="muted">Choose a move-out handover to compare its photos and record damage.</p> : <>
     {error ? <p className="error-text" role="alert">{error}</p> : null}
     {notice ? <p className="success-text" role="status">{notice}</p> : null}
     <div className="smart-handover-photo-grid">
@@ -113,5 +115,6 @@ export default function HandoverSmartPanel({ requestJson, handovers, selectedHan
       <button type="button" className="primary-btn" disabled={busy} onClick={() => void saveAssessment()}>Save damage assessment</button>
       <button type="button" className="secondary-btn" disabled={busy} onClick={() => void generateReport()}>Generate photo evidence PDF</button>
     </div>
+    </>}
   </section>;
 }
