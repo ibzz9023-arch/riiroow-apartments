@@ -52,10 +52,13 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
         .eq('property_id', propertyId).in('handover_id', ids).order('created_at');
       if (evidenceResult.error) throw evidenceResult.error;
       const evidence = await signedRows(client, evidenceResult.data || []);
-      const assessmentResult = await client.from('property_handover_damage_assessments').select('*')
-        .eq('property_id', propertyId).eq('handover_id', current.id).maybeSingle();
+      const [assessmentResult, depositResult] = await Promise.all([
+        client.from('property_handover_damage_assessments').select('*').eq('property_id', propertyId).eq('handover_id', current.id).maybeSingle(),
+        client.from('security_deposit_transactions').select('id,transaction_type,amount,transaction_date,notes').eq('lease_id', current.lease_id).order('transaction_date', { ascending: false }),
+      ]);
       if (assessmentResult.error) throw assessmentResult.error;
-      return res.json({ current, moveIn, evidence, assessment: assessmentResult.data || null });
+      if (depositResult.error) throw depositResult.error;
+      return res.json({ current, moveIn, evidence, assessment: assessmentResult.data || null, depositTransactions: depositResult.data || [] });
     } catch (error) {
       console.error('Smart handover comparison failed:', error?.message || error);
       return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to compare handover records.' });
@@ -163,7 +166,17 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       line('Tenant', tenant?.name || 'Unavailable'); line('Unit', unit?.unit_number || 'Unavailable');
       line('Lease reference', current.lease_id); line('Inspection', current.handover_type + ' — ' + current.handover_date);
       line('Status', current.status); line('Manager signature', current.manager_signed_at ? (current.manager_signer_name || 'Recorded') + ' — ' + current.manager_signed_at : 'Not signed');
-      line('Tenant signature', current.tenant_signed_at ? (current.tenant_signer_name || 'Recorded') + ' — ' + current.tenant_signed_at : 'Not signed');
+      line('Tenant signature', current.tenant_signed_at ? 'Recorded — ' + current.tenant_signed_at : 'Not signed');
+      if (current.manager_signature_path || current.tenant_signature_path) {
+        pdf.addPage(); pdf.font('Helvetica-Bold').fontSize(12).text('Digital signatures');
+        for (const signer of [{ label: 'Tenant signature', path: current.tenant_signature_path, date: current.tenant_signed_at }, { label: 'Manager signature', path: current.manager_signature_path, date: current.manager_signed_at }]) {
+          if (!signer.path) continue;
+          pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(9).text(signer.label + (signer.date ? ' — ' + signer.date : ''));
+          const { data: signatureFile, error: signatureError } = await client.storage.from(BUCKET).download(signer.path);
+          if (signatureError) { pdf.font('Helvetica').text('Signature file unavailable; signature timestamp remains recorded.'); continue; }
+          try { pdf.image(Buffer.from(await signatureFile.arrayBuffer()), { fit: [220, 80] }); } catch { pdf.font('Helvetica').text('Signature image could not be embedded; signature timestamp remains recorded.'); }
+        }
+      }
       pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(11).text('Utility readings');
       line('Water', current.meter_readings?.water); line('Electricity', current.meter_readings?.electricity);
       pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(11).text('Room condition checklist');
