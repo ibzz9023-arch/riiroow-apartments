@@ -108,7 +108,7 @@ export default function HandoverSmartPanel({ requestJson, handovers, selectedHan
       <label className="full-span">Assessment notes<textarea rows="2" value={assessmentNotes} onChange={(e) => setAssessmentNotes(e.target.value)}/></label>
       <label>Proposed deposit deduction (USD, review only)<input type="number" min="0" step="0.01" value={proposedDeduction} onChange={(e) => setProposedDeduction(e.target.value)}/></label>
       <label>Settlement evidence status<select value={settlementStatus} onChange={(e) => setSettlementStatus(e.target.value)}><option>Evidence only</option><option>Pending manager review</option><option>Accepted</option><option>Rejected</option></select></label>
-      <label className="full-span">Existing deposit settlement reference<input maxLength="200" value={settlementReference} onChange={(e) => setSettlementReference(e.target.value)} placeholder="Optional reference to the existing security deposit settlement"/></label>
+      <label className="full-span">Link to an existing security-deposit transaction<select value={settlementReference} onChange={(e) => setSettlementReference(e.target.value)}><option value="">No transaction linked — evidence only</option>{(comparison?.depositTransactions || []).map((item) => <option key={item.id} value={item.id}>{item.transaction_type} · ${Number(item.amount).toFixed(2)} · {item.transaction_date} · {item.id.slice(0, 8)}</option>)}</select></label>
     </div>
     <p className="muted">Any proposed amount is evidence for manual review only. Saving this assessment never deducts money or updates the financial ledger.</p>
     <div className="form-actions">
