@@ -124,6 +124,8 @@ documentArchiveRouter.post('/ai-analyze', async (req, res) => {
     let category;
     if (source === 'archive') {
       const versions = await getGroupRows(propertyId, documentId);
+      if (!versions.length) return res.status(404).json({ error: 'Document not found.' });
+      if (versions[0].archived_at) return res.status(409).json({ error: 'Restore this archived document before using AI analysis.' });
       fileRow = versions.find((row) => !requestedVersion || Number(row.version_number) === requestedVersion);
       if (!fileRow) return res.status(404).json({ error: 'Document version not found.' });
       documentTitle = fileRow.title;
@@ -164,6 +166,15 @@ documentArchiveRouter.post('/ai-analyze', async (req, res) => {
     const buffer = Buffer.from(await storedFile.arrayBuffer());
     if (!buffer.length || buffer.length > DOCUMENT_ARCHIVE_MAX_SIZE) {
       return res.status(413).json({ error: 'The stored document is empty or exceeds the 10 MB AI analysis limit.' });
+    }
+
+    const detected = detectArchiveFileFormat(buffer);
+    if (
+      !detected ||
+      detected.mimeType !== mimeType ||
+      !archiveFileExtensionMatches(detected.mimeType, fileRow.original_name)
+    ) {
+      return res.status(415).json({ error: 'The stored file content, MIME type, and filename extension do not match a supported PDF, JPG, or PNG document.' });
     }
 
     const instructions = [
