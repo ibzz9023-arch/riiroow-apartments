@@ -704,6 +704,7 @@ export const createTenantHistoryRouter = ({
 } = {}) => {
   const router = Router();
   const staff = authorize('Admin', 'Manager');
+  const admin = authorize('Admin');
 
   router.get('/', staff, async (_req, res) => {
     try {
