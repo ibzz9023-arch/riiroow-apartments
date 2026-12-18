@@ -12,7 +12,7 @@ const linesToItems = (value, fields) => String(value || '').split('\n').map((lin
   return Object.fromEntries(fields.map((field, index) => [field, parts[index] || '']));
 });
 
-export default function PropertyOperations({ requestJson }) {
+export default function PropertyOperations({ requestJson, role = 'manager' }) {
   const [section, setSection] = useState('handovers');
   const [handovers, setHandovers] = useState([]);
   const [units, setUnits] = useState([]);
@@ -266,6 +266,7 @@ export default function PropertyOperations({ requestJson }) {
   };
 
   const deleteHandover = async (item) => {
+    if (role !== 'admin') { setError('Only Admin can delete handover records.'); return; }
     const hasSignatures = Boolean(item.manager_signed_at || item.tenant_signed_at);
     const confirmation = hasSignatures
       ? 'This handover has a digital signature and is protected from full deletion. Delete only the generated draft/edited PDFs instead?'
@@ -289,6 +290,7 @@ export default function PropertyOperations({ requestJson }) {
   };
 
   const deleteHistory = async (item) => {
+    if (role !== 'admin') { setError('Only Admin can delete tenant history records.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
       await requestJson(`/api/tenant-history/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
@@ -442,7 +444,7 @@ export default function PropertyOperations({ requestJson }) {
         <HandoverSmartPanel requestJson={requestJson} handovers={handovers} selectedHandover={selectedHandover} onSelectedHandoverChange={setSelectedHandover} />
         <section className="panel">
           <div className="panel-header"><div><p className="eyebrow">Saved records</p><h3>Handover history</h3></div></div>
-          {loading ? <p>Loading handovers…</p> : handovers.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Unit</th><th>Tenant</th><th>Type</th><th>Status</th><th>Tenant acknowledgement</th><th>Action</th></tr></thead><tbody>{handovers.map((item) => <tr key={item.id}><td>{dateLabel(item.handover_date)}</td><td>{unitName(item.unit_id)}</td><td>{item.tenant_name}</td><td>{item.handover_type}</td><td>{item.status}</td><td>{item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</td><td>{<div className="action-cell"><button type="button" className="small-btn" disabled={busy} onClick={() => beginEditHandover(item)}>Edit</button>{item.status === 'Draft' ? <button type="button" className="small-btn" disabled={busy} onClick={() => setSelectedHandover(item.id)}>Review / sign</button> : null}<button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHandover(item)}>Delete</button></div>}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No handovers recorded</strong><p>Create a move-in or move-out handover when an apartment changes occupancy.</p></div>}
+          {loading ? <p>Loading handovers…</p> : handovers.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Unit</th><th>Tenant</th><th>Type</th><th>Status</th><th>Tenant acknowledgement</th><th>Action</th></tr></thead><tbody>{handovers.map((item) => <tr key={item.id}><td>{dateLabel(item.handover_date)}</td><td>{unitName(item.unit_id)}</td><td>{item.tenant_name}</td><td>{item.handover_type}</td><td>{item.status}</td><td>{item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</td><td>{<div className="action-cell"><button type="button" className="small-btn" disabled={busy} onClick={() => beginEditHandover(item)}>Edit</button>{item.status === 'Draft' ? <button type="button" className="small-btn" disabled={busy} onClick={() => setSelectedHandover(item.id)}>Review / sign</button> : null}{role === 'admin' ? <button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHandover(item)}>Delete</button> : null}</div>}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No handovers recorded</strong><p>Create a move-in or move-out handover when an apartment changes occupancy.</p></div>}
         </section>
       </> : <>
         <section className="panel">
@@ -475,7 +477,7 @@ export default function PropertyOperations({ requestJson }) {
 
         <section className="panel">
           <div className="panel-header"><div><p className="eyebrow">Tenant record</p><h3>Documented history entries</h3></div></div>
-          {history.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Tenant</th><th>Type</th><th>Summary</th><th>Resolution</th><th>Actions</th></tr></thead><tbody>{history.map((item) => <tr key={item.id}><td>{dateLabel(item.event_date)}</td><td>{item.tenant_name}</td><td>{item.entry_type}</td><td><strong>{item.summary}</strong><br /><span className="muted">{item.details}</span></td><td><select aria-label={`Resolution for ${item.summary}`} value={item.resolution_status} disabled={busy} onChange={(event) => void updateHistoryResolution(item, event.target.value)}><option>Open</option><option>Resolved</option><option>Not Applicable</option></select><br /><span className="muted">{item.resolution_notes}</span></td><td className="action-cell"><button type="button" className="small-btn" disabled={busy} onClick={() => beginEditHistory(item)}>Edit</button><button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHistory(item)}>Delete</button></td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No documented tenant history</strong><p>Entries appear here when a factual event is recorded.</p></div>}
+          {history.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Tenant</th><th>Type</th><th>Summary</th><th>Resolution</th><th>Actions</th></tr></thead><tbody>{history.map((item) => <tr key={item.id}><td>{dateLabel(item.event_date)}</td><td>{item.tenant_name}</td><td>{item.entry_type}</td><td><strong>{item.summary}</strong><br /><span className="muted">{item.details}</span></td><td><select aria-label={`Resolution for ${item.summary}`} value={item.resolution_status} disabled={busy} onChange={(event) => void updateHistoryResolution(item, event.target.value)}><option>Open</option><option>Resolved</option><option>Not Applicable</option></select><br /><span className="muted">{item.resolution_notes}</span></td><td className="action-cell"><button type="button" className="small-btn" disabled={busy} onClick={() => beginEditHistory(item)}>Edit</button>{role === 'admin' ? <button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHistory(item)}>Delete</button> : null}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No documented tenant history</strong><p>Entries appear here when a factual event is recorded.</p></div>}
         </section>
       </>}
     </div>
