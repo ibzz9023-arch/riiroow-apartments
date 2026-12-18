@@ -5678,7 +5678,7 @@ const handleLogin = async (event) => {
             ) : null}
 
             {activeTab === 'propertyOperations' && ['admin', 'manager'].includes(role) ? (
-              <PropertyOperations requestJson={requestJson} />
+              <PropertyOperations requestJson={requestJson} role={role} />
             ) : null}
 
             {activeTab === 'formerTenantRequests' && ['admin', 'manager'].includes(role) ? (
