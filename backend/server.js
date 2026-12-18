@@ -1545,7 +1545,7 @@ app.patch('/api/payments/:id', requireRoles('Admin', 'Manager'), async (req, res
   }
 });
 
-app.delete('/api/payments/:id', requireRoles('Admin', 'Manager'), async (req, res) => {
+app.delete('/api/payments/:id', requireRoles('Admin'), async (req, res) => {
   try {
     await deleteEntity('payments', req.params.id);
     res.json({ success: true });

@@ -4546,7 +4546,7 @@ const handleLogin = async (event) => {
                               <td><span className={`tag ${getStatusClass(unit.status)}`}>{unit.status}</span></td>
                               <td className="action-cell">
                                 <button className="small-btn" onClick={() => beginEditUnit(unit)}>Edit</button>
-                                <button className="small-btn danger" onClick={() => deleteUnit(unit.id)}>Delete</button>
+                                {role === 'admin' ? <button className="small-btn danger" onClick={() => deleteUnit(unit.id)}>Delete</button> : null}
                               </td>
                             </tr>
                           ))}
@@ -5052,6 +5052,11 @@ const handleLogin = async (event) => {
                                         onClick={() => handleGenerateTenantPin(lease)}
                                       >
                                         Generate / Reset Tenant PIN
+                                      </button>
+                                    ) : null}
+                                    {role === 'admin' && String(lease.status).toLowerCase() !== 'terminated' ? (
+                                      <button className="small-btn danger" type="button" onClick={() => handleTerminateLease(lease)}>
+                                        Delete / Terminate
                                       </button>
                                     ) : null}
                                     <button
@@ -5642,7 +5647,7 @@ const handleLogin = async (event) => {
                                   shareViaWhatsApp(`Hello ${tenant?.name || 'Tenant'}, this is Riiroow Apartments regarding Unit ${payment.unitNumber}.\nAmount due: ${formatCurrency(payment.amount)}\nAmount paid: ${formatCurrency(payment.paidAmount)}\nRemaining balance: ${formatCurrency(payment.remainingAmount)}\nDue date: ${payment.dueDate || '—'}\nStatus: ${payment.status}.`, tenant?.phone);
                                 }}>WhatsApp</button>
                                 <button className="small-btn" onClick={() => beginEditPayment(payment)}>Edit</button>
-                                <button className="small-btn danger" onClick={() => deletePayment(payment.id)}>Delete</button>
+                                {role === 'admin' ? <button className="small-btn danger" onClick={() => deletePayment(payment.id)}>Delete</button> : null}
                               </td>
                             </tr>
                           ))}
@@ -5673,7 +5678,7 @@ const handleLogin = async (event) => {
             ) : null}
 
             {activeTab === 'propertyOperations' && ['admin', 'manager'].includes(role) ? (
-              <PropertyOperations requestJson={requestJson} />
+              <PropertyOperations requestJson={requestJson} role={role} />
             ) : null}
 
             {activeTab === 'formerTenantRequests' && ['admin', 'manager'].includes(role) ? (

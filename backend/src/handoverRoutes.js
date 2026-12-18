@@ -88,6 +88,7 @@ export const createHandoverRouter = ({
 } = {}) => {
   const router = Router();
   const staff = authorize('Admin', 'Manager');
+  const admin = authorize('Admin');
 
   router.get('/', staff, async (_req, res) => {
     try {
@@ -252,7 +253,7 @@ export const createHandoverRouter = ({
   });
 
 
-  router.delete('/:handoverId', staff, async (req, res) => {
+  router.delete('/:handoverId', admin, async (req, res) => {
     try {
       if (!UUID.test(String(req.params.handoverId || ''))) throw fail('Invalid handover reference.');
       const propertyId = await propertyIdFor(client);      const { data: handover, error: handoverError } = await client.from('property_handovers')
@@ -703,6 +704,7 @@ export const createTenantHistoryRouter = ({
 } = {}) => {
   const router = Router();
   const staff = authorize('Admin', 'Manager');
+  const admin = authorize('Admin');
 
   router.get('/', staff, async (_req, res) => {
     try {
@@ -844,7 +846,7 @@ export const createTenantHistoryRouter = ({
   });
 
 
-  router.delete('/:entryId', staff, async (req, res) => {
+  router.delete('/:entryId', admin, async (req, res) => {
     try {
       if (!UUID.test(String(req.params.entryId || ''))) throw fail('Invalid tenant history reference.');
       const propertyId = await propertyIdFor(client);
