@@ -2391,6 +2391,33 @@ const handleLogin = async (event) => {
     }
   };
 
+  const handleDeleteLease = async (lease) => {
+    if (String(user?.role || '').toLowerCase() !== 'admin') {
+      setError('Only Admin can permanently delete lease records.');
+      return;
+    }
+    if (String(lease?.status || '').toLowerCase() !== 'terminated') {
+      setError('Terminate the lease before deleting its record.');
+      return;
+    }
+    const confirmed = window.confirm(
+      `Permanently delete the terminated lease for Unit ${lease.unitNumber}? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setError('');
+    setInfoMessage('');
+    try {
+      await requestJson(`/api/leases/${encodeURIComponent(lease.id)}/permanent`, {
+        method: 'DELETE',
+      });
+      setInfoMessage('Terminated lease record deleted successfully.');
+      await fetchDashboard();
+    } catch (deleteError) {
+      setError(deleteError.message || 'Unable to delete the lease record.');
+    }
+  };
+
   const printPaymentReceipt = (payment) => {
     const tenant = tenants.find(
       (item) => String(item.id) === String(payment.tenantId)
@@ -5054,11 +5081,6 @@ const handleLogin = async (event) => {
                                         Generate / Reset Tenant PIN
                                       </button>
                                     ) : null}
-                                    {role === 'admin' && String(lease.status).toLowerCase() !== 'terminated' ? (
-                                      <button className="small-btn danger" type="button" onClick={() => handleTerminateLease(lease)}>
-                                        Delete / Terminate
-                                      </button>
-                                    ) : null}
                                     <button
                                       className="small-btn"
                                       type="button"
@@ -5099,6 +5121,15 @@ const handleLogin = async (event) => {
                                         onClick={() => handleTerminateLease(lease)}
                                       >
                                         {role === 'manager' ? 'Request termination' : 'Terminate'}
+                                      </button>
+                                    ) : null}
+                                    {role === 'admin' && String(lease.status).toLowerCase() === 'terminated' ? (
+                                      <button
+                                        className="small-btn danger"
+                                        type="button"
+                                        onClick={() => handleDeleteLease(lease)}
+                                      >
+                                        Delete
                                       </button>
                                     ) : null}
                                   </div>
