@@ -46,6 +46,7 @@ import {
   createPayment,
   createTenant,
   deleteEntity,
+  deleteTerminatedLease,
   getDashboard,
   getLeases,
   getMaintenance,
@@ -1492,6 +1493,17 @@ app.delete('/api/leases/:id', requireRoles('Admin'), async (req, res) => {
   } catch (error) {
     console.error('Terminate lease error:', error);
     res.status(500).json({ error: error.message || 'Unable to terminate lease.' });
+  }
+});
+
+app.delete('/api/leases/:id/permanent', requireRoles('Admin'), async (req, res) => {
+  try {
+    await deleteTerminatedLease(req.params.id);
+    res.json({ success: true });
+  } catch (error) {
+    const status = error?.code === 'LEASE_NOT_TERMINATED' ? 409 : error?.message === 'Lease record not found.' ? 404 : 500;
+    console.error('Delete terminated lease error:', error?.message || error);
+    res.status(status).json({ error: error.message || 'Unable to delete the terminated lease record.' });
   }
 });
 
