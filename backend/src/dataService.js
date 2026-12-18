@@ -633,6 +633,42 @@ export const terminateLease = async (id, note = '') => {
   return toLegacyLease(leases[index]);
 };
 
+export const deleteTerminatedLease = async (id) => {
+  if (supabase) {
+    const { data: current, error: readError } = await supabase
+      .from('leases')
+      .select('id, status')
+      .eq('id', id)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (!current) throw new Error('Lease record not found.');
+    if (String(current.status || '').toLowerCase() !== 'terminated') {
+      throw Object.assign(new Error('Only terminated leases can be permanently deleted.'), { code: 'LEASE_NOT_TERMINATED' });
+    }
+
+    const { data, error } = await supabase
+      .from('leases')
+      .delete()
+      .eq('id', id)
+      .select('id')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Lease record was not deleted.');
+    return true;
+  }
+
+  const state = loadData();
+  const leases = state.leases || [];
+  const index = leases.findIndex((entry) => String(entry.id) === String(id));
+  if (index === -1) throw new Error('Lease record not found.');
+  if (String(leases[index].status || '').toLowerCase() !== 'terminated') {
+    throw Object.assign(new Error('Only terminated leases can be permanently deleted.'), { code: 'LEASE_NOT_TERMINATED' });
+  }
+  state.leases = leases.filter((entry) => String(entry.id) !== String(id));
+  saveData(state);
+  return true;
+};
+
 const applyLeaseRuntimeStatus = (lease) => {
   const normalizedStatus = String(lease.status || '').trim().toLowerCase();
 
