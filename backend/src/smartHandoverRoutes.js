@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import PDFDocument from 'pdfkit';
+import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
 import { requireRoles } from './authSession.js';
 import { supabaseServiceRole } from './supabaseClient.js';
 
@@ -169,6 +170,7 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       const chunks = [];
       const pdf = new PDFDocument({ size: 'A4', margins: { top: 42, bottom: 42, left: 48, right: 48 },
         info: { Title: 'Riiroow Smart Handover Evidence Report', Author: 'Riiroow Apartments Management' } });
+      drawRiiroowStampBehindText(pdf);
       pdf.on('data', chunk => chunks.push(chunk));
       const finished = new Promise((resolve, reject) => { pdf.on('end', () => resolve(Buffer.concat(chunks))); pdf.on('error', reject); });
       const line = (label, value) => { pdf.font('Helvetica-Bold').fontSize(9).text(label + ': ', { continued: true }); pdf.font('Helvetica').text(value == null || value === '' ? 'Not recorded' : String(value)); };
