@@ -23,6 +23,7 @@ const dataService = Object.fromEntries([
   'createPayment',
   'createTenant',
   'deleteEntity',
+  'deleteTerminatedLease',
   'getDashboard',
   'getLeases',
   'getMaintenance',
