@@ -37,6 +37,7 @@ BEGIN
     WHERE handover_id IN (SELECT id FROM public.property_handovers WHERE lease_id = p_lease_id);
   DELETE FROM public.property_handover_damage_assessments
     WHERE handover_id IN (SELECT id FROM public.property_handovers WHERE lease_id = p_lease_id);
+  UPDATE public.property_handovers SET move_in_handover_id = NULL WHERE move_in_handover_id IN (SELECT id FROM public.property_handovers WHERE lease_id = p_lease_id);
   DELETE FROM public.property_handovers WHERE lease_id = p_lease_id;
 
   DELETE FROM public.tenant_history_correction_requests WHERE lease_id = p_lease_id;
@@ -47,6 +48,14 @@ BEGIN
   DELETE FROM public.lease_document_access WHERE lease_id = p_lease_id;
   DELETE FROM public.lease_documents WHERE lease_id = p_lease_id;
 
+  DELETE FROM public.rent_receipt_allocations
+    WHERE receipt_id IN (SELECT id FROM public.rent_receipts WHERE lease_id = p_lease_id)
+       OR payment_id IN (SELECT id FROM public.payments WHERE lease_id = p_lease_id);
+  DELETE FROM public.tenant_credit_transactions
+    WHERE source_receipt_id IN (SELECT id FROM public.rent_receipts WHERE lease_id = p_lease_id)
+       OR payment_id IN (SELECT id FROM public.payments WHERE lease_id = p_lease_id)
+       OR account_id IN (SELECT id FROM public.tenant_credit_accounts WHERE tenant_id = v_tenant_id);
+  DELETE FROM public.rent_legacy_balances WHERE payment_id IN (SELECT id FROM public.payments WHERE lease_id = p_lease_id);
   DELETE FROM public.payments WHERE lease_id = p_lease_id;
   DELETE FROM public.rent_receipts WHERE lease_id = p_lease_id;
   DELETE FROM public.security_deposit_transactions WHERE lease_id = p_lease_id;
@@ -98,9 +107,17 @@ BEGIN
   DELETE FROM public.property_handover_damage_assessments
     WHERE handover_id IN (SELECT id FROM public.property_handovers WHERE tenant_id = p_tenant_id);
   DELETE FROM public.property_handovers WHERE tenant_id = p_tenant_id;
+  DELETE FROM public.rent_receipt_allocations
+    WHERE receipt_id IN (SELECT id FROM public.rent_receipts WHERE tenant_id = p_tenant_id)
+       OR payment_id IN (SELECT id FROM public.payments WHERE tenant_id = p_tenant_id);
+  DELETE FROM public.tenant_credit_transactions
+    WHERE source_receipt_id IN (SELECT id FROM public.rent_receipts WHERE tenant_id = p_tenant_id)
+       OR payment_id IN (SELECT id FROM public.payments WHERE tenant_id = p_tenant_id)
+       OR account_id IN (SELECT id FROM public.tenant_credit_accounts WHERE tenant_id = p_tenant_id);
+  DELETE FROM public.rent_legacy_balances WHERE tenant_id = p_tenant_id;
   DELETE FROM public.payments WHERE tenant_id = p_tenant_id;
   DELETE FROM public.rent_receipts WHERE tenant_id = p_tenant_id;
-  DELETE FROM public.rent_legacy_balances WHERE tenant_id = p_tenant_id;
+  DELETE FROM public.tenant_credit_transactions WHERE account_id IN (SELECT id FROM public.tenant_credit_accounts WHERE tenant_id = p_tenant_id);
   DELETE FROM public.tenant_credit_accounts WHERE tenant_id = p_tenant_id;
   DELETE FROM public.maintenance_requests WHERE tenant_id = p_tenant_id;
   DELETE FROM public.tenants WHERE id = p_tenant_id;
