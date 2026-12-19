@@ -23,18 +23,30 @@ const drawLogoWatermarkOnCurrentPage = (doc) => {
 
 // The property-identification stamp is separate from the faint logo watermark.
 // It is applied in the foreground after all page content has been drawn.
-const PROPERTY_SEAL = readFileSync(new URL('../../frontend/public/riiroow-apartment-stamp.png', import.meta.url));
+const DEFAULT_PROPERTY_SEAL = readFileSync(new URL('../../frontend/public/riiroow-apartment-stamp.png', import.meta.url));
+let propertySealBuffer = DEFAULT_PROPERTY_SEAL;
+let propertySealWidth = 0.75 * 72;
+let propertySealHeight = 0.75 * 72;
+let propertySealMaintainAspectRatio = true;
+
+export const configureRiiroowPropertyStamp = ({ buffer, widthInches, heightInches, maintainAspectRatio = true } = {}) => {
+  if (Buffer.isBuffer(buffer) && buffer.length) propertySealBuffer = buffer;
+  if (Number.isFinite(Number(widthInches))) propertySealWidth = Math.min(3.5, Math.max(0.1, Number(widthInches))) * 72;
+  if (Number.isFinite(Number(heightInches))) propertySealHeight = Math.min(3.5, Math.max(0.1, Number(heightInches))) * 72;
+  propertySealMaintainAspectRatio = Boolean(maintainAspectRatio);
+};
 export const RIIROOW_PROPERTY_SEAL_WIDTH = 0.75 * 72;
 const docsWithPropertySeal = new WeakSet();
 const drawPropertySealOnFirstPage = (doc) => {
   if (docsWithPropertySeal.has(doc)) return;
   docsWithPropertySeal.add(doc);
   const page = doc.page;
-  const width = RIIROOW_PROPERTY_SEAL_WIDTH;
+  const width = propertySealWidth;
+  const height = propertySealHeight;
   const x = page.width - 48 - width;
   const y = 36;
   doc.save();
-  doc.image(PROPERTY_SEAL, x, y, { width });
+  doc.image(propertySealBuffer, x, y, propertySealMaintainAspectRatio ? { fit: [width, height] } : { width, height });
   doc.restore();
 };
 
