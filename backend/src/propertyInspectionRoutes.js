@@ -2,7 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import PDFDocument from 'pdfkit';
-import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
+import { drawRiiroowDocumentBranding } from './riiroowDocumentStamp.js';
 import { readFile } from 'node:fs/promises';
 import { supabaseServiceRole } from './supabaseClient.js';
 import { requireRoles } from './authSession.js';
@@ -124,7 +124,7 @@ router.get('/:id/report.pdf',async(req,res)=>{try{
  for(const e of [ie,ee,te])if(e)throw e;
  const photoBuffers=[];for(const file of evidence||[]){if(String(file.mime_type||'').startsWith('image/')){const downloaded=await supabaseServiceRole.storage.from(BUCKET).download(file.storage_path);if(!downloaded.error)photoBuffers.push({file,buffer:Buffer.from(await downloaded.data.arrayBuffer())});}}
  const doc=new PDFDocument({size:'A4',margin:48,info:{Title:`Property Inspection — Unit ${inspection.unit_number}`,Author:'Riiroow Apartments'}});
- drawRiiroowStampBehindText(doc);
+ drawRiiroowDocumentBranding(doc);
  res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition',`attachment; filename="Riiroow-Inspection-Unit-${inspection.unit_number}-${inspection.inspection_date}.pdf"`);
  const logoPath=new URL('../../frontend/public/riiroow-logo.png',import.meta.url);const logo=await readFile(logoPath);
  doc.pipe(res);doc.image(logo,(595.28-150)/2,30,{fit:[150,65],align:'center',valign:'center'});doc.y=104;doc.fontSize(20).fillColor('#172b4d').text('RIIROOW APARTMENTS',{align:'center'});doc.moveDown(.3);doc.fontSize(16).fillColor('#111827').text('PROPERTY INSPECTION REPORT',{align:'center'});doc.moveDown();
