@@ -1837,6 +1837,9 @@ app.put('/api/manager/document-stamp', requireRoles('Manager'), (req, res, next)
       widthInches: req.body?.widthInches,
       heightInches: req.body?.heightInches,
       maintainAspectRatio: req.body?.maintainAspectRatio,
+      page: req.body?.page,
+      horizontalPosition: req.body?.horizontalPosition,
+      verticalPosition: req.body?.verticalPosition,
     }));
   } catch (error) {
     console.error('Save manager company stamp settings error:', error?.message || error);
