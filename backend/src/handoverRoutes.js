@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import PDFDocument from 'pdfkit';
+import { PDFDocument as EditablePdfDocument } from 'pdf-lib';
 import { drawRiiroowDocumentBranding } from './riiroowDocumentStamp.js';
 import multer from 'multer';
 import crypto from 'node:crypto';
@@ -580,6 +581,71 @@ export const createHandoverRouter = ({
       if (storagePath) await client.storage.from(BUCKET).remove([storagePath]);
       console.error('Edited handover PDF upload failed:', error?.message || error);
       return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to upload the edited PDF.' });
+    }
+  });
+
+
+  // Manually apply the Manager's saved company stamp to a selected handover PDF.
+  // This intentionally does not use or apply the Riiroow property seal.
+  router.post('/:handoverId/documents/:documentId/manager-stamp', staff, async (req, res) => {
+    let storagePath = '';
+    try {
+      if (!UUID.test(String(req.params.handoverId || '')) || !UUID.test(String(req.params.documentId || ''))) throw fail('Invalid handover document reference.');
+      const propertyId = await propertyIdFor(client);
+      const { data: handover, error: handoverError } = await client.from('property_handovers')
+        .select('id, property_id').eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
+      if (handoverError) throw handoverError;
+      if (!handover) return res.status(404).json({ error: 'Handover not found.' });
+      const { data: source, error: sourceError } = await client.from('property_handover_evidence')
+        .select('id, storage_path, original_name, file_size, caption')
+        .eq('id', req.params.documentId).eq('property_id', propertyId).eq('handover_id', handover.id)
+        .like('caption', 'HANDOVER_DOCUMENT:%').maybeSingle();
+      if (sourceError) throw sourceError;
+      if (!source) return res.status(404).json({ error: 'Handover PDF version not found.' });
+      if (source.caption === 'HANDOVER_DOCUMENT:SIGNED') throw fail('Final signed handover PDFs are protected. Stamp an editable version before formal signing.', 409);
+
+      const { data: stampSettings, error: settingsError } = await client.from('document_branding_settings')
+        .select('manager_stamp_path, manager_stamp_width_inches, manager_stamp_height_inches, manager_stamp_maintain_aspect_ratio')
+        .eq('id', 1).maybeSingle();
+      if (settingsError) throw settingsError;
+      if (!stampSettings?.manager_stamp_path) throw fail('Upload and save a Manager company stamp in Document Branding before stamping this PDF.', 409);
+      const { data: sourceFile, error: sourceDownloadError } = await client.storage.from(BUCKET).download(source.storage_path);
+      if (sourceDownloadError) throw sourceDownloadError;
+      const { data: stampFile, error: stampDownloadError } = await client.storage.from('document-branding').download(stampSettings.manager_stamp_path);
+      if (stampDownloadError) throw stampDownloadError;
+      const sourceBytes = Buffer.from(await sourceFile.arrayBuffer());
+      const stampBytes = Buffer.from(await stampFile.arrayBuffer());
+      const pdf = await EditablePdfDocument.load(sourceBytes, { updateMetadata: false });
+      const mime = stampSettings.manager_stamp_path.toLowerCase().endsWith('.jpg') || stampSettings.manager_stamp_path.toLowerCase().endsWith('.jpeg') ? 'jpg' : 'png';
+      const stampImage = mime === 'jpg' ? await pdf.embedJpg(stampBytes) : await pdf.embedPng(stampBytes);
+      const page = pdf.getPages()[pdf.getPageCount() - 1];
+      const pageSize = page.getSize();
+      const width = Math.max(7.2, Math.min(252, Number(stampSettings.manager_stamp_width_inches || 0.75) * 72));
+      const height = Math.max(7.2, Math.min(252, Number(stampSettings.manager_stamp_height_inches || 0.75) * 72));
+      const drawWidth = stampSettings.manager_stamp_maintain_aspect_ratio ? Math.min(width, height * stampImage.width / stampImage.height) : width;
+      const drawHeight = stampSettings.manager_stamp_maintain_aspect_ratio ? Math.min(height, width * stampImage.height / stampImage.width) : height;
+      page.drawImage(stampImage, { x: (pageSize.width - drawWidth) / 2, y: (pageSize.height - drawHeight) / 2, width: drawWidth, height: drawHeight });
+      const stampedBytes = Buffer.from(await pdf.save());
+      const { data: versions, error: versionsError } = await client.from('property_handover_evidence')
+        .select('caption').eq('property_id', propertyId).eq('handover_id', handover.id)
+        .like('caption', 'HANDOVER_DOCUMENT:MANAGER_STAMPED:%');
+      if (versionsError) throw versionsError;
+      const version = (versions || []).reduce((max, row) => Math.max(max, Number(String(row.caption).split(':').pop()) || 0), 0) + 1;
+      storagePath = handover.id + '/' + crypto.randomUUID() + '.pdf';
+      const { error: storageError } = await client.storage.from(BUCKET).upload(storagePath, stampedBytes, { contentType: 'application/pdf', upsert: false });
+      if (storageError) throw storageError;
+      const { data, error } = await client.from('property_handover_evidence').insert([{
+        property_id: propertyId, handover_id: handover.id, storage_path: storagePath,
+        original_name: 'Manager-stamped-' + clean(source.original_name, 220), mime_type: 'application/pdf',
+        file_size: stampedBytes.length, caption: 'HANDOVER_DOCUMENT:MANAGER_STAMPED:' + version, uploaded_by: req.auth.sub,
+      }]).select('id, handover_id, original_name, mime_type, file_size, caption, storage_path, created_at').single();
+      if (error) throw error;
+      const [document] = await signedEvidence(client, [data]);
+      return res.status(201).json({ document, version, stampSource: 'manager_saved_company_stamp' });
+    } catch (error) {
+      if (storagePath) await client.storage.from(BUCKET).remove([storagePath]);
+      console.error('Manager handover stamp failed:', error?.message || error);
+      return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to apply Manager stamp to handover PDF.' });
     }
   });
 
