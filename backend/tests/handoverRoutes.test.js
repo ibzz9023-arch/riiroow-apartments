@@ -141,7 +141,7 @@ test('staff can create a draft handover linked to a matching lease and tenant', 
   });
 });
 
-test('manager cannot sign a handover until its generated draft PDF exists', async (t) => {
+test('digital manager handover signing is disabled; printable handovers remain available', async (t) => {
   const client = createMockClient({
     property_handovers: [{
       id: HANDOVER_ID, property_id: PROPERTY_ID, lease_id: LEASE_ID, tenant_id: TENANT_ID,
@@ -155,13 +155,12 @@ test('manager cannot sign a handover until its generated draft PDF exists', asyn
       body: JSON.stringify({ signerType: 'manager', confirmed: true, signatureDataUrl: 'not-a-signature' }),
     });
     const body = await response.json();
-    assert.equal(response.status, 409);
-    assert.match(body.error, /Generate and review the original handover draft PDF/);
+    assert.equal(response.status, 404);
     assert.equal(client.rows.property_handovers[0].manager_signed_at, null);
   });
 });
 
-test('manager cannot retry signed PDF generation until both handover signatures exist', async (t) => {
+test('digital handover PDF finalization is disabled', async (t) => {
   const client = createMockClient({
     property_handovers: [{
       id: HANDOVER_ID, property_id: PROPERTY_ID, lease_id: LEASE_ID, tenant_id: TENANT_ID,
@@ -175,8 +174,7 @@ test('manager cannot retry signed PDF generation until both handover signatures 
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
     });
     const body = await response.json();
-    assert.equal(response.status, 409);
-    assert.match(body.error, /Both the manager and tenant must sign/);
+    assert.equal(response.status, 404);
     assert.equal(client.rows.property_handover_evidence.length, 0);
   });
 });
