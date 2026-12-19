@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import PDFDocument from 'pdfkit';
-import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
+import { drawRiiroowStampBehindText, drawRiiroowPropertyStampOnFirstPageForeground } from './riiroowDocumentStamp.js';
 import { LEASE_AGREEMENT_CLAUSES, LEASE_RENEWAL_STATEMENT, getLeaseAdditionalNotes, isLeaseRenewal } from '../../shared/leaseAgreementClauses.js';
 
 export const SIGNATURE_PNG_MAX_BYTES = 2 * 1024 * 1024;
@@ -469,6 +469,10 @@ export const createSignedLeasePdf = ({
             lineBreak: false,
           });
     }
+    // Overlay the property-identification stamp on page one after all lease content
+    // has been drawn, so the stamp remains visible without affecting text layout.
+    doc.switchToPage(0);
+    drawRiiroowPropertyStampOnFirstPageForeground(doc);
     doc.end();
   } catch (error) {
     reject(error);
