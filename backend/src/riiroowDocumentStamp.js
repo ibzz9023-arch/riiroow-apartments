@@ -71,8 +71,9 @@ const drawManagerCompanyStampOnLastPage = (doc) => {
   const page = doc.page;
   const width = managerCompanyStampWidth;
   const height = managerCompanyStampHeight;
-  const x = 48;
-  const y = page.height - 36 - height;
+  // Center the manager's company stamp on the final page of each generated PDF.
+  const x = (page.width - width) / 2;
+  const y = (page.height - height) / 2;
   doc.save();
   doc.image(managerCompanyStampBuffer, x, y, managerCompanyStampMaintainAspectRatio ? { fit: [width, height] } : { width, height });
   doc.restore();
@@ -115,4 +116,3 @@ export const drawRiiroowStampBehindText = (doc) => {
 export const drawRiiroowDocumentBranding = (doc) => {
   drawRiiroowStampBehindText(doc);
 };
-
