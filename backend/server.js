@@ -1503,7 +1503,7 @@ app.delete('/api/leases/:id/permanent', requireRoles('Admin'), async (req, res) 
     await deleteTerminatedLease(req.params.id);
     res.json({ success: true });
   } catch (error) {
-    const status = error?.code === 'LEASE_NOT_TERMINATED' ? 409 : error?.message === 'Lease record not found.' ? 404 : 500;
+    const status = ['LEASE_NOT_TERMINATED', 'LEASE_HAS_RETAINED_HISTORY'].includes(error?.code) ? 409 : error?.message === 'Lease record not found.' ? 404 : 500;
     console.error('Delete terminated lease error:', error?.message || error);
     res.status(status).json({ error: error.message || 'Unable to delete the terminated lease record.' });
   }
