@@ -203,6 +203,7 @@ propertyRecordDocumentsRouter.get('/:type/:id.pdf', async (req, res) => {
     }
     doc.moveDown(1);
     doc.font('Helvetica').fontSize(8).fillColor('#6b7280').text('Source: live Riiroow property database. This generated summary reflects the saved table values at the time it was opened. It does not replace the original record, uploaded evidence, or signed agreement.');
+    if (doc.y > 690) doc.addPage();
     doc.moveDown(2);
     doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827').text('MANUAL SIGN-OFF (COMPLETE AFTER PRINTING)');
     doc.moveDown();
