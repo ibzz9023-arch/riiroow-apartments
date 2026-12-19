@@ -21,8 +21,8 @@ const drawLogoWatermarkOnCurrentPage = (doc) => {
   doc.restore();
 };
 
-// The property-identification stamp is a small, separate mark on page one.
-// It is drawn before document content, alongside the background logo watermark.
+// The property-identification stamp is separate from the faint logo watermark.
+// It is applied in the foreground after all page content has been drawn.
 const PROPERTY_SEAL = readFileSync(new URL('../../frontend/public/riiroow-apartment-stamp.png', import.meta.url));
 export const RIIROOW_PROPERTY_SEAL_WIDTH = 0.75 * 72;
 const docsWithPropertySeal = new WeakSet();
@@ -33,7 +33,27 @@ const drawPropertySealOnFirstPage = (doc) => {
   const width = RIIROOW_PROPERTY_SEAL_WIDTH;
   const x = page.width - 48 - width;
   const y = 36;
+  doc.save();
   doc.image(PROPERTY_SEAL, x, y, { width });
+  doc.restore();
+};
+
+// Every PDF using the shared branding entry point gets the same foreground stamp,
+// regardless of which feature generated it. Buffering lets us return to page one
+// immediately before PDFKit finalizes the document.
+const docsWithStampFinalizer = new WeakSet();
+const installPropertyStampFinalizer = (doc) => {
+  if (docsWithStampFinalizer.has(doc)) return;
+  docsWithStampFinalizer.add(doc);
+  const originalEnd = doc.end.bind(doc);
+  doc.end = (...args) => {
+    const range = doc.bufferedPageRange();
+    if (range.count > 0) {
+      doc.switchToPage(range.start);
+      drawPropertySealOnFirstPage(doc);
+    }
+    return originalEnd(...args);
+  };
 };
 
 // Logo watermark on every page; fixed-position drawing does not participate
@@ -50,20 +70,10 @@ export const drawRiiroowWatermarkOnEveryPage = (doc) => {
 // Shared branding entry point for lease and non-lease PDFs.
 export const drawRiiroowStampBehindText = (doc) => {
   drawRiiroowWatermarkOnEveryPage(doc);
-  drawPropertySealOnFirstPage(doc);
+  installPropertyStampFinalizer(doc);
 };
 
 export const drawRiiroowDocumentBranding = (doc) => {
   drawRiiroowStampBehindText(doc);
 };
 
-// Draw the property stamp after page content so lease headers and tables cannot cover it.
-export const drawRiiroowPropertyStampOnFirstPageForeground = (doc) => {
-  const page = doc.page;
-  const size = 1.41 * 72;
-  const x = page.width - 48 - size;
-  const y = 36;
-  doc.save();
-  doc.image(PROPERTY_SEAL, x, y, { width: size });
-  doc.restore();
-};
