@@ -1372,20 +1372,18 @@ export const updateEntity = async (entityName, id, payload) => {
 export const deleteEntity = async (entityName, id) => {
   if (supabase) {
     if (entityName === 'tenants') {
-      const [leasesResult, paymentsResult] = await Promise.all([
-        supabase.from('leases').select('id').eq('tenant_id', id).limit(1),
-        supabase.from('payments').select('id').eq('tenant_id', id).limit(1),
-      ]);
-
-      if (leasesResult.error) throw leasesResult.error;
-      if (paymentsResult.error) throw paymentsResult.error;
-
-      if ((leasesResult.data || []).length || (paymentsResult.data || []).length) {
-        throw Object.assign(
-          new Error('Tenants with historical records cannot be deleted. Terminate the lease instead to preserve records.'),
-          { code: 'TENANT_HAS_HISTORY' },
-        );
+      const { data, error } = await supabase.rpc('admin_delete_tenant_history', {
+        p_tenant_id: id,
+      });
+      if (error) {
+        if (/terminate all tenant leases/i.test(String(error.message || ''))) {
+          throw Object.assign(new Error('Terminate all tenant leases before permanently deleting the tenant.'), { code: 'TENANT_HAS_ACTIVE_LEASE' });
+        }
+        if (/tenant not found/i.test(String(error.message || ''))) throw new Error('Tenant record not found.');
+        throw error;
       }
+      if (!data) throw new Error('Tenant record was not deleted.');
+      return true;
     }
 
     try {
