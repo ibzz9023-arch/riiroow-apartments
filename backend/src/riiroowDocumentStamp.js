@@ -56,3 +56,14 @@ export const drawRiiroowStampBehindText = (doc) => {
 export const drawRiiroowDocumentBranding = (doc) => {
   drawRiiroowStampBehindText(doc);
 };
+
+// Draw the property stamp after page content so lease headers and tables cannot cover it.
+export const drawRiiroowPropertyStampOnFirstPageForeground = (doc) => {
+  const page = doc.page;
+  const size = 1.41 * 72;
+  const x = page.width - 48 - size;
+  const y = 36;
+  doc.save();
+  doc.image(PROPERTY_SEAL, x, y, { width: size });
+  doc.restore();
+};
