@@ -168,7 +168,7 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       if (tenantError) throw tenantError;
       if (unitError) throw unitError;
       const chunks = [];
-      const pdf = new PDFDocument({ size: 'A4', margins: { top: 42, bottom: 42, left: 48, right: 48 },
+      const pdf = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: 42, bottom: 42, left: 48, right: 48 },
         info: { Title: 'Riiroow Smart Handover Evidence Report', Author: 'Riiroow Apartments Management' } });
       drawRiiroowDocumentBranding(pdf);
       pdf.on('data', chunk => chunks.push(chunk));

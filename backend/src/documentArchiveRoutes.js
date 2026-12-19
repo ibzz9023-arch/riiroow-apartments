@@ -665,7 +665,7 @@ documentArchiveRouter.post('/generate', express.json({ limit: '64kb' }), async (
     const title = language === 'so' ? template.titleSo : template.titleEn;
     const bilingualTitle = template.titleEn + ' / ' + template.titleSo;
     const documentNumber = 'RII-DOC-' + new Date().toISOString().slice(0,10).replace(/-/g, '') + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
-    const pdf = new PDFDocument({ size: 'A4', margin: 48, info: {
+    const pdf = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true, info: {
       Title: bilingualTitle, Author: 'Riiroow Apartments',
       Subject: 'Generated document draft - ' + template.id,
     }});
