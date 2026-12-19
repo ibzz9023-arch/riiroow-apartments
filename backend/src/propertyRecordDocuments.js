@@ -168,7 +168,7 @@ propertyRecordDocumentsRouter.get('/:type/:id.pdf', async (req, res) => {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', (download ? 'attachment' : 'inline') + '; filename="' + safeName + '"');
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
-    const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: config.title(row), Author: 'Riiroow Apartments', Subject: 'Generated from saved property table records' } });
+    const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true, info: { Title: config.title(row), Author: 'Riiroow Apartments', Subject: 'Generated from saved property table records' } });
     drawRiiroowDocumentBranding(doc);
     doc.pipe(res);
     doc.fontSize(18).fillColor('#172b4d').text('RIIROOW APARTMENTS', { align: 'center' });
