@@ -28,6 +28,17 @@ let propertySealBuffer = DEFAULT_PROPERTY_SEAL;
 let propertySealWidth = 0.75 * 72;
 let propertySealHeight = 0.75 * 72;
 let propertySealMaintainAspectRatio = true;
+let managerCompanyStampBuffer = null;
+let managerCompanyStampWidth = 0.75 * 72;
+let managerCompanyStampHeight = 0.75 * 72;
+let managerCompanyStampMaintainAspectRatio = true;
+
+export const configureManagerCompanyStamp = ({ buffer, widthInches, heightInches, maintainAspectRatio = true } = {}) => {
+  managerCompanyStampBuffer = Buffer.isBuffer(buffer) && buffer.length ? buffer : null;
+  if (Number.isFinite(Number(widthInches))) managerCompanyStampWidth = Math.min(3.5, Math.max(0.1, Number(widthInches))) * 72;
+  if (Number.isFinite(Number(heightInches))) managerCompanyStampHeight = Math.min(3.5, Math.max(0.1, Number(heightInches))) * 72;
+  managerCompanyStampMaintainAspectRatio = Boolean(maintainAspectRatio);
+};
 
 export const configureRiiroowPropertyStamp = ({ buffer, widthInches, heightInches, maintainAspectRatio = true } = {}) => {
   if (Buffer.isBuffer(buffer) && buffer.length) propertySealBuffer = buffer;
@@ -53,6 +64,20 @@ const drawPropertySealOnFirstPage = (doc) => {
 // Every PDF using the shared branding entry point gets the same foreground stamp,
 // regardless of which feature generated it. Buffering lets us return to page one
 // immediately before PDFKit finalizes the document.
+const docsWithManagerStamp = new WeakSet();
+const drawManagerCompanyStampOnLastPage = (doc) => {
+  if (!managerCompanyStampBuffer || docsWithManagerStamp.has(doc)) return;
+  docsWithManagerStamp.add(doc);
+  const page = doc.page;
+  const width = managerCompanyStampWidth;
+  const height = managerCompanyStampHeight;
+  const x = 48;
+  const y = page.height - 36 - height;
+  doc.save();
+  doc.image(managerCompanyStampBuffer, x, y, managerCompanyStampMaintainAspectRatio ? { fit: [width, height] } : { width, height });
+  doc.restore();
+};
+
 const docsWithStampFinalizer = new WeakSet();
 const installPropertyStampFinalizer = (doc) => {
   if (docsWithStampFinalizer.has(doc)) return;
@@ -63,6 +88,8 @@ const installPropertyStampFinalizer = (doc) => {
     if (range.count > 0) {
       doc.switchToPage(range.start);
       drawPropertySealOnFirstPage(doc);
+      doc.switchToPage(range.start + range.count - 1);
+      drawManagerCompanyStampOnLastPage(doc);
     }
     return originalEnd(...args);
   };
