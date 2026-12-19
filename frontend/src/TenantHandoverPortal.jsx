@@ -145,7 +145,7 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
           <p>{t.water}: {item.meter_readings?.water ?? '—'} · {t.electricity}: {item.meter_readings?.electricity ?? '—'}</p>
           <p>{t.notes}: {item.notes || '—'}</p>
           <p>{t.managerAck}: {item.manager_acknowledged_at ? dateLabel(item.manager_acknowledged_at) : t.pending}</p>
-          <p>{t.tenantAck}: {item.tenant_signed_at ? dateLabel(item.tenant_signed_at) : t.pending}</p>
+          <p>{t.tenantAck}: {item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : t.pending}</p>
           {item.evidence?.length ? (
             <div style={{ marginTop: 12 }}>
               <strong>{t.evidence}</strong>
