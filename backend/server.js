@@ -37,6 +37,7 @@ import {
 } from './src/approvalRequests.js';
 import { getAiApprovalSettings, setAiApprovalEnabled, processAiApprovalRequest } from './src/aiApprovalAgent.js';
 import { getDocumentBrandingSettings, updateDocumentBrandingSettings, loadDocumentBrandingIntoProcess } from './src/documentBrandingSettings.js';
+import { getManagerCompanyStampSettings, updateManagerCompanyStampSettings, loadManagerCompanyStampIntoProcess } from './src/managerDocumentStampSettings.js';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'node:path';
@@ -1812,6 +1813,34 @@ app.put('/api/admin/document-branding', requireRoles('Admin'), (req, res, next) 
   }
 });
 
+app.get('/api/manager/document-stamp', requireRoles('Manager'), async (req, res) => {
+  try {
+    return res.json(await getManagerCompanyStampSettings());
+  } catch (error) {
+    console.error('Load manager company stamp settings error:', error?.message || error);
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to load company stamp settings.' });
+  }
+});
+
+app.put('/api/manager/document-stamp', requireRoles('Manager'), (req, res, next) => {
+  documentBrandingUpload(req, res, (error) => {
+    if (error) return res.status(error.statusCode || 400).json({ error: error.message || 'Invalid company stamp upload.' });
+    next();
+  });
+}, async (req, res) => {
+  try {
+    return res.json(await updateManagerCompanyStampSettings({
+      file: req.file,
+      widthInches: req.body?.widthInches,
+      heightInches: req.body?.heightInches,
+      maintainAspectRatio: req.body?.maintainAspectRatio,
+    }));
+  } catch (error) {
+    console.error('Save manager company stamp settings error:', error?.message || error);
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to save company stamp settings.' });
+  }
+});
+
 app.get('/api/admin/ai-approvals', requireRoles('Admin'), async (req, res) => {
   try {
     const { authorizingAdminId, ...settings } = await getAiApprovalSettings();
@@ -2234,9 +2263,14 @@ app.use((err, req, res, next) => {
 export { app };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  loadDocumentBrandingIntoProcess().catch((error) => {
-    console.error('Unable to load saved property stamp settings; using the bundled default stamp:', error?.message || error);
-  }).finally(() => {
+  Promise.all([
+    loadDocumentBrandingIntoProcess().catch((error) => {
+      console.error('Unable to load saved property stamp settings; using the bundled default stamp:', error?.message || error);
+    }),
+    loadManagerCompanyStampIntoProcess().catch((error) => {
+      console.error('Unable to load saved manager company stamp settings; no manager stamp will be applied:', error?.message || error);
+    }),
+  ]).finally(() => {
     app.listen(port, () => {
       console.log(`Riiroow API is running on http://localhost:${port}`);
     });
