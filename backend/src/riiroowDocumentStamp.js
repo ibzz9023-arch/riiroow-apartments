@@ -7,10 +7,7 @@ export const RIIROOW_WATERMARK_WIDTH = 3.5 * 72;
 export const RIIROOW_WATERMARK_HEIGHT = 3.5 * 72;
 export const RIIROOW_WATERMARK_OPACITY = 0.08;
 
-// Draw the Riiroow logo as a subtle centered first-page watermark.
-// Call before document content so text, tables, and signatures remain legible
-// above it. Shared by generated leases and handover PDFs.
-export const drawRiiroowStampBehindText = (doc) => {
+const drawLogoWatermarkOnCurrentPage = (doc) => {
   const page = doc.page;
   const x = (page.width - RIIROOW_WATERMARK_WIDTH) / 2;
   const y = (page.height - RIIROOW_WATERMARK_HEIGHT) / 2;
@@ -24,15 +21,30 @@ export const drawRiiroowStampBehindText = (doc) => {
   doc.restore();
 };
 
+// Preserve the existing first-page watermark behavior used by lease PDFs.
+export const drawRiiroowStampBehindText = (doc) => {
+  drawLogoWatermarkOnCurrentPage(doc);
+};
 
-// Apply the Riiroow logo watermark and the separate property-identification
-// seal to non-lease property documents. Both are drawn before document content
-// so the watermark stays behind text and the seal remains unobstructed.
+// Non-lease PDFs get the logo watermark on the current page and every page
+// subsequently created by PDFKit. The watermark is drawn as a fixed-position
+// background image; it does not participate in text flow or alter layout.
+const docsWithPageWatermarks = new WeakSet();
+export const drawRiiroowWatermarkOnEveryPage = (doc) => {
+  if (!docsWithPageWatermarks.has(doc)) {
+    docsWithPageWatermarks.add(doc);
+    doc.on('pageAdded', () => drawLogoWatermarkOnCurrentPage(doc));
+  }
+  drawLogoWatermarkOnCurrentPage(doc);
+};
+
+// Apply the all-pages Riiroow logo watermark and the separate property seal
+// to non-lease property documents. The property seal remains on the first page.
 const PROPERTY_SEAL = readFileSync(new URL('../../frontend/public/riiroow-apartment-stamp.png', import.meta.url));
 export const RIIROOW_PROPERTY_SEAL_SIZE = 1.41 * 72;
 
 export const drawRiiroowDocumentBranding = (doc) => {
-  drawRiiroowStampBehindText(doc);
+  drawRiiroowWatermarkOnEveryPage(doc);
   const page = doc.page;
   const size = RIIROOW_PROPERTY_SEAL_SIZE;
   const x = page.width - 48 - size;
