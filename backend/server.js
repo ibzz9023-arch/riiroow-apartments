@@ -1816,7 +1816,12 @@ app.put('/api/admin/document-branding', requireRoles('Admin'), (req, res, next) 
   }
 });
 
-app.delete('/api/admin/document-branding', requireRoles('Admin'), async (req, res) => {\n  try { return res.json(await deleteDocumentBrandingStamp()); }\n  catch (error) { console.error('Delete saved property stamp error:', error?.message || error); return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete saved property stamp.' }); }\n});\n\napp.get('/api/manager/document-stamp', requireRoles('Manager'), async (req, res) => {
+app.delete('/api/admin/document-branding', requireRoles('Admin'), async (req, res) => {
+  try { return res.json(await deleteDocumentBrandingStamp()); }
+  catch (error) { console.error('Delete saved property stamp error:', error?.message || error); return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete saved property stamp.' }); }
+});
+
+app.get('/api/manager/document-stamp', requireRoles('Manager'), async (req, res) => {
   try {
     return res.json(await getManagerCompanyStampSettings());
   } catch (error) {
@@ -1847,7 +1852,12 @@ app.put('/api/manager/document-stamp', requireRoles('Manager'), (req, res, next)
   }
 });
 
-app.delete('/api/manager/document-stamp', requireRoles('Manager'), async (req, res) => {\n  try { return res.json(await deleteManagerCompanyStamp()); }\n  catch (error) { console.error('Delete saved Manager company stamp error:', error?.message || error); return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete saved company stamp.' }); }\n});\n\napp.get('/api/admin/ai-approvals', requireRoles('Admin'), async (req, res) => {
+app.delete('/api/manager/document-stamp', requireRoles('Manager'), async (req, res) => {
+  try { return res.json(await deleteManagerCompanyStamp()); }
+  catch (error) { console.error('Delete saved Manager company stamp error:', error?.message || error); return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete saved company stamp.' }); }
+});
+
+app.get('/api/admin/ai-approvals', requireRoles('Admin'), async (req, res) => {
   try {
     const { authorizingAdminId, ...settings } = await getAiApprovalSettings();
     return res.json(settings);
