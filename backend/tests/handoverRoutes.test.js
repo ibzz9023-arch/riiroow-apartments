@@ -154,7 +154,6 @@ test('digital manager handover signing is disabled; printable handovers remain a
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ signerType: 'manager', confirmed: true, signatureDataUrl: 'not-a-signature' }),
     });
-    const body = await response.json();
     assert.equal(response.status, 404);
     assert.equal(client.rows.property_handovers[0].manager_signed_at, null);
   });
