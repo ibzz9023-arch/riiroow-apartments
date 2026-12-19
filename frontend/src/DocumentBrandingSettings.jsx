@@ -13,6 +13,7 @@ export default function DocumentBrandingSettings({ requestJson }) {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
@@ -66,6 +67,21 @@ export default function DocumentBrandingSettings({ requestJson }) {
     }
   };
 
+  const deleteSavedStamp = async () => {
+    if (!settings.stampUrl || !window.confirm('Delete the saved Riiroow property stamp? Newly generated PDFs will use the bundled default stamp.')) return;
+    setDeleting(true); setError(''); setMessage('');
+    try {
+      const updated = await requestJson('/api/admin/document-branding', { method: 'DELETE' });
+      setSettings((current) => ({ ...current, stampUrl: updated.stampUrl || null }));
+      setFile(null);
+      setMessage('Saved property stamp deleted. The bundled default Riiroow stamp will be used on newly generated PDFs.');
+    } catch (deleteError) {
+      setError(deleteError.message || 'Unable to delete the saved property stamp.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const preview = previewUrl || settings.stampUrl;
 
   return (
@@ -107,7 +123,8 @@ export default function DocumentBrandingSettings({ requestJson }) {
             <p className="muted">The faint Riiroow logo watermark remains separate and continues on every PDF page.</p>
           </div>
           <div className="form-actions">
-            <button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Stamp Settings'}</button>
+            <button type="submit" disabled={saving || deleting}>{saving ? 'Saving...' : 'Save Stamp Settings'}</button>
+            {settings.stampUrl ? <button type="button" className="secondary-button" disabled={saving || deleting} onClick={deleteSavedStamp}>{deleting ? 'Deleting...' : 'Delete Saved Stamp'}</button> : null}
           </div>
         </form>
       )}
