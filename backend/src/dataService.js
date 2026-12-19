@@ -652,7 +652,15 @@ export const deleteTerminatedLease = async (id) => {
       .eq('id', id)
       .select('id')
       .maybeSingle();
-    if (error) throw error;
+    if (error) {
+      if (error.code === '23503') {
+        throw Object.assign(
+          new Error('This terminated lease still has linked historical records. Preserve or resolve those records before permanently deleting the lease.'),
+          { code: 'LEASE_HAS_RETAINED_HISTORY', cause: error },
+        );
+      }
+      throw error;
+    }
     if (!data) throw new Error('Lease record was not deleted.');
     return true;
   }
