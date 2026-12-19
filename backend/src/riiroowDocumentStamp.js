@@ -47,7 +47,7 @@ export const configureManagerCompanyStamp = ({ buffer, widthInches, heightInches
 };
 
 export const configureRiiroowPropertyStamp = ({ buffer, widthInches, heightInches, maintainAspectRatio = true, page = 'first', horizontalPosition = 'right', verticalPosition = 'bottom' } = {}) => {
-  if (Buffer.isBuffer(buffer) && buffer.length) propertySealBuffer = buffer;
+  propertySealBuffer = Buffer.isBuffer(buffer) && buffer.length ? buffer : DEFAULT_PROPERTY_SEAL;
   if (Number.isFinite(Number(widthInches))) propertySealWidth = Math.min(3.5, Math.max(0.1, Number(widthInches))) * 72;
   if (Number.isFinite(Number(heightInches))) propertySealHeight = Math.min(3.5, Math.max(0.1, Number(heightInches))) * 72;
   propertySealMaintainAspectRatio = Boolean(maintainAspectRatio);
