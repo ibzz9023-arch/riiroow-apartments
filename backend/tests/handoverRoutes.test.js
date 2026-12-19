@@ -172,7 +172,6 @@ test('digital handover PDF finalization is disabled', async (t) => {
     const response = await fetch(`${baseUrl}/api/handovers/${HANDOVER_ID}/signing/finalize`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
     });
-    const body = await response.json();
     assert.equal(response.status, 404);
     assert.equal(client.rows.property_handover_evidence.length, 0);
   });
