@@ -8,6 +8,7 @@ export default function ManagerStampSettings({ requestJson }) {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
@@ -42,6 +43,21 @@ export default function ManagerStampSettings({ requestJson }) {
     finally { setSaving(false); }
   };
 
+  const deleteSavedStamp = async () => {
+    if (!settings.stampUrl || !window.confirm('Delete the saved Manager company stamp?')) return;
+    setDeleting(true); setError(''); setMessage('');
+    try {
+      const updated = await requestJson('/api/manager/document-stamp', { method: 'DELETE' });
+      setSettings((current) => ({ ...current, stampUrl: updated.stampUrl || null }));
+      setFile(null);
+      setMessage('Saved company stamp deleted. It will no longer appear on newly generated PDFs.');
+    } catch (deleteError) {
+      setError(deleteError.message || 'Unable to delete the saved company stamp.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const preview = previewUrl || settings.stampUrl;
   return <section className="panel">
     <div className="panel-header"><div><p className="eyebrow">Manager settings</p><h2>Company Document Stamp</h2>
@@ -63,7 +79,10 @@ export default function ManagerStampSettings({ requestJson }) {
         </div>
         <p className="muted">The Riiroow property stamp remains on page one, and the faint Riiroow logo watermark remains on every page.</p>
       </div>
-      <div className="form-actions"><button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Company Stamp'}</button></div>
+      <div className="form-actions">
+        <button type="submit" disabled={saving || deleting}>{saving ? 'Saving...' : 'Save Company Stamp'}</button>
+        {settings.stampUrl ? <button type="button" className="secondary-button" disabled={saving || deleting} onClick={deleteSavedStamp}>{deleting ? 'Deleting...' : 'Delete Saved Stamp'}</button> : null}
+      </div>
     </form>}
   </section>;
 }

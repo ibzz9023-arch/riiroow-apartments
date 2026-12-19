@@ -82,6 +82,25 @@ export const updateDocumentBrandingSettings = async ({ file, widthInches, height
   return getDocumentBrandingSettings();
 };
 
+export const deleteDocumentBrandingStamp = async () => {
+  const client = requireStorage();
+  const { data, error: readError } = await client.from('document_branding_settings')
+    .select('stamp_path').eq('id', 1).maybeSingle();
+  if (readError) throw readError;
+
+  const stampPath = data?.stamp_path ?? null;
+  const { error: updateError } = await client.from('document_branding_settings')
+    .update({ stamp_path: null, updated_at: new Date().toISOString() }).eq('id', 1);
+  if (updateError) throw updateError;
+
+  await loadDocumentBrandingIntoProcess();
+  if (stampPath) {
+    const { error: removeError } = await client.storage.from(DOCUMENT_BRANDING_BUCKET).remove([stampPath]);
+    if (removeError) console.warn('Deleted property stamp could not be removed from Storage:', removeError.message);
+  }
+  return getDocumentBrandingSettings();
+};
+
 export const loadDocumentBrandingIntoProcess = async () => {
   const client = requireStorage();
   const { data, error } = await client
@@ -100,7 +119,7 @@ export const loadDocumentBrandingIntoProcess = async () => {
     buffer = Buffer.from(await file.arrayBuffer());
   }
   configureRiiroowPropertyStamp({
-    buffer,
+    buffer: buffer || DEFAULT_PROPERTY_SEAL,
     widthInches: data?.stamp_width_inches ?? DEFAULT_DOCUMENT_BRANDING.widthInches,
     heightInches: data?.stamp_height_inches ?? DEFAULT_DOCUMENT_BRANDING.heightInches,
     maintainAspectRatio: data?.maintain_aspect_ratio ?? true,
