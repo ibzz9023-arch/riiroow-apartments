@@ -39,9 +39,9 @@ export const drawRiiroowWatermarkOnEveryPage = (doc) => {
 };
 
 // Apply the all-pages Riiroow logo watermark and the separate property seal
-// to non-lease property documents. The property seal remains on the first page.
+// to non-lease property documents. The small property seal remains on the first page only.
 const PROPERTY_SEAL = readFileSync(new URL('../../frontend/public/riiroow-apartment-stamp.png', import.meta.url));
-export const RIIROOW_PROPERTY_SEAL_SIZE = 1.41 * 72;
+export const RIIROOW_PROPERTY_SEAL_SIZE = 0.75 * 72;
 
 export const drawRiiroowDocumentBranding = (doc) => {
   drawRiiroowWatermarkOnEveryPage(doc);
