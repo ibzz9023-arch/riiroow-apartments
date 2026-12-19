@@ -36,8 +36,8 @@ import {
   reviewApprovalRequest,
 } from './src/approvalRequests.js';
 import { getAiApprovalSettings, setAiApprovalEnabled, processAiApprovalRequest } from './src/aiApprovalAgent.js';
-import { getDocumentBrandingSettings, updateDocumentBrandingSettings, loadDocumentBrandingIntoProcess } from './src/documentBrandingSettings.js';
-import { getManagerCompanyStampSettings, updateManagerCompanyStampSettings, loadManagerCompanyStampIntoProcess } from './src/managerDocumentStampSettings.js';
+import { getDocumentBrandingSettings, updateDocumentBrandingSettings, deleteDocumentBrandingStamp, loadDocumentBrandingIntoProcess } from './src/documentBrandingSettings.js';
+import { getManagerCompanyStampSettings, updateManagerCompanyStampSettings, deleteManagerCompanyStamp, loadManagerCompanyStampIntoProcess } from './src/managerDocumentStampSettings.js';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'node:path';
@@ -1794,6 +1794,15 @@ app.get('/api/admin/document-branding', requireRoles('Admin'), async (req, res) 
   }
 });
 
+app.delete('/api/admin/document-branding', requireRoles('Admin'), async (req, res) => {
+  try {
+    return res.json(await deleteDocumentBrandingStamp());
+  } catch (error) {
+    console.error('Delete document branding stamp error:', error?.message || error);
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete the saved property stamp.' });
+  }
+});
+
 app.put('/api/admin/document-branding', requireRoles('Admin'), (req, res, next) => {
   documentBrandingUpload(req, res, (error) => {
     if (error) return res.status(error.statusCode || 400).json({ error: error.message || 'Invalid stamp upload.' });
@@ -1819,6 +1828,15 @@ app.get('/api/manager/document-stamp', requireRoles('Manager'), async (req, res)
   } catch (error) {
     console.error('Load manager company stamp settings error:', error?.message || error);
     return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to load company stamp settings.' });
+  }
+});
+
+app.delete('/api/manager/document-stamp', requireRoles('Manager'), async (req, res) => {
+  try {
+    return res.json(await deleteManagerCompanyStamp());
+  } catch (error) {
+    console.error('Delete manager company stamp error:', error?.message || error);
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete the saved company stamp.' });
   }
 });
 
