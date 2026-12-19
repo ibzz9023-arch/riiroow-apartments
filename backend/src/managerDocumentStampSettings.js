@@ -80,3 +80,15 @@ export const updateManagerCompanyStampSettings = async ({ file, widthInches, hei
   await loadManagerCompanyStampIntoProcess();
   return getManagerCompanyStampSettings();
 };
+
+export const deleteManagerCompanyStamp = async () => {
+  const client = requireStorage();
+  const { data, error: readError } = await client.from('document_branding_settings').select('manager_stamp_path').eq('id', 1).maybeSingle();
+  if (readError) throw readError;
+  const stampPath = data?.manager_stamp_path ?? null;
+  const { error: updateError } = await client.from('document_branding_settings').update({ manager_stamp_path: null, updated_at: new Date().toISOString() }).eq('id', 1);
+  if (updateError) throw updateError;
+  await loadManagerCompanyStampIntoProcess();
+  if (stampPath) { const { error: removeError } = await client.storage.from(BUCKET).remove([stampPath]); if (removeError) console.warn('Deleted Manager company stamp could not be removed from Storage:', removeError.message); }
+  return getManagerCompanyStampSettings();
+};
