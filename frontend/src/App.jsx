@@ -14,6 +14,7 @@ import ManagerDailyPlanner from './ManagerDailyPlanner.jsx';
 import PropertyInspections from './PropertyInspections.jsx';
 import MaintenancePerformanceTracker from './MaintenancePerformanceTracker.jsx';
 import OccupancyVacancyManagement from './OccupancyVacancyManagement.jsx';
+import DocumentBrandingSettings from './DocumentBrandingSettings.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
 import LeaseDocumentEditor from './LeaseDocumentEditor.jsx';
@@ -4027,6 +4028,7 @@ const handleLogin = async (event) => {
     ['maintenance', 'Maintenance'],
     ['reports', 'Reports'],
     ['userManagement', 'User Management'],
+    ['documentBranding', 'Document Branding'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
     if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyOperations', 'documents', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy'].includes(key);
@@ -4311,6 +4313,8 @@ const handleLogin = async (event) => {
             {activeTab === 'propertyInspections' && ['admin', 'manager'].includes(role) ? <PropertyInspections requestJson={requestJson} requestDocumentDownload={requestDocumentDownload} units={units} tenants={tenants} leases={leases} user={user} /> : null}
             {activeTab === 'maintenancePerformance' && ['admin', 'manager'].includes(role) ? <MaintenancePerformanceTracker maintenance={maintenance} /> : null}
             {activeTab === 'occupancyVacancy' && ['admin', 'manager'].includes(role) ? <OccupancyVacancyManagement units={units} tenants={tenants} leases={leases} requestJson={requestJson} role={role} /> : null}
+
+            {activeTab === 'documentBranding' && role === 'admin' ? <DocumentBrandingSettings requestJson={requestJson} /> : null}
 
             {activeTab === 'userManagement' && role === 'admin' ? (
               <section className="panel">
