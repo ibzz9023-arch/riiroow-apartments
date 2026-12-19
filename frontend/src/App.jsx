@@ -15,6 +15,7 @@ import PropertyInspections from './PropertyInspections.jsx';
 import MaintenancePerformanceTracker from './MaintenancePerformanceTracker.jsx';
 import OccupancyVacancyManagement from './OccupancyVacancyManagement.jsx';
 import DocumentBrandingSettings from './DocumentBrandingSettings.jsx';
+import ManagerStampSettings from './ManagerStampSettings.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
 import LeaseDocumentEditor from './LeaseDocumentEditor.jsx';
@@ -4031,7 +4032,7 @@ const handleLogin = async (event) => {
     ['documentBranding', 'Document Branding'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyOperations', 'documents', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyOperations', 'documents', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy', 'documentBranding'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
     if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
@@ -4315,6 +4316,7 @@ const handleLogin = async (event) => {
             {activeTab === 'occupancyVacancy' && ['admin', 'manager'].includes(role) ? <OccupancyVacancyManagement units={units} tenants={tenants} leases={leases} requestJson={requestJson} role={role} /> : null}
 
             {activeTab === 'documentBranding' && role === 'admin' ? <DocumentBrandingSettings requestJson={requestJson} /> : null}
+            {activeTab === 'documentBranding' && role === 'manager' ? <ManagerStampSettings requestJson={requestJson} /> : null}
 
             {activeTab === 'userManagement' && role === 'admin' ? (
               <section className="panel">
