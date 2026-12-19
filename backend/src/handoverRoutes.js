@@ -6,7 +6,6 @@ import crypto from 'node:crypto';
 import { requireRoles } from './authSession.js';
 import { requireTenantQrSession } from './tenantQrAuth.js';
 import { supabaseServiceRole } from './supabaseClient.js';
-import { createHandoverSigningRouter } from './handoverSigningRoutes.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET = 'property-handover-evidence';
@@ -692,7 +691,6 @@ export const createHandoverRouter = ({
       console.error('Tenant handover acknowledgement failed:', error?.message || error);
       return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to acknowledge this handover.' });    }
   });
-  router.use(createHandoverSigningRouter({ client, authorize, tenantSession }));
 
   return router;
 };
