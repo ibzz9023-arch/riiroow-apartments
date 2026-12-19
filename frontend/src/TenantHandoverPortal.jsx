@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import HandoverSignaturePad from './HandoverSignaturePad.jsx';
 
 const dateLabel = (value, language = 'en') => value ? new Intl.DateTimeFormat(({ en: 'en-GB', so: 'so-SO', ar: 'ar' })[language] || 'en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
 const copy = {
@@ -145,7 +144,7 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
           <p>{t.keys}: {Array.isArray(item.keys_and_access_items) ? item.keys_and_access_items.map((entry) => [entry.item, entry.quantity].filter(Boolean).join(' — ')).filter(Boolean).join(', ') || '—' : '—'}</p>
           <p>{t.water}: {item.meter_readings?.water ?? '—'} · {t.electricity}: {item.meter_readings?.electricity ?? '—'}</p>
           <p>{t.notes}: {item.notes || '—'}</p>
-          <p>{t.managerAck}: {item.manager_signed_at ? dateLabel(item.manager_signed_at) : t.pending}</p>
+          <p>{t.managerAck}: {item.manager_acknowledged_at ? dateLabel(item.manager_acknowledged_at) : t.pending}</p>
           <p>{t.tenantAck}: {item.tenant_signed_at ? dateLabel(item.tenant_signed_at) : t.pending}</p>
           {item.evidence?.length ? (
             <div style={{ marginTop: 12 }}>
@@ -181,17 +180,6 @@ export default function TenantHandoverPortal({ requestJson, token, unitNumber, l
               </div>
             </div>
           ) : <p className="muted">{t.noEvidence}</p>}
-          {item.manager_signed_at && !item.tenant_signed_at && item.status === 'Draft' ? (
-            <HandoverSignaturePad
-              requestJson={tenantRequest}
-              endpoint={`/api/handovers/tenant/${encodeURIComponent(unitNumber)}/${encodeURIComponent(item.id)}/signing/tenant`}
-              headers={{ Authorization: `Bearer ${token}` }}
-              signerType="tenant"
-              label={t.signPrompt}
-              language={language}
-              onCompleted={async (result) => { setNotice(result.signedDocumentReady ? t.signedArchive : t.signedRetry); await load(); }}
-            />
-          ) : null}
           {item.status === 'Completed' && !item.tenant_acknowledged_at ? <button type="button" className="primary-btn" disabled={busy} onClick={() => void acknowledge(item)}>{t.acknowledge}</button> : null}
         </article>
       )) : <p className="muted">{t.noneHandover}</p>}
