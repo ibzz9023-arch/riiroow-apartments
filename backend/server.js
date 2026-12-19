@@ -1806,6 +1806,9 @@ app.put('/api/admin/document-branding', requireRoles('Admin'), (req, res, next) 
       widthInches: req.body?.widthInches,
       heightInches: req.body?.heightInches,
       maintainAspectRatio: req.body?.maintainAspectRatio,
+      page: req.body?.page,
+      horizontalPosition: req.body?.horizontalPosition,
+      verticalPosition: req.body?.verticalPosition,
     }));
   } catch (error) {
     console.error('Save document branding settings error:', error?.message || error);
