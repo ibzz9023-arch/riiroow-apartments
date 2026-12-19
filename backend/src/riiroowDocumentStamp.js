@@ -23,3 +23,19 @@ export const drawRiiroowStampBehindText = (doc) => {
   });
   doc.restore();
 };
+
+
+// Apply the Riiroow logo watermark and the separate property-identification
+// seal to non-lease property documents. Both are drawn before document content
+// so the watermark stays behind text and the seal remains unobstructed.
+const PROPERTY_SEAL = readFileSync(new URL('../../frontend/public/riiroow-apartment-stamp.png', import.meta.url));
+export const RIIROOW_PROPERTY_SEAL_SIZE = 1.41 * 72;
+
+export const drawRiiroowDocumentBranding = (doc) => {
+  drawRiiroowStampBehindText(doc);
+  const page = doc.page;
+  const size = RIIROOW_PROPERTY_SEAL_SIZE;
+  const x = page.width - 48 - size;
+  const y = 28;
+  doc.image(PROPERTY_SEAL, x, y, { fit: [size, size], align: 'center', valign: 'center' });
+};
