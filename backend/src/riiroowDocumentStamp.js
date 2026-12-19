@@ -21,14 +21,23 @@ const drawLogoWatermarkOnCurrentPage = (doc) => {
   doc.restore();
 };
 
-// Preserve the existing first-page watermark behavior used by lease PDFs.
-export const drawRiiroowStampBehindText = (doc) => {
-  drawLogoWatermarkOnCurrentPage(doc);
+// The property-identification stamp is a small, separate mark on page one.
+// It is drawn before document content, alongside the background logo watermark.
+const PROPERTY_SEAL = readFileSync(new URL('../../frontend/public/riiroow-apartment-stamp.png', import.meta.url));
+export const RIIROOW_PROPERTY_SEAL_WIDTH = 0.75 * 72;
+const docsWithPropertySeal = new WeakSet();
+const drawPropertySealOnFirstPage = (doc) => {
+  if (docsWithPropertySeal.has(doc)) return;
+  docsWithPropertySeal.add(doc);
+  const page = doc.page;
+  const width = RIIROOW_PROPERTY_SEAL_WIDTH;
+  const x = page.width - 48 - width;
+  const y = 36;
+  doc.image(PROPERTY_SEAL, x, y, { width });
 };
 
-// Non-lease PDFs get the logo watermark on the current page and every page
-// subsequently created by PDFKit. The watermark is drawn as a fixed-position
-// background image; it does not participate in text flow or alter layout.
+// Logo watermark on every page; fixed-position drawing does not participate
+// in text flow, so it cannot wrap or displace document content.
 const docsWithPageWatermarks = new WeakSet();
 export const drawRiiroowWatermarkOnEveryPage = (doc) => {
   if (!docsWithPageWatermarks.has(doc)) {
@@ -38,18 +47,12 @@ export const drawRiiroowWatermarkOnEveryPage = (doc) => {
   drawLogoWatermarkOnCurrentPage(doc);
 };
 
-// Apply the all-pages Riiroow logo watermark and a small, clearly visible
-// property-identification stamp on the first page only.
-const PROPERTY_SEAL = readFileSync(new URL('../../frontend/public/riiroow-apartment-stamp.png', import.meta.url));
-export const RIIROOW_PROPERTY_SEAL_WIDTH = 0.75 * 72;
+// Shared branding entry point for lease and non-lease PDFs.
+export const drawRiiroowStampBehindText = (doc) => {
+  drawRiiroowWatermarkOnEveryPage(doc);
+  drawPropertySealOnFirstPage(doc);
+};
 
 export const drawRiiroowDocumentBranding = (doc) => {
-  drawRiiroowWatermarkOnEveryPage(doc);
-  const page = doc.page;
-  const width = RIIROOW_PROPERTY_SEAL_WIDTH;
-  const x = page.width - 48 - width;
-  const y = 36;
-  // Keep the seal separate from the watermark and preserve its aspect ratio.
-  // Position it in the top-right header area, away from the body and signatures.
-  doc.image(PROPERTY_SEAL, x, y, { width });
+  drawRiiroowStampBehindText(doc);
 };
