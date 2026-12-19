@@ -635,29 +635,15 @@ export const terminateLease = async (id, note = '') => {
 
 export const deleteTerminatedLease = async (id) => {
   if (supabase) {
-    const { data: current, error: readError } = await supabase
-      .from('leases')
-      .select('id, status')
-      .eq('id', id)
-      .maybeSingle();
-    if (readError) throw readError;
-    if (!current) throw new Error('Lease record not found.');
-    if (String(current.status || '').toLowerCase() !== 'terminated') {
-      throw Object.assign(new Error('Only terminated leases can be permanently deleted.'), { code: 'LEASE_NOT_TERMINATED' });
-    }
-
-    const { data, error } = await supabase
-      .from('leases')
-      .delete()
-      .eq('id', id)
-      .select('id')
-      .maybeSingle();
+    const { data, error } = await supabase.rpc('admin_delete_terminated_lease_history', {
+      p_lease_id: id,
+    });
     if (error) {
-      if (error.code === '23503') {
-        throw Object.assign(
-          new Error('This terminated lease still has linked historical records. Preserve or resolve those records before permanently deleting the lease.'),
-          { code: 'LEASE_HAS_RETAINED_HISTORY', cause: error },
-        );
+      if (/only terminated leases/i.test(String(error.message || ''))) {
+        throw Object.assign(new Error('Only terminated leases can be permanently deleted.'), { code: 'LEASE_NOT_TERMINATED' });
+      }
+      if (/lease not found/i.test(String(error.message || ''))) {
+        throw new Error('Lease record not found.');
       }
       throw error;
     }
@@ -672,7 +658,12 @@ export const deleteTerminatedLease = async (id) => {
   if (String(leases[index].status || '').toLowerCase() !== 'terminated') {
     throw Object.assign(new Error('Only terminated leases can be permanently deleted.'), { code: 'LEASE_NOT_TERMINATED' });
   }
+  const lease = leases[index];
+  const tenantId = String(lease.tenant_id ?? lease.tenantId ?? '');
   state.leases = leases.filter((entry) => String(entry.id) !== String(id));
+  for (const key of ['payments','rentReceipts','securityDepositTransactions','propertyInspections','propertyHandovers','tenantHistoryEntries','tenantHistoryCorrectionRequests','formerTenantRequests','leaseDocuments','leaseDocumentAccess','leaseSigningSessions','leaseSigningEvents','tenantQrAccess','tenantQrSessions']) {
+    state[key] = (state[key] || []).filter((entry) => String(entry.lease_id ?? entry.leaseId ?? '') !== String(id));
+  }
   saveData(state);
   return true;
 };
