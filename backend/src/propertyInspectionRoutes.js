@@ -2,7 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import PDFDocument from 'pdfkit';
-import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
+import { drawRiiroowDocumentBranding } from './riiroowDocumentStamp.js';
 import { readFile } from 'node:fs/promises';
 import { supabaseServiceRole } from './supabaseClient.js';
 import { requireRoles } from './authSession.js';
@@ -124,7 +124,7 @@ router.get('/:id/report.pdf',async(req,res)=>{try{
  for(const e of [ie,ee,te])if(e)throw e;
  const photoBuffers=[];for(const file of evidence||[]){if(String(file.mime_type||'').startsWith('image/')){const downloaded=await supabaseServiceRole.storage.from(BUCKET).download(file.storage_path);if(!downloaded.error)photoBuffers.push({file,buffer:Buffer.from(await downloaded.data.arrayBuffer())});}}
  const doc=new PDFDocument({size:'A4',margin:48,info:{Title:`Property Inspection — Unit ${inspection.unit_number}`,Author:'Riiroow Apartments'}});
- drawRiiroowStampBehindText(doc);
+ drawRiiroowDocumentBranding(doc);
  res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition',`attachment; filename="Riiroow-Inspection-Unit-${inspection.unit_number}-${inspection.inspection_date}.pdf"`);
  const logoPath=new URL('../../frontend/public/riiroow-logo.png',import.meta.url);const logo=await readFile(logoPath);
  doc.pipe(res);doc.image(logo,(595.28-150)/2,30,{fit:[150,65],align:'center',valign:'center'});doc.y=104;doc.fontSize(20).fillColor('#172b4d').text('RIIROOW APARTMENTS',{align:'center'});doc.moveDown(.3);doc.fontSize(16).fillColor('#111827').text('PROPERTY INSPECTION REPORT',{align:'center'});doc.moveDown();
@@ -134,7 +134,7 @@ router.get('/:id/report.pdf',async(req,res)=>{try{
  for(const item of items||[]){if(doc.y>720)doc.addPage();doc.fontSize(11).fillColor('#172b4d').text(`${item.area} — ${item.item_name}`);doc.fontSize(9).fillColor('#111827').text(`Condition: ${item.status} | Severity: ${item.severity}`);if(item.notes)doc.text(`Notes: ${item.notes}`);if(item.recommended_action)doc.text(`Recommended action: ${item.recommended_action}`);doc.moveDown(.4);}
  if((evidence||[]).length){if(doc.y>680)doc.addPage();doc.fontSize(11).text('Attached evidence',{underline:true});for(const file of evidence)doc.fontSize(9).text(`${file.file_name}${file.caption?' — '+file.caption:''}`);}
  for(const photo of photoBuffers){if(doc.y>570)doc.addPage();doc.moveDown(.5);doc.fontSize(9).fillColor('#374151').text(photo.file.caption||photo.file.file_name);try{doc.image(photo.buffer,{fit:[480,300],align:'center'});doc.moveDown(.5);}catch{doc.fontSize(8).text('Image preview could not be embedded; original evidence remains securely stored.');}}
- doc.moveDown(2);doc.fontSize(9).fillColor('#6b7280').text('This report records the condition observed during this inspection. Photographs and original evidence remain stored securely in Riiroow.');doc.end();
+ if(doc.y>690)doc.addPage();doc.moveDown(2);doc.fontSize(9).fillColor('#6b7280').text('This report records the condition observed during this inspection. Photographs and original evidence remain stored securely in Riiroow.');doc.moveDown(2);doc.fontSize(10).fillColor('#111827').text('MANUAL SIGN-OFF (COMPLETE AFTER PRINTING)');doc.moveDown();const signY=doc.y;doc.moveTo(48,signY+28).lineTo(268,signY+28).stroke();doc.moveTo(325,signY+28).lineTo(547,signY+28).stroke();doc.fontSize(8).text('Inspector signature / name / date',48,signY+34,{width:220});doc.text('Property representative signature / name / date',325,signY+34,{width:222});doc.end();
 }catch(e){console.error('Inspection PDF failed:',e);if(!res.headersSent)res.status(e.statusCode||500).json({error:e.statusCode?e.message:'Unable to generate inspection report.'});}});
 
 export const propertyInspectionRouter=router;

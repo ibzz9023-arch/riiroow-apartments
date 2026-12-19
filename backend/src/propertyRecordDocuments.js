@@ -1,6 +1,6 @@
 import express from 'express';
 import PDFDocument from 'pdfkit';
-import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
+import { drawRiiroowDocumentBranding } from './riiroowDocumentStamp.js';
 import { supabaseServiceRole } from './supabaseClient.js';
 import { requireRoles } from './authSession.js';
 
@@ -169,7 +169,7 @@ propertyRecordDocumentsRouter.get('/:type/:id.pdf', async (req, res) => {
     res.setHeader('Content-Disposition', (download ? 'attachment' : 'inline') + '; filename="' + safeName + '"');
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: config.title(row), Author: 'Riiroow Apartments', Subject: 'Generated from saved property table records' } });
-    drawRiiroowStampBehindText(doc);
+    drawRiiroowDocumentBranding(doc);
     doc.pipe(res);
     doc.fontSize(18).fillColor('#172b4d').text('RIIROOW APARTMENTS', { align: 'center' });
     doc.moveDown(0.3);
@@ -203,6 +203,15 @@ propertyRecordDocumentsRouter.get('/:type/:id.pdf', async (req, res) => {
     }
     doc.moveDown(1);
     doc.font('Helvetica').fontSize(8).fillColor('#6b7280').text('Source: live Riiroow property database. This generated summary reflects the saved table values at the time it was opened. It does not replace the original record, uploaded evidence, or signed agreement.');
+    if (doc.y > 690) doc.addPage();
+    doc.moveDown(2);
+    doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827').text('MANUAL SIGN-OFF (COMPLETE AFTER PRINTING)');
+    doc.moveDown();
+    const signY = doc.y;
+    doc.moveTo(48, signY + 28).lineTo(268, signY + 28).stroke();
+    doc.moveTo(325, signY + 28).lineTo(547, signY + 28).stroke();
+    doc.font('Helvetica').fontSize(8).text('Prepared by / signature / date', 48, signY + 34, { width: 220 });
+    doc.text('Property representative / signature / date', 325, signY + 34, { width: 222 });
     doc.end();
   } catch (error) {
     console.error('Generated property record PDF failed:', error?.message || error);

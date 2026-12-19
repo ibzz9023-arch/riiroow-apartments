@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './PropertyOperations.css';
-import HandoverSignaturePad from './HandoverSignaturePad.jsx';
 import HandoverSmartPanel from './HandoverSmartPanel.jsx';
 
 const today = () => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'); };
@@ -186,19 +185,6 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
       setNotice('Handover PDF deleted. The handover record remains intact.');
     } catch (deleteError) {
       setError(deleteError.message || 'Unable to delete handover PDF.');
-    } finally { setBusy(false); }
-  };
-
-  const retrySignedHandoverPdf = async () => {
-    if (!selectedDocumentHandover) return;
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const result = await requestJson(`/api/handovers/${encodeURIComponent(selectedDocumentHandover)}/signing/finalize`, { method: 'POST', body: {} });
-      if (!result.document?.url) throw new Error('The signed PDF link was not returned.');
-      await loadDocuments(selectedDocumentHandover);
-      setNotice(result.alreadyArchived ? 'The signed handover PDF is already archived.' : 'The final signed handover PDF has been generated and archived.');
-    } catch (finalizeError) {
-      setError(finalizeError.message || 'Unable to generate the final signed handover PDF.');
     } finally { setBusy(false); }
   };
 
@@ -395,17 +381,6 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
             <label>Handover record<select value={selectedDocumentHandover} onChange={(e) => setSelectedDocumentHandover(e.target.value)}><option value="">Choose handover</option>{handovers.map((item) => <option key={item.id} value={item.id}>{unitName(item.unit_id)} — {item.handover_type} — {dateLabel(item.handover_date)} ({item.status})</option>)}</select></label>
             <div className="form-actions"><button type="button" className="primary-btn" disabled={busy || !selectedDocumentHandover} onClick={() => void downloadHandoverPdf()}>Generate / preview original PDF</button></div>
           </div>
-          {(() => {
-            const record = handovers.find((item) => String(item.id) === String(selectedDocumentHandover));
-            const hasSignedPdf = handoverDocuments.some((item) => item.caption === 'HANDOVER_DOCUMENT:SIGNED');
-            return record?.manager_signed_at && record?.tenant_signed_at && !hasSignedPdf ? (
-              <div className="form-actions">
-                <button type="button" className="secondary-btn" disabled={busy} onClick={() => void retrySignedHandoverPdf()}>
-                  Retry final signed PDF generation
-                </button>
-              </div>
-            ) : null;
-          })()}
           <form className="crud-form" onSubmit={uploadEditedHandoverPdf}>
             <div className="form-grid"><label className="full-span">Edited PDF file<input id="handover-edited-pdf" type="file" accept="application/pdf,.pdf" disabled={!selectedDocumentHandover || busy} onChange={(e) => setDocumentFile(e.target.files?.[0] || null)} /></label></div>
             <div className="form-actions"><button className="secondary-btn" type="submit" disabled={busy || !selectedDocumentHandover || !documentFile}>Upload edited PDF as new version</button></div>
@@ -425,26 +400,10 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
             <iframe title={previewDocument.label} src={previewDocument.url} style={{ width: '100%', height: 'min(75vh, 900px)', border: '1px solid var(--border-color, #ddd)', borderRadius: 8, background: '#fff' }} />
           </div> : null}
         </section>
-        {selectedHandoverRecord?.status === 'Draft' ? (
-          <section className="panel">
-            <div className="panel-header"><div><p className="eyebrow">Digital signing</p><h3>Manager handover signature</h3><p>Generate the original handover PDF first, review it, then sign this record. The tenant signs separately through their verified unit QR portal.</p></div></div>
-            {selectedHandoverRecord.manager_signed_at ? (
-              <p className="success-text">Management signed on {new Date(selectedHandoverRecord.manager_signed_at).toLocaleString()}.</p>
-            ) : (
-              <HandoverSignaturePad
-                requestJson={requestJson}
-                endpoint={`/api/handovers/${encodeURIComponent(selectedHandoverRecord.id)}/signing/manager`}
-                signerType="manager"
-                label="Authorized manager signature"
-                onCompleted={async () => { setNotice('Manager signature securely recorded. The tenant can now review and sign through the verified QR portal.'); await load(); }}
-              />
-            )}
-          </section>
-        ) : null}
         <HandoverSmartPanel requestJson={requestJson} handovers={handovers} selectedHandover={selectedHandover} onSelectedHandoverChange={setSelectedHandover} />
         <section className="panel">
           <div className="panel-header"><div><p className="eyebrow">Saved records</p><h3>Handover history</h3></div></div>
-          {loading ? <p>Loading handovers…</p> : handovers.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Unit</th><th>Tenant</th><th>Type</th><th>Status</th><th>Tenant acknowledgement</th><th>Action</th></tr></thead><tbody>{handovers.map((item) => <tr key={item.id}><td>{dateLabel(item.handover_date)}</td><td>{unitName(item.unit_id)}</td><td>{item.tenant_name}</td><td>{item.handover_type}</td><td>{item.status}</td><td>{item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</td><td>{<div className="action-cell"><button type="button" className="small-btn" disabled={busy} onClick={() => beginEditHandover(item)}>Edit</button>{item.status === 'Draft' ? <button type="button" className="small-btn" disabled={busy} onClick={() => setSelectedHandover(item.id)}>Review / sign</button> : null}{role === 'admin' ? <button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHandover(item)}>Delete</button> : null}</div>}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No handovers recorded</strong><p>Create a move-in or move-out handover when an apartment changes occupancy.</p></div>}
+          {loading ? <p>Loading handovers…</p> : handovers.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Unit</th><th>Tenant</th><th>Type</th><th>Status</th><th>Tenant acknowledgement</th><th>Action</th></tr></thead><tbody>{handovers.map((item) => <tr key={item.id}><td>{dateLabel(item.handover_date)}</td><td>{unitName(item.unit_id)}</td><td>{item.tenant_name}</td><td>{item.handover_type}</td><td>{item.status}</td><td>{item.tenant_acknowledged_at ? dateLabel(item.tenant_acknowledged_at) : 'Pending'}</td><td>{<div className="action-cell"><button type="button" className="small-btn" disabled={busy} onClick={() => beginEditHandover(item)}>Edit</button>{item.status === 'Draft' ? <button type="button" className="small-btn" disabled={busy} onClick={() => setSelectedHandover(item.id)}>Review / print</button> : null}{role === 'admin' ? <button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHandover(item)}>Delete</button> : null}</div>}</td></tr>)}</tbody></table></div> : <div className="empty-state"><strong>No handovers recorded</strong><p>Create a move-in or move-out handover when an apartment changes occupancy.</p></div>}
         </section>
       </> : <>
         <section className="panel">

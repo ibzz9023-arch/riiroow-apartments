@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import PDFDocument from 'pdfkit';
-import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
+import { drawRiiroowDocumentBranding } from './riiroowDocumentStamp.js';
 import { requireRoles } from './authSession.js';
 import { supabaseServiceRole } from './supabaseClient.js';
 
@@ -170,7 +170,7 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       const chunks = [];
       const pdf = new PDFDocument({ size: 'A4', margins: { top: 42, bottom: 42, left: 48, right: 48 },
         info: { Title: 'Riiroow Smart Handover Evidence Report', Author: 'Riiroow Apartments Management' } });
-      drawRiiroowStampBehindText(pdf);
+      drawRiiroowDocumentBranding(pdf);
       pdf.on('data', chunk => chunks.push(chunk));
       const finished = new Promise((resolve, reject) => { pdf.on('end', () => resolve(Buffer.concat(chunks))); pdf.on('error', reject); });
       const line = (label, value) => { pdf.font('Helvetica-Bold').fontSize(9).text(label + ': ', { continued: true }); pdf.font('Helvetica').text(value == null || value === '' ? 'Not recorded' : String(value)); };
@@ -179,18 +179,16 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       pdf.moveDown(0.6);
       line('Tenant', tenant?.name || 'Unavailable'); line('Unit', unit?.unit_number || 'Unavailable');
       line('Lease reference', current.lease_id); line('Inspection', current.handover_type + ' — ' + current.handover_date);
-      line('Status', current.status); line('Manager signature', current.manager_signed_at ? (current.manager_signer_name || 'Recorded') + ' — ' + current.manager_signed_at : 'Not signed');
-      line('Tenant signature', current.tenant_signed_at ? 'Recorded — ' + current.tenant_signed_at : 'Not signed');
-      if (current.manager_signature_path || current.tenant_signature_path) {
-        pdf.addPage(); pdf.font('Helvetica-Bold').fontSize(12).text('Digital signatures');
-        for (const signer of [{ label: 'Tenant signature', path: current.tenant_signature_path, date: current.tenant_signed_at }, { label: 'Manager signature', path: current.manager_signature_path, date: current.manager_signed_at }]) {
-          if (!signer.path) continue;
-          pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(9).text(signer.label + (signer.date ? ' — ' + signer.date : ''));
-          const { data: signatureFile, error: signatureError } = await client.storage.from(BUCKET).download(signer.path);
-          if (signatureError) { pdf.font('Helvetica').text('Signature file unavailable; signature timestamp remains recorded.'); continue; }
-          try { pdf.image(Buffer.from(await signatureFile.arrayBuffer()), { fit: [220, 80] }); } catch { pdf.font('Helvetica').text('Signature image could not be embedded; signature timestamp remains recorded.'); }
-        }
-      }
+      line('Status', current.status);
+      pdf.moveDown(1.5);
+      pdf.font('Helvetica-Bold').fontSize(10).text('MANUAL SIGN-OFF (COMPLETE AFTER PRINTING)');
+      pdf.moveDown(1);
+      const signY = pdf.y;
+      const signW = 220;
+      pdf.moveTo(48, signY + 28).lineTo(48 + signW, signY + 28).stroke();
+      pdf.moveTo(325, signY + 28).lineTo(325 + signW, signY + 28).stroke();
+      pdf.font('Helvetica').fontSize(8).text('Tenant signature / name / date', 48, signY + 34, { width: signW });
+      pdf.text('Riiroow manager signature / name / date', 325, signY + 34, { width: signW });
       pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(11).text('Utility readings');
       line('Water', current.meter_readings?.water); line('Electricity', current.meter_readings?.electricity);
       pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(11).text('Room condition checklist');
