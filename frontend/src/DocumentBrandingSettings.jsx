@@ -8,7 +8,7 @@ const placementOptions = {
 };
 export default function DocumentBrandingSettings({ requestJson }) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS), [file, setFile] = useState(null), [previewUrl, setPreviewUrl] = useState(null);
-  const [loading, setLoading] = useState(true), [saving, setSaving] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true), [saving, setSaving] = useState(false), [deleting, setDeleting] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
   useEffect(() => {
     let active = true;
     requestJson('/api/admin/document-branding').then((data) => { if (active) setSettings({ ...DEFAULT_SETTINGS, ...data, widthInches: String(data.widthInches ?? 0.75), heightInches: String(data.heightInches ?? 0.75), stampUrl: data.stampUrl || null }); })
@@ -26,6 +26,7 @@ export default function DocumentBrandingSettings({ requestJson }) {
       setFile(null); setMessage('Admin stamp settings saved. Newly generated PDFs will use this placement.');
     } catch (e) { setError(e.message || 'Unable to save stamp settings.'); } finally { setSaving(false); }
   };
+  const deleteSavedStamp = async () => { if (!settings.stampUrl || !window.confirm('Delete the saved Riiroow property stamp? Newly generated PDFs will use the bundled default stamp.')) return; setDeleting(true); setError(''); setMessage(''); try { const updated = await requestJson('/api/admin/document-branding', { method: 'DELETE' }); setSettings((current) => ({ ...current, stampUrl: updated.stampUrl || null })); setFile(null); setMessage('Saved property stamp deleted. The bundled default Riiroow stamp will be used on new PDFs.'); } catch (e) { setError(e.message || 'Unable to delete the saved property stamp.'); } finally { setDeleting(false); } };
   const preview = previewUrl || settings.stampUrl;
   return <section className="panel">
     <div className="panel-header"><div><p className="eyebrow">Administration</p><h2>Document Branding</h2><p className="muted">Customize the property seal's size, page, and position on generated PDFs.</p></div></div>
@@ -39,7 +40,7 @@ export default function DocumentBrandingSettings({ requestJson }) {
       </div>
       <label className="checkbox-row"><input type="checkbox" checked={settings.maintainAspectRatio} onChange={(e) => setSettings((s) => ({ ...s, maintainAspectRatio: e.target.checked }))} />Keep original image proportions (recommended)</label>
       <div className="panel" style={{ marginTop: 16, background: 'var(--panel-alt)' }}><p className="eyebrow">Property seal preview</p><div style={{ minHeight: 150, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>{preview ? <img src={preview} alt="Property stamp preview" style={{ width: `min(100%, ${Math.max(10, Math.min(350, Number(settings.widthInches) * 96))}px)`, maxHeight: `${Math.max(10, Math.min(350, Number(settings.heightInches) * 96))}px`, objectFit: settings.maintainAspectRatio ? 'contain' : 'fill' }} /> : <p className="muted">Current stamp preview appears after settings load.</p>}</div><p className="muted">The faint Riiroow logo watermark remains separate and continues on every PDF page.</p></div>
-      <div className="form-actions"><button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Stamp Settings'}</button></div>
+      <div className="form-actions"><button type="submit" disabled={saving || deleting}>{saving ? 'Saving...' : 'Save Stamp Settings'}</button>{settings.stampUrl ? <button type="button" className="secondary-button" disabled={saving || deleting} onClick={deleteSavedStamp}>{deleting ? 'Deleting...' : 'Delete Saved Stamp'}</button> : null}</div>
     </form>}
   </section>;
 }
