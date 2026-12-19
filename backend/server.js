@@ -36,6 +36,7 @@ import {
   reviewApprovalRequest,
 } from './src/approvalRequests.js';
 import { getAiApprovalSettings, setAiApprovalEnabled, processAiApprovalRequest } from './src/aiApprovalAgent.js';
+import { getDocumentBrandingSettings, updateDocumentBrandingSettings, loadDocumentBrandingIntoProcess } from './src/documentBrandingSettings.js';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'node:path';
@@ -1771,6 +1772,46 @@ app.get('/api/approval-requests/options', requireRoles('Admin', 'Manager'), asyn
   }
 });
 
+const documentBrandingUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 1, fileSize: 2 * 1024 * 1024 },
+  fileFilter: (req, file, callback) => {
+    const mimeType = String(file.mimetype || '').split(';')[0].trim().toLowerCase();
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(mimeType)) {
+      return callback(Object.assign(new Error('Upload a PNG, JPG, or WebP stamp image.'), { statusCode: 400 }));
+    }
+    callback(null, true);
+  },
+}).single('stamp');
+
+app.get('/api/admin/document-branding', requireRoles('Admin'), async (req, res) => {
+  try {
+    return res.json(await getDocumentBrandingSettings());
+  } catch (error) {
+    console.error('Load document branding settings error:', error?.message || error);
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to load document branding settings.' });
+  }
+});
+
+app.put('/api/admin/document-branding', requireRoles('Admin'), (req, res, next) => {
+  documentBrandingUpload(req, res, (error) => {
+    if (error) return res.status(error.statusCode || 400).json({ error: error.message || 'Invalid stamp upload.' });
+    next();
+  });
+}, async (req, res) => {
+  try {
+    return res.json(await updateDocumentBrandingSettings({
+      file: req.file,
+      widthInches: req.body?.widthInches,
+      heightInches: req.body?.heightInches,
+      maintainAspectRatio: req.body?.maintainAspectRatio,
+    }));
+  } catch (error) {
+    console.error('Save document branding settings error:', error?.message || error);
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to save document branding settings.' });
+  }
+});
+
 app.get('/api/admin/ai-approvals', requireRoles('Admin'), async (req, res) => {
   try {
     const { authorizingAdminId, ...settings } = await getAiApprovalSettings();
@@ -2193,7 +2234,11 @@ app.use((err, req, res, next) => {
 export { app };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  app.listen(port, () => {
-    console.log(`Riiroow API is running on http://localhost:${port}`);
+  loadDocumentBrandingIntoProcess().catch((error) => {
+    console.error('Unable to load saved property stamp settings; using the bundled default stamp:', error?.message || error);
+  }).finally(() => {
+    app.listen(port, () => {
+      console.log(`Riiroow API is running on http://localhost:${port}`);
+    });
   });
 }
