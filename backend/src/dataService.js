@@ -635,29 +635,15 @@ export const terminateLease = async (id, note = '') => {
 
 export const deleteTerminatedLease = async (id) => {
   if (supabase) {
-    const { data: current, error: readError } = await supabase
-      .from('leases')
-      .select('id, status')
-      .eq('id', id)
-      .maybeSingle();
-    if (readError) throw readError;
-    if (!current) throw new Error('Lease record not found.');
-    if (String(current.status || '').toLowerCase() !== 'terminated') {
-      throw Object.assign(new Error('Only terminated leases can be permanently deleted.'), { code: 'LEASE_NOT_TERMINATED' });
-    }
-
-    const { data, error } = await supabase
-      .from('leases')
-      .delete()
-      .eq('id', id)
-      .select('id')
-      .maybeSingle();
+    const { data, error } = await supabase.rpc('admin_delete_terminated_lease_history', {
+      p_lease_id: id,
+    });
     if (error) {
-      if (error.code === '23503') {
-        throw Object.assign(
-          new Error('This terminated lease still has linked historical records. Preserve or resolve those records before permanently deleting the lease.'),
-          { code: 'LEASE_HAS_RETAINED_HISTORY', cause: error },
-        );
+      if (/only terminated leases/i.test(String(error.message || ''))) {
+        throw Object.assign(new Error('Only terminated leases can be permanently deleted.'), { code: 'LEASE_NOT_TERMINATED' });
+      }
+      if (/lease not found/i.test(String(error.message || ''))) {
+        throw new Error('Lease record not found.');
       }
       throw error;
     }
@@ -672,7 +658,12 @@ export const deleteTerminatedLease = async (id) => {
   if (String(leases[index].status || '').toLowerCase() !== 'terminated') {
     throw Object.assign(new Error('Only terminated leases can be permanently deleted.'), { code: 'LEASE_NOT_TERMINATED' });
   }
+  const lease = leases[index];
+  const tenantId = String(lease.tenant_id ?? lease.tenantId ?? '');
   state.leases = leases.filter((entry) => String(entry.id) !== String(id));
+  for (const key of ['payments','rentReceipts','securityDepositTransactions','propertyInspections','propertyHandovers','tenantHistoryEntries','tenantHistoryCorrectionRequests','formerTenantRequests','leaseDocuments','leaseDocumentAccess','leaseSigningSessions','leaseSigningEvents','tenantQrAccess','tenantQrSessions']) {
+    state[key] = (state[key] || []).filter((entry) => String(entry.lease_id ?? entry.leaseId ?? '') !== String(id));
+  }
   saveData(state);
   return true;
 };
@@ -1381,20 +1372,18 @@ export const updateEntity = async (entityName, id, payload) => {
 export const deleteEntity = async (entityName, id) => {
   if (supabase) {
     if (entityName === 'tenants') {
-      const [leasesResult, paymentsResult] = await Promise.all([
-        supabase.from('leases').select('id').eq('tenant_id', id).limit(1),
-        supabase.from('payments').select('id').eq('tenant_id', id).limit(1),
-      ]);
-
-      if (leasesResult.error) throw leasesResult.error;
-      if (paymentsResult.error) throw paymentsResult.error;
-
-      if ((leasesResult.data || []).length || (paymentsResult.data || []).length) {
-        throw Object.assign(
-          new Error('Tenants with historical records cannot be deleted. Terminate the lease instead to preserve records.'),
-          { code: 'TENANT_HAS_HISTORY' },
-        );
+      const { data, error } = await supabase.rpc('admin_delete_tenant_history', {
+        p_tenant_id: id,
+      });
+      if (error) {
+        if (/terminate all tenant leases/i.test(String(error.message || ''))) {
+          throw Object.assign(new Error('Terminate all tenant leases before permanently deleting the tenant.'), { code: 'TENANT_HAS_ACTIVE_LEASE' });
+        }
+        if (/tenant not found/i.test(String(error.message || ''))) throw new Error('Tenant record not found.');
+        throw error;
       }
+      if (!data) throw new Error('Tenant record was not deleted.');
+      return true;
     }
 
     try {
