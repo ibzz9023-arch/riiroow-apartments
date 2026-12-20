@@ -476,7 +476,7 @@ export default function DocumentArchive({ requestJson, token, role }) {
                   </div>
                   <div className="document-archive-item-actions">
                     <button type="button" className="small-btn" onClick={() => downloadLeaseDocument(item)}>Download</button>
-                    {['admin', 'manager'].includes(role) && !(role === 'manager' && item.documentType === 'signed_lease') ? (
+                    {String(role || '').toLowerCase() === 'admin' ? (
                       <button type="button" className="small-btn danger" onClick={() => permanentlyDeleteLeaseDocument(item)} disabled={busy}>Delete</button>
                     ) : null}
                   </div>
