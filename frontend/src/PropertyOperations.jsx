@@ -204,13 +204,13 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
   };
   const applyManagerStampToHandoverPdf = async (item) => {
     if (!selectedDocumentHandover || !item?.id) return;
-    if (!window.confirm('Apply your saved Manager company stamp to the last page of this PDF and save it as a new version? The property stamp will not be used.')) return;
+    if (!window.confirm('Apply your saved Manager company stamp using its saved page and position settings, and save as a new version? The property stamp will not be used.')) return;
     setBusy(true); setError(''); setNotice('');
     try {
       const result = await requestJson('/api/handovers/' + encodeURIComponent(selectedDocumentHandover) + '/documents/' + encodeURIComponent(item.id) + '/manager-stamp', { method: 'POST' });
       await loadDocuments(selectedDocumentHandover);
       setPreviewDocument({ id: result.document.id, url: result.document.url, label: 'Manager-stamped PDF — version ' + result.version });
-      setNotice('Manager saved stamp applied to the last page. A new PDF version was saved; the source PDF is unchanged.');
+      setNotice('Manager saved stamp applied using its saved placement settings. A new PDF version was saved; the source PDF is unchanged.');
     } catch (stampError) { setError(stampError.message || 'Unable to apply Manager stamp.'); }
     finally { setBusy(false); }
   };
