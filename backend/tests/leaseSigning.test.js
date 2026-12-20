@@ -131,7 +131,9 @@ test('createSignedLeasePdf generates a readable PDF with both signatures and arc
   assert.ok(decodedGlyphRuns.includes('PURPOSE OF THE AGREEMENT'));
   assert.ok(decodedGlyphRuns.includes('RENTAL PAYMENT'));
   assert.ok(decodedGlyphRuns.includes('GENERAL CONDITIONS AND DISPUTE RESOLUTION'));
-  assert.ok(decodedGlyphRuns.includes('The premises shall be used exclusively for private residential purposes.'));\n  assert.ok(decodedGlyphRuns.includes('CUSTOM CLAUSE – QUIET HOURS'));\n  assert.ok(decodedGlyphRuns.includes('Residents must observe the quiet hours from 10 PM to 7 AM.'));
+  assert.ok(decodedGlyphRuns.includes('The premises shall be used exclusively for private residential purposes.'));
+  assert.ok(decodedGlyphRuns.includes('CUSTOM CLAUSE – QUIET HOURS'));
+  assert.ok(decodedGlyphRuns.includes('Residents must observe the quiet hours from 10 PM to 7 AM.'));
 });
 
 test('the standard lease contains all sixteen approved clauses and detects renewals', () => {
