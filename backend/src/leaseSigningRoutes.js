@@ -770,6 +770,21 @@ leaseSigningRouter.post('/:id/signing/:sessionId/regenerate-pdf', managerOnly, a
       if (removeError) console.warn('Unregistered regenerated lease PDF could not be cleaned up:', removeError.message || removeError);
       throw insertError;
     }
+    // Point the shared signing session at the newest corrected archive copy.
+    // The original PDF remains an immutable lease_documents record; manager
+    // downloads and the PIN-verified tenant portal now resolve this latest copy.
+    const correctedHash = crypto.createHash('sha256').update(pdf).digest('hex');
+    const { error: sessionUpdateError } = await supabaseServiceRole
+      .from('lease_signing_sessions')
+      .update({
+        final_document_id: document.id,
+        final_document_sha256: correctedHash,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', session.id)
+      .eq('lease_id', session.lease_id);
+    if (sessionUpdateError) throw sessionUpdateError;
+
     await recordSigningEvent({
       leaseId: session.lease_id,
       sessionId: session.id,
@@ -781,13 +796,14 @@ leaseSigningRouter.post('/:id/signing/:sessionId/regenerate-pdf', managerOnly, a
         documentId: document.id,
         regeneratedCopy: true,
         originalDocumentId: session.final_document_id,
-        sha256: crypto.createHash('sha256').update(pdf).digest('hex'),
+        sha256: correctedHash,
         fileSize: pdf.length,
+        latestDocumentForManagerAndTenant: true,
       },
     });
     return res.status(201).json({
       document,
-      message: 'A corrected signed-lease copy was added. The original signed PDF remains unchanged.',
+      message: 'A corrected signed-lease copy was added as the latest PDF for management and the tenant. The original signed PDF remains unchanged.',
     });
   } catch (error) {
     return sendError(res, error, 'Unable to regenerate the signed lease PDF.');
