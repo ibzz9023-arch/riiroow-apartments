@@ -605,7 +605,7 @@ export const createHandoverRouter = ({
       if (source.caption === 'HANDOVER_DOCUMENT:SIGNED') throw fail('Final signed handover PDFs are protected. Stamp an editable version before formal signing.', 409);
 
       const { data: stampSettings, error: settingsError } = await client.from('document_branding_settings')
-        .select('manager_stamp_path, manager_stamp_width_inches, manager_stamp_height_inches, manager_stamp_maintain_aspect_ratio')
+        .select('manager_stamp_path, manager_stamp_width_inches, manager_stamp_height_inches, manager_stamp_maintain_aspect_ratio, manager_stamp_page, manager_stamp_horizontal_position, manager_stamp_vertical_position')
         .eq('id', 1).maybeSingle();
       if (settingsError) throw settingsError;
       if (!stampSettings?.manager_stamp_path) throw fail('Upload and save a Manager company stamp in Document Branding before stamping this PDF.', 409);
@@ -618,13 +618,23 @@ export const createHandoverRouter = ({
       const pdf = await EditablePdfDocument.load(sourceBytes, { updateMetadata: false });
       const mime = stampSettings.manager_stamp_path.toLowerCase().endsWith('.jpg') || stampSettings.manager_stamp_path.toLowerCase().endsWith('.jpeg') ? 'jpg' : 'png';
       const stampImage = mime === 'jpg' ? await pdf.embedJpg(stampBytes) : await pdf.embedPng(stampBytes);
-      const page = pdf.getPages()[pdf.getPageCount() - 1];
-      const pageSize = page.getSize();
+      const pages = pdf.getPages();
+      const pageSetting = ['first', 'last', 'all'].includes(stampSettings.manager_stamp_page) ? stampSettings.manager_stamp_page : 'last';
+      const horizontal = ['left', 'center', 'right'].includes(stampSettings.manager_stamp_horizontal_position) ? stampSettings.manager_stamp_horizontal_position : 'center';
+      const vertical = ['top', 'center', 'bottom'].includes(stampSettings.manager_stamp_vertical_position) ? stampSettings.manager_stamp_vertical_position : 'center';
       const width = Math.max(7.2, Math.min(252, Number(stampSettings.manager_stamp_width_inches || 0.75) * 72));
       const height = Math.max(7.2, Math.min(252, Number(stampSettings.manager_stamp_height_inches || 0.75) * 72));
       const drawWidth = stampSettings.manager_stamp_maintain_aspect_ratio ? Math.min(width, height * stampImage.width / stampImage.height) : width;
       const drawHeight = stampSettings.manager_stamp_maintain_aspect_ratio ? Math.min(height, width * stampImage.height / stampImage.width) : height;
-      page.drawImage(stampImage, { x: (pageSize.width - drawWidth) / 2, y: (pageSize.height - drawHeight) / 2, width: drawWidth, height: drawHeight });
+      pages.forEach((page, index) => {
+        const matches = pageSetting === 'all' || (pageSetting === 'first' && index === 0) || (pageSetting === 'last' && index === pages.length - 1);
+        if (!matches) return;
+        const pageSize = page.getSize();
+        const margin = 36;
+        const x = horizontal === 'left' ? margin : horizontal === 'right' ? pageSize.width - margin - drawWidth : (pageSize.width - drawWidth) / 2;
+        const y = vertical === 'top' ? pageSize.height - margin - drawHeight : vertical === 'bottom' ? margin : (pageSize.height - drawHeight) / 2;
+        page.drawImage(stampImage, { x: Math.max(0, x), y: Math.max(0, y), width: drawWidth, height: drawHeight });
+      });
       const stampedBytes = Buffer.from(await pdf.save());
       const { data: versions, error: versionsError } = await client.from('property_handover_evidence')
         .select('caption').eq('property_id', propertyId).eq('handover_id', handover.id)
