@@ -202,6 +202,19 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
     } catch (uploadError) { setError(uploadError.message || 'Unable to upload the edited PDF.'); }
     finally { setBusy(false); }
   };
+  const applyManagerStampToHandoverPdf = async (item) => {
+    if (!selectedDocumentHandover || !item?.id) return;
+    if (!window.confirm('Apply your saved Manager company stamp using its saved page and position settings, and save as a new version? The property stamp will not be used.')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await requestJson('/api/handovers/' + encodeURIComponent(selectedDocumentHandover) + '/documents/' + encodeURIComponent(item.id) + '/manager-stamp', { method: 'POST' });
+      await loadDocuments(selectedDocumentHandover);
+      setPreviewDocument({ id: result.document.id, url: result.document.url, label: 'Manager-stamped PDF — version ' + result.version });
+      setNotice('Manager saved stamp applied using its saved placement settings. A new PDF version was saved; the source PDF is unchanged.');
+    } catch (stampError) { setError(stampError.message || 'Unable to apply Manager stamp.'); }
+    finally { setBusy(false); }
+  };
+
   const completeHandover = async (item) => {
     if (!window.confirm('Mark this handover as completed? This records the manager acknowledgement. The tenant can acknowledge it separately through their verified QR session.')) return;
     setBusy(true); setError(''); setNotice('');
@@ -387,9 +400,9 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
           </form>
           <div className="handover-evidence-list"><h4>Saved PDF versions</h4>
             {!selectedDocumentHandover ? <p className="muted">Choose a handover record to see its original and edited PDFs.</p> : documentsLoading ? <p>Loading documents…</p> : handoverDocuments.length ? handoverDocuments.map((item) => {
-              const label = item.caption === "HANDOVER_DOCUMENT:ORIGINAL" ? "Original generated draft PDF" : item.caption === "HANDOVER_DOCUMENT:SIGNED" ? "Final signed handover PDF" : "Edited PDF — version " + String(item.caption || "").split(":").pop();
+              const label = item.caption === "HANDOVER_DOCUMENT:ORIGINAL" ? "Original generated draft PDF" : item.caption === "HANDOVER_DOCUMENT:SIGNED" ? "Final signed handover PDF" : item.caption.startsWith("HANDOVER_DOCUMENT:MANAGER_STAMPED:") ? "Manager-stamped PDF — version " + String(item.caption || "").split(":").pop() : "Edited PDF — version " + String(item.caption || "").split(":").pop();
               const protectedSignedPdf = item.caption === 'HANDOVER_DOCUMENT:SIGNED';
-              return <p key={item.id}><button type="button" className="small-btn" onClick={() => setPreviewDocument({ id: item.id, url: item.url, label })}>Preview in browser</button> <a href={item.url} target="_blank" rel="noreferrer">{label}</a> <span className="muted">({Math.ceil(item.file_size / 1024)} KB · {dateLabel(item.created_at)})</span> {protectedSignedPdf ? <span className="muted">· Protected</span> : <button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHandoverDocument(item, label)}>Delete PDF</button>}</p>;
+              return <p key={item.id}><button type="button" className="small-btn" onClick={() => setPreviewDocument({ id: item.id, url: item.url, label })}>Preview in browser</button> <a href={item.url} target="_blank" rel="noreferrer">{label}</a> <span className="muted">({Math.ceil(item.file_size / 1024)} KB · {dateLabel(item.created_at)})</span> {protectedSignedPdf ? <span className="muted">· Protected</span> : <><button type="button" className="small-btn" disabled={busy} onClick={() => void applyManagerStampToHandoverPdf(item)}>Apply Manager saved stamp</button> <button type="button" className="small-btn danger" disabled={busy} onClick={() => void deleteHandoverDocument(item, label)}>Delete PDF</button></>}</p>;
             }) : <p className="muted">No PDF versions saved yet. Generate the original PDF to begin.</p>}
           </div>
           {previewDocument?.url ? <div className="handover-pdf-preview" style={{ marginTop: 16 }}>
