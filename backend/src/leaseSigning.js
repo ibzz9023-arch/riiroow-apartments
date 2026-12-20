@@ -109,6 +109,8 @@ const LAYOUT = {
   detailRowHeight: 27.375,
   signatureGap: 22.5,
   signatureHeight: 75,
+  signatureImageWidth: 2.25 * 72,
+  signatureImageHeight: 0.49 * 72,
 };
 
 const addPageIfNeeded = (doc, y, requiredHeight, bottom = 51) => {
@@ -188,21 +190,21 @@ const drawSignatureBlock = (doc, {
   doc.font('Helvetica-Bold').fontSize(9.75).fillColor('#222222')
     .text('LANDLORD / AUTHORISED MANAGER', rightX, top + 5, { width: columnWidth, lineBreak: false });
 
-  // Each handwritten signature is contained within a clearly defined box.
-  // PDFKit's fit option preserves the original signature proportions.
+  // Both tenant and manager signature images use the requested exact print size:
+  // 2.25 inches wide × 0.49 inches high (162 × 35.28 PDF points).
   [leftX, rightX].forEach((x) => {
     doc.rect(x, signatureBoxTop, columnWidth, signatureBoxHeight)
       .lineWidth(0.75).strokeColor('#888888').stroke();
   });
-  doc.image(tenantSignature, leftX + 7, signatureBoxTop + 5, {
-    fit: [columnWidth - 14, signatureBoxHeight - 10],
-    align: 'center',
-    valign: 'center',
+  const signatureImageX = (x) => x + (columnWidth - LAYOUT.signatureImageWidth) / 2;
+  const signatureImageY = signatureBoxTop + (signatureBoxHeight - LAYOUT.signatureImageHeight) / 2;
+  doc.image(tenantSignature, signatureImageX(leftX), signatureImageY, {
+    width: LAYOUT.signatureImageWidth,
+    height: LAYOUT.signatureImageHeight,
   });
-  doc.image(managerSignature, rightX + 7, signatureBoxTop + 5, {
-    fit: [columnWidth - 14, signatureBoxHeight - 10],
-    align: 'center',
-    valign: 'center',
+  doc.image(managerSignature, signatureImageX(rightX), signatureImageY, {
+    width: LAYOUT.signatureImageWidth,
+    height: LAYOUT.signatureImageHeight,
   });
 
   doc.font('Helvetica').fontSize(9.25).fillColor('#222222')
