@@ -369,7 +369,8 @@ export const createSignedLeasePdf = ({
       agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
     );
     y = addSectionHeading(doc, '4. Agreement Clauses', y);
-    for (const clause of LEASE_AGREEMENT_CLAUSES) {
+    const agreementClauses = Array.isArray(snapshot.agreement_clauses) && snapshot.agreement_clauses.length ? snapshot.agreement_clauses : LEASE_AGREEMENT_CLAUSES;
+    for (const clause of agreementClauses) {
       const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
         .heightOfString(clause.title, { width: LAYOUT.contentWidth });
       const bodyHeight = doc.font('Helvetica').fontSize(9.5)
