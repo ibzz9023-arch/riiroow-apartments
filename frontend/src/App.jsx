@@ -84,6 +84,7 @@ const emptyLeaseForm = {
   securityDeposit: '',
   status: 'Active',
   notes: '',
+  agreementClauses: LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
 };
 
 const emptyPaymentForm = {
@@ -2230,6 +2231,7 @@ const handleLogin = async (event) => {
         securityDeposit: Number(leaseForm.securityDeposit || 0),
         status: leaseForm.status,
         notes: leaseForm.notes,
+        agreementClauses: leaseForm.agreementClauses,
       };
 
       if (editingLeaseId && String(user?.role || '').toLowerCase() === 'manager') {
@@ -2996,7 +2998,7 @@ const handleLogin = async (event) => {
 
   <section class="agreement-clauses">
     <h2>4. Agreement Clauses</h2>
-    ${LEASE_AGREEMENT_CLAUSES.map((clause) => `
+    ${(Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses : LEASE_AGREEMENT_CLAUSES).map((clause) => `
       <div class="clause">
         <strong>${safe(clause.title)}</strong>
         <p>${safe(clause.body)}</p>
@@ -3093,6 +3095,7 @@ const handleLogin = async (event) => {
       securityDeposit: lease.securityDeposit ?? '',
       status: lease.status ?? 'Active',
       notes: lease.notes ?? '',
+      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '' })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
     });
     setActiveTab('leases');
   };
@@ -3116,6 +3119,7 @@ const handleLogin = async (event) => {
       securityDeposit: lease.securityDeposit ?? '',
       status: 'Active',
       notes: `${lease.notes ? `${lease.notes} ` : ''}Lease renewed from ${currentEndDate || 'previous term'}.`,
+      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '' })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
     });
     setActiveTab('leases');
     setInfoMessage(`Renewing lease ${lease.id}. Enter the new end date and save.`);
@@ -4936,6 +4940,23 @@ const handleLogin = async (event) => {
                           placeholder="Optional lease notes"
                         />
                       </label>
+
+                      <div className="lease-clause-editor">
+                        <h4>Agreement Clauses (editable for this lease)</h4>
+                        <p className="muted">Edit clause titles and wording before preparing the lease for signing. Press Enter in a title field to add the next clause.</p>
+                        {leaseForm.agreementClauses.map((clause, index) => (
+                          <div className="lease-clause-row" key={`lease-clause-${index}`}>
+                            <label>Clause {index + 1} title
+                              <input value={clause.title} onChange={(event) => setLeaseForm((prev) => ({ ...prev, agreementClauses: prev.agreementClauses.map((item, itemIndex) => itemIndex === index ? { ...item, title: event.target.value } : item) }))} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); setLeaseForm((prev) => ({ ...prev, agreementClauses: [...prev.agreementClauses, { title: `CLAUSE ${prev.agreementClauses.length + 1}`, body: '' }] })); } }} />
+                            </label>
+                            <label>Clause wording
+                              <textarea rows="3" value={clause.body} onChange={(event) => setLeaseForm((prev) => ({ ...prev, agreementClauses: prev.agreementClauses.map((item, itemIndex) => itemIndex === index ? { ...item, body: event.target.value } : item) }))} />
+                            </label>
+                            <button className="secondary-btn" type="button" onClick={() => setLeaseForm((prev) => ({ ...prev, agreementClauses: prev.agreementClauses.filter((_, itemIndex) => itemIndex !== index) }))}>Remove clause</button>
+                          </div>
+                        ))}
+                        <button className="secondary-btn" type="button" onClick={() => setLeaseForm((prev) => ({ ...prev, agreementClauses: [...prev.agreementClauses, { title: `CLAUSE ${prev.agreementClauses.length + 1}`, body: '' }] }))}>+ Add clause</button>
+                      </div>
                     </div>
 
                     <div className="form-actions">

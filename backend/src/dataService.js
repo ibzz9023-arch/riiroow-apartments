@@ -86,6 +86,7 @@ const toLegacyLease = (row = {}) => ({
   securityDeposit: Number(row.security_deposit ?? row.securityDeposit ?? 0),
   status: row.status ?? 'Active',
   notes: row.notes ?? '',
+  agreementClauses: row.agreement_clauses ?? row.agreementClauses ?? null,
 });
 
 const toLegacyPayment = (row = {}) => {
@@ -486,6 +487,7 @@ export const createLease = async (payload = {}) => {
     security_deposit: Number(payload.security_deposit ?? payload.securityDeposit ?? 0),
     status: payload.status ?? 'Active',
     notes: payload.notes ?? '',
+    agreement_clauses: Array.isArray(payload.agreementClauses) ? payload.agreementClauses : null,
   };
 
   const usesLegacyIds =
@@ -540,6 +542,7 @@ export const updateLease = async (id, payload = {}) => {
     security_deposit: Number(payload.security_deposit ?? payload.securityDeposit ?? 0),
     status: payload.status ?? 'Active',
     notes: payload.notes ?? '',
+    agreement_clauses: Array.isArray(payload.agreementClauses) ? payload.agreementClauses : null,
   };
 
   if (!validUuidPattern.test(String(id))) {
