@@ -5,11 +5,12 @@ const SUPPORTED_TARGETS = new Set(['so', 'ar']);
 const MAX_TEXTS = 100;
 const MAX_TEXT_LENGTH = 4000;
 const MAX_TOTAL_LENGTH = 30000;
+const OPENAI_MODEL = 'gpt-6.3-astra';
 
 export const translateDocumentTexts = async (
   texts,
   targetLanguage,
-  { apiKey = process.env.GOOGLE_CLOUD_TRANSLATION_API_KEY, fetchImpl = globalThis.fetch } = {},
+  { apiKey = process.env.OPENAI_API_KEY, fetchImpl = globalThis.fetch } = {},
 ) => {
   if (!SUPPORTED_TARGETS.has(targetLanguage)) {
     throw Object.assign(new Error('Choose Somali or Arabic as the translation language.'), { statusCode: 400 });
@@ -20,31 +21,63 @@ export const translateDocumentTexts = async (
     throw Object.assign(new Error('The translation text is empty or exceeds the allowed size.'), { statusCode: 400 });
   }
   if (!apiKey) {
-    throw Object.assign(new Error('Automatic translation is not configured. Add GOOGLE_CLOUD_TRANSLATION_API_KEY to the backend environment.'), { statusCode: 503 });
+    throw Object.assign(new Error('Automatic translation is not configured. Add OPENAI_API_KEY to the backend environment.'), { statusCode: 503 });
   }
 
-  const params = new URLSearchParams({ key: apiKey, source: 'en', target: targetLanguage, format: 'text' });
-  texts.forEach((value) => params.append('q', value));
+  const languageName = targetLanguage === 'so' ? 'Somali' : 'Arabic';
   let response;
   try {
-    response = await fetchImpl('https://translation.googleapis.com/language/translate/v2', {
+    response = await fetchImpl('https://api.openai.com/v1/responses', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: params.toString(),
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: OPENAI_MODEL,
+        store: false,
+        instructions: [
+          `Translate each supplied English text into formal, natural ${languageName} suitable for a residential lease or property handover document.`,
+          'Preserve the complete legal and factual meaning. Do not summarize, omit, add obligations, or alter the level of certainty.',
+          'Preserve names, addresses, identifiers, dates, amounts, measurements, numbers, and placeholders exactly as written.',
+          'Preserve paragraph breaks and punctuation where practical. Return only a JSON object with a translations array in the same order as the input texts.',
+          'Each array item must be a string. Do not add explanations or markdown.',
+        ].join(' '),
+        input: JSON.stringify({ texts }),
+        text: { format: { type: 'json_object' } },
+      }),
     });
   } catch {
-    throw Object.assign(new Error('The translation service could not be reached. Nothing was saved.'), { statusCode: 502 });
+    throw Object.assign(new Error('OpenAI could not be reached. Nothing was saved.'), { statusCode: 502 });
   }
   if (!response.ok) {
-    throw Object.assign(new Error('Google Cloud Translation could not translate the text. Check the API key, billing and Translation API configuration. Nothing was saved.'), { statusCode: 502 });
+    const providerError = await response.json().catch(() => null);
+    const code = providerError?.error?.code;
+    const message = code === 'insufficient_quota'
+      ? 'OpenAI API billing or available credit needs attention. Nothing was saved.'
+      : 'OpenAI could not translate the text. Check the API key and API billing. Nothing was saved.';
+    throw Object.assign(new Error(message), { statusCode: 502 });
   }
+
   const payload = await response.json().catch(() => null);
-  const translated = payload?.data?.translations;
-  if (!Array.isArray(translated) || translated.length !== texts.length
-    || translated.some((item) => typeof item?.translatedText !== 'string' || !item.translatedText.trim())) {
-    throw Object.assign(new Error('The translation service returned an incomplete result. Nothing was saved.'), { statusCode: 502 });
+  const outputText = payload?.output
+    ?.filter((item) => item.type === 'message')
+    .flatMap((item) => item.content || [])
+    .filter((item) => item.type === 'output_text')
+    .map((item) => item.text)
+    .join('');
+  let parsed;
+  try {
+    parsed = JSON.parse(outputText || '');
+  } catch {
+    throw Object.assign(new Error('OpenAI returned an unreadable translation result. Nothing was saved.'), { statusCode: 502 });
   }
-  return translated.map((item) => item.translatedText);
+  const translated = parsed?.translations;
+  if (!Array.isArray(translated) || translated.length !== texts.length
+    || translated.some((value) => typeof value !== 'string' || !value.trim())) {
+    throw Object.assign(new Error('OpenAI returned an incomplete translation. Nothing was saved.'), { statusCode: 502 });
+  }
+  return translated;
 };
 
 export const createDocumentTranslationRouter = ({
