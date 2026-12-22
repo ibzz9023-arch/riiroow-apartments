@@ -19,3 +19,21 @@ test('Arabic PDFs embed Noto Naskh and a Unicode character map',async()=>{
  const raw=(await pdfBuffer()).toString('latin1');
  assert.match(raw,/NotoNaskhArabic/); assert.match(raw,/\/FontFile2/); assert.match(raw,/\/ToUnicode/);
 });
+test('Arabic document layout mirrors manually positioned columns for RTL reading order', () => {
+  const calls = [];
+  const doc = {
+    page: { width: 595, margins: { left: 52, right: 52 } },
+    x: 52,
+    registerFont() {},
+    font() { return this; },
+    text(...args) { calls.push(args); return this; },
+    heightOfString() { return 12; },
+    widthOfString() { return 12; },
+  };
+  configureArabicPdfText(doc, 'ar');
+  doc.text('اسم المستأجر', 52, 100, { width: 138 });
+  doc.text('رقم الوحدة', 405, 100, { width: 138 });
+  assert.equal(calls[0][1], 405);
+  assert.equal(calls[1][1], 52);
+  assert.equal(calls[0][3].align, 'right');
+});
