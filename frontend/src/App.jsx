@@ -83,9 +83,8 @@ const emptyLeaseForm = {
   monthlyRent: '',
   securityDeposit: '',
   status: 'Active',
-  language: 'en',
   notes: '',
-  agreementClauses: LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
+  agreementClauses: LEASE_AGREEMENT_CLAUSES.map(({ title, body }) => ({ title, body })),
 };
 
 const emptyPaymentForm = {
@@ -2231,7 +2230,6 @@ const handleLogin = async (event) => {
         monthlyRent: Number(leaseForm.monthlyRent || 0),
         securityDeposit: Number(leaseForm.securityDeposit || 0),
         status: leaseForm.status,
-        documentLanguage: leaseForm.language || 'en',
         notes: leaseForm.notes,
         agreementClauses: leaseForm.agreementClauses,
       };
@@ -3098,9 +3096,8 @@ const handleLogin = async (event) => {
       monthlyRent: lease.monthlyRent ?? '',
       securityDeposit: lease.securityDeposit ?? '',
       status: lease.status ?? 'Active',
-      language: lease.documentLanguage ?? lease.document_language ?? 'en',
       notes: lease.notes ?? '',
-      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '', translations: clause.translations || {} })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
+      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '' })) : LEASE_AGREEMENT_CLAUSES.map(({ title, body }) => ({ title, body })),
     });
     setActiveTab('leases');
   };
@@ -3123,10 +3120,8 @@ const handleLogin = async (event) => {
       monthlyRent: lease.monthlyRent ?? '',
       securityDeposit: lease.securityDeposit ?? '',
       status: 'Active',
-      language: lease.documentLanguage ?? lease.document_language ?? 'en',
       notes: `${lease.notes ? `${lease.notes} ` : ''}Lease renewed from ${currentEndDate || 'previous term'}.`,
-      notesTranslations: {},
-      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '', translations: clause.translations || {} })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
+      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '' })) : LEASE_AGREEMENT_CLAUSES.map(({ title, body }) => ({ title, body })),
     });
     setActiveTab('leases');
     setInfoMessage(`Renewing lease ${lease.id}. Enter the new end date and save.`);
@@ -4878,15 +4873,6 @@ const handleLogin = async (event) => {
                         />
                       </label>
                       <label>
-                        Lease document language
-                        <select value={leaseForm.language || 'en'} onChange={(e) => setLeaseForm((prev) => ({ ...prev, language: e.target.value }))}>
-                          <option value="en">English</option>
-                          <option value="so">Somali (Soomaali)</option>
-                          <option value="ar">Arabic (العربية)</option>
-                        </select>
-                      </label>
-
-                      <label>
                         End date
                         <input
                           type="date"
@@ -4964,12 +4950,9 @@ const handleLogin = async (event) => {
                             <label>Clause {index + 1} title
                               <input value={clause.title} onChange={(event) => setLeaseForm((prev) => ({ ...prev, agreementClauses: prev.agreementClauses.map((item, itemIndex) => itemIndex === index ? { ...item, title: event.target.value } : item) }))} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); setLeaseForm((prev) => ({ ...prev, agreementClauses: [...prev.agreementClauses, { title: `CLAUSE ${prev.agreementClauses.length + 1}`, body: '' }] })); } }} />
                             </label>
-                            <label>Clause wording (English source)
+                            <label>Clause wording
                               <textarea rows="3" value={clause.body} onChange={(event) => setLeaseForm((prev) => ({ ...prev, agreementClauses: prev.agreementClauses.map((item, itemIndex) => itemIndex === index ? { ...item, body: event.target.value } : item) }))} />
                             </label>
-                            {leaseForm.language !== 'en' && clause.translations?.[leaseForm.language]?.sourceBody === clause.body ? (
-                              <p className="muted"><strong>{leaseForm.language === 'so' ? 'Somali translation' : 'Arabic translation'}:</strong> {clause.translations[leaseForm.language].body}</p>
-                            ) : null}
                             <button className="secondary-btn" type="button" onClick={() => setLeaseForm((prev) => ({ ...prev, agreementClauses: prev.agreementClauses.filter((_, itemIndex) => itemIndex !== index) }))}>Remove clause</button>
                           </div>
                         ))}
