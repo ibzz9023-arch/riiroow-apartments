@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
+import multer from 'multer';
 import { supabaseServiceRole } from './supabaseClient.js';
 import { getSessionSecret, requireRoles } from './authSession.js';
 import QRCode from 'qrcode';
@@ -9,7 +10,8 @@ import {
   hashLeaseDocumentToken,
   leaseDocumentTokenMatchesHash,
 } from './leaseDocumentTokens.js';
-import { createSignedLeasePdf, decodeSignaturePng, hashLeaseSnapshot } from './leaseSigning.js';
+import { createSignedLeasePdf, createUnsignedLeasePreviewPdf, decodeSignaturePng, hashLeaseSnapshot } from './leaseSigning.js';
+import { createSignedCustomLeasePdf, validateCustomLeasePdf } from './customLeasePdf.js';
 import { requireTenantQrSession } from './tenantQrAuth.js';
 
 export const leaseSigningRouter = Router();
@@ -17,6 +19,10 @@ export const tenantLeaseSigningRouter = Router();
 const BUCKET = 'lease-documents';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const managerOnly = requireRoles('Admin', 'Manager');
+const customLeaseUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 9 * 1024 * 1024, files: 1 },
+}).single('document');
 const getDocumentTokenSecret = () => {
   const configured = String(process.env.LEASE_DOCUMENT_TOKEN_SECRET || '').trim();
   if (!configured) return getSessionSecret();
@@ -141,6 +147,7 @@ const sessionResponse = (session) => ({
   managerSignedAt: session.manager_signed_at,
   documentReady: session.status === 'signed' && Boolean(session.final_document_id),
   canRegeneratePdf: Boolean(session.tenant_signature_path && session.manager_signature_path),
+  sourceDocumentMode: session.source_document_mode || 'generated',
 });
 
 // Keep the private signature originals and their database paths after finalization.
@@ -162,6 +169,93 @@ const recordSigningEvent = async ({ leaseId, sessionId, eventType, actorType, ac
     console.error('Lease signing audit event could not be recorded:', eventType, error.message || error);
   }
 };
+const assertSourceDocumentUnchanged = async (session) => {
+  if ((session.source_document_mode || 'generated') !== 'custom') return null;
+  if (!session.source_document_id || !/^[0-9a-f]{64}$/i.test(String(session.source_document_sha256 || ''))) {
+    throw Object.assign(new Error('The selected custom lease document is not properly pinned to this signing session.'), { statusCode: 409 });
+  }
+  const { data: document, error } = await supabaseServiceRole
+    .from('lease_documents')
+    .select('id, lease_id, original_name, mime_type, file_size, storage_path')
+    .eq('id', session.source_document_id)
+    .eq('lease_id', session.lease_id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!document || document.mime_type !== 'application/pdf' || !document.storage_path) {
+    throw Object.assign(new Error('The selected custom lease PDF is no longer available.'), { statusCode: 409 });
+  }
+  const { data: file, error: downloadError } = await supabaseServiceRole.storage.from(BUCKET).download(document.storage_path);
+  if (downloadError) throw downloadError;
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const actualHash = crypto.createHash('sha256').update(bytes).digest('hex');
+  if (actualHash !== session.source_document_sha256) {
+    throw Object.assign(new Error('The selected custom lease PDF has changed. Prepare a new signing version before signing.'), { statusCode: 409 });
+  }
+  return { document, bytes, sha256: actualHash };
+};
+
+const getSigningSourceDocument = async (session, req) => {
+  if (!session) return null;
+  const storage = supabaseServiceRole.storage.from(BUCKET);
+  let storagePath = '';
+  let name = '';
+  let fileSize = 0;
+  let versionHash = session.lease_hash;
+  let mode = session.source_document_mode || 'generated';
+  if (mode === 'custom') {
+    const selected = await assertSourceDocumentUnchanged(session);
+    storagePath = selected.document.storage_path;
+    name = selected.document.original_name;
+    fileSize = Number(selected.document.file_size || selected.bytes.length);
+    versionHash = selected.sha256;
+  } else {
+    const qrBuffer = null;
+    const previewPdf = await createUnsignedLeasePreviewPdf({
+      snapshot: session.lease_snapshot,
+      sessionId: session.id,
+      qrBuffer,
+    });
+    if (previewPdf.length > 10 * 1024 * 1024) {
+      throw Object.assign(new Error('The generated lease preview exceeds the 10 MB document limit.'), { statusCode: 413 });
+    }
+    storagePath = `${session.lease_id}/previews/${session.id}.pdf`;
+    const { error: uploadError } = await storage.upload(storagePath, previewPdf, {
+      contentType: 'application/pdf',
+      upsert: true,
+    });
+    if (uploadError) throw uploadError;
+    name = 'Riiroow_Lease_Draft.pdf';
+    fileSize = previewPdf.length;
+    versionHash = session.lease_hash;
+    mode = 'generated';
+  }
+  const [{ data: preview, error: previewError }, { data: download, error: downloadError }] = await Promise.all([
+    storage.createSignedUrl(storagePath, 300),
+    storage.createSignedUrl(storagePath, 300, { download: name }),
+  ]);
+  if (previewError) throw previewError;
+  if (downloadError) throw downloadError;
+  return {
+    id: session.source_document_id || null,
+    name,
+    mimeType: 'application/pdf',
+    fileSize,
+    previewUrl: preview.signedUrl,
+    downloadUrl: download.signedUrl,
+    mode,
+    versionHash,
+  };
+};
+
+const assertSigningDocumentVersion = async (session, body) => {
+  const mode = session.source_document_mode || 'generated';
+  const versionHash = mode === 'custom' ? session.source_document_sha256 : session.lease_hash;
+  if (String(body?.sourceDocumentMode || '') !== mode || String(body?.sourceDocumentVersion || '') !== String(versionHash || '')) {
+    throw Object.assign(new Error('The lease document changed after it was opened. Refresh the signing screen and review the current PDF before signing.'), { statusCode: 409 });
+  }
+  if (mode === 'custom') await assertSourceDocumentUnchanged(session);
+};
+
 
 const finalizeSession = async (session, appOrigin) => {
   if (session.status === 'signed' && session.final_document_id) {
@@ -211,18 +305,36 @@ const finalizeSession = async (session, appOrigin) => {
     margin: 1,
     errorCorrectionLevel: 'M',
   });
-  const pdf = await createSignedLeasePdf({
-    snapshot: session.lease_snapshot,
-    tenantSignature,
-    managerSignature,
-    tenantSignedAt: session.tenant_signed_at,
-    managerSignedAt: session.manager_signed_at,
-    tenantName: session.tenant_name,
-    managerName: session.manager_name,
-    tenantPhoto,
-    sessionId: session.id,
-    qrBuffer,
-  });
+  let pdf;
+  if ((session.source_document_mode || 'generated') === 'custom') {
+    const selected = await assertSourceDocumentUnchanged(session);
+    pdf = await createSignedCustomLeasePdf({
+      sourcePdf: selected.bytes,
+      tenantSignature,
+      managerSignature,
+      tenantSignedAt: session.tenant_signed_at,
+      managerSignedAt: session.manager_signed_at,
+      tenantName: session.tenant_name,
+      managerName: session.manager_name,
+      leaseId: session.lease_id,
+      sessionId: session.id,
+      sourceDocumentSha256: selected.sha256,
+        qrBuffer,
+    });
+  } else {
+    pdf = await createSignedLeasePdf({
+      snapshot: session.lease_snapshot,
+      tenantSignature,
+      managerSignature,
+      tenantSignedAt: session.tenant_signed_at,
+      managerSignedAt: session.manager_signed_at,
+      tenantName: session.tenant_name,
+      managerName: session.manager_name,
+      tenantPhoto,
+      sessionId: session.id,
+      qrBuffer,
+    });
+  }
   if (pdf.length > 10 * 1024 * 1024) {
     throw Object.assign(new Error('The generated signed lease exceeds the 10 MB document limit.'), { statusCode: 413 });
   }
@@ -332,34 +444,7 @@ tenantLeaseSigningRouter.get('/:unitNumber/lease-signing', requireTenantQrSessio
       console.error('Tenant QR signed lease finalization is pending:', finalizeError?.message || finalizeError);
     }
 
-    const { data: sourceDocumentRow, error: sourceDocumentError } = await supabaseServiceRole
-      .from('lease_documents')
-      .select('id, original_name, mime_type, file_size, storage_path')
-      .eq('lease_id', current.lease.id)
-      .neq('document_type', 'signed_lease')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (sourceDocumentError) throw sourceDocumentError;
-
-    let sourceDocument = null;
-    if (sourceDocumentRow?.storage_path) {
-      const storage = supabaseServiceRole.storage.from(BUCKET);
-      const [{ data: preview, error: previewError }, { data: download, error: downloadError }] = await Promise.all([
-        storage.createSignedUrl(sourceDocumentRow.storage_path, 300),
-        storage.createSignedUrl(sourceDocumentRow.storage_path, 300, { download: sourceDocumentRow.original_name }),
-      ]);
-      if (previewError) throw previewError;
-      if (downloadError) throw downloadError;
-      sourceDocument = {
-        id: sourceDocumentRow.id,
-        name: sourceDocumentRow.original_name,
-        mimeType: sourceDocumentRow.mime_type,
-        fileSize: Number(sourceDocumentRow.file_size || 0),
-        previewUrl: preview.signedUrl,
-        downloadUrl: download.signedUrl,
-      };
-    }
+    const sourceDocument = readySession ? await getSigningSourceDocument(readySession, req) : null;
 
     return res.json({
       sourceDocument,
@@ -441,6 +526,7 @@ tenantLeaseSigningRouter.post('/:unitNumber/lease-signing/:sessionId/signature',
     if (current.leaseHash !== session.lease_hash) {
       return res.status(409).json({ error: 'Lease details changed. Ask management to prepare a new signing version.' });
     }
+    await assertSigningDocumentVersion(session, req.body);
 
     // Accept only a freshly drawn PNG. Uploaded or reusable signature images
     // are deliberately unsupported.
@@ -515,6 +601,142 @@ tenantLeaseSigningRouter.post('/:unitNumber/lease-signing/:sessionId/signature',
 });
 
 
+const uploadCustomLeaseMiddleware = (req, res, next) => {
+  customLeaseUpload(req, res, (error) => {
+    if (!error) return next();
+    const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    return res.status(status).json({ error: status === 413 ? 'Custom lease PDF must be 9 MB or smaller.' : 'Unable to read the uploaded custom lease PDF.' });
+  });
+};
+
+leaseSigningRouter.post('/:id/signing/:sessionId/source', managerOnly, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const session = await getSession(req.params.id, req.params.sessionId);
+    if (!session) return res.status(404).json({ error: 'Signing session not found.' });
+    if (session.status === 'signed' || session.manager_signed_at || session.tenant_signed_at) {
+      return res.status(409).json({ error: 'The lease document cannot be changed after either party has signed.' });
+    }
+    if (req.body?.mode !== 'generated') {
+      return res.status(400).json({ error: 'Choose the original generated Riiroow lease or upload a custom PDF.' });
+    }
+    const { data: updated, error } = await supabaseServiceRole
+      .from('lease_signing_sessions')
+      .update({
+        source_document_mode: 'generated',
+        source_document_id: null,
+        source_document_sha256: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', session.id)
+      .is('manager_signed_at', null)
+      .is('tenant_signed_at', null)
+      .select('*')
+      .single();
+    if (error) throw error;
+    await recordSigningEvent({
+      leaseId: session.lease_id,
+      sessionId: session.id,
+      eventType: 'signing_document_selected',
+      actorType: 'manager',
+      actorUserId: req.auth.sub,
+      metadata: { mode: 'generated' },
+    });
+    return res.json({
+      session: sessionResponse(updated),
+      sourceDocument: await getSigningSourceDocument(updated, req),
+    });
+  } catch (error) {
+    return sendError(res, error, 'Unable to select the original Riiroow lease.');
+  }
+});
+
+leaseSigningRouter.post('/:id/signing/:sessionId/custom-document', managerOnly, uploadCustomLeaseMiddleware, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  let uploadedPath = '';
+  let insertedDocumentId = '';
+  try {
+    const session = await getSession(req.params.id, req.params.sessionId);
+    if (!session) return res.status(404).json({ error: 'Signing session not found.' });
+    if (session.status === 'signed' || session.manager_signed_at || session.tenant_signed_at) {
+      return res.status(409).json({ error: 'The lease document cannot be replaced after either party has signed.' });
+    }
+    if (!req.file?.buffer) return res.status(400).json({ error: 'Choose a PDF file to upload.' });
+    if (req.file.mimetype !== 'application/pdf') {
+      return res.status(400).json({ error: 'Only PDF files can be used as custom lease documents.' });
+    }
+    const validated = await validateCustomLeasePdf(req.file.buffer);
+    const sourceHash = crypto.createHash('sha256').update(validated.bytes).digest('hex');
+    const storagePath = `${session.lease_id}/custom/${session.id}/${crypto.randomUUID()}.pdf`;
+    const storage = supabaseServiceRole.storage.from(BUCKET);
+    const { error: uploadError } = await storage.upload(storagePath, validated.bytes, {
+      contentType: 'application/pdf',
+      upsert: false,
+    });
+    if (uploadError) throw uploadError;
+    uploadedPath = storagePath;
+    const safeName = String(req.file.originalname || 'Custom_Lease.pdf')
+      .replaceAll('/', '_').replaceAll(String.fromCharCode(92), '_').replace(/[\x00-\x1f]/g, '_')
+      .replace(/[^A-Za-z0-9._ ()-]/g, '_')
+      .slice(0, 255) || 'Custom_Lease.pdf';
+    const { data: document, error: insertError } = await supabaseServiceRole.from('lease_documents').insert([{
+      lease_id: session.lease_id,
+      original_name: safeName,
+      storage_path: storagePath,
+      mime_type: 'application/pdf',
+      file_size: validated.bytes.length,
+      document_type: 'manual',
+      created_by: req.auth.sub,
+    }]).select('id').single();
+    if (insertError) throw insertError;
+    insertedDocumentId = document.id;
+    const { data: updated, error: updateError } = await supabaseServiceRole
+      .from('lease_signing_sessions')
+      .update({
+        source_document_mode: 'custom',
+        source_document_id: document.id,
+        source_document_sha256: sourceHash,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', session.id)
+      .is('manager_signed_at', null)
+      .is('tenant_signed_at', null)
+      .in('status', ['awaiting_tenant', 'awaiting_manager'])
+      .select('*')
+      .maybeSingle();
+    if (updateError) throw updateError;
+    if (!updated) throw Object.assign(new Error('The signing document could not be changed because a signature was submitted. Refresh the signing status.'), { statusCode: 409 });
+    uploadedPath = '';
+    insertedDocumentId = '';
+    await recordSigningEvent({
+      leaseId: session.lease_id,
+      sessionId: session.id,
+      eventType: 'custom_signing_document_uploaded',
+      actorType: 'manager',
+      actorUserId: req.auth.sub,
+      metadata: {
+        documentId: document.id,
+        fileName: safeName,
+        fileSize: validated.bytes.length,
+        pageCount: validated.pageCount,
+        sha256: sourceHash,
+      },
+    });
+    return res.status(201).json({
+      session: sessionResponse(updated),
+      sourceDocument: await getSigningSourceDocument(updated, req),
+    });
+  } catch (error) {
+    if (uploadedPath) {
+      await supabaseServiceRole.storage.from(BUCKET).remove([uploadedPath]);
+    }
+    if (insertedDocumentId) {
+      await supabaseServiceRole.from('lease_documents').delete().eq('id', insertedDocumentId);
+    }
+    return sendError(res, error, 'Unable to upload the custom lease PDF.');
+  }
+});
+
 leaseSigningRouter.get('/:id/signing', managerOnly, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
@@ -529,7 +751,10 @@ leaseSigningRouter.get('/:id/signing', managerOnly, async (req, res) => {
     if (error) throw error;
     const readySession = await finalizeReadySession(data, req);
     if (readySession?.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
-    return res.json({ session: readySession ? sessionResponse(readySession) : null });
+    return res.json({
+      session: readySession ? sessionResponse(readySession) : null,
+      sourceDocument: readySession ? await getSigningSourceDocument(readySession, req) : null,
+    });
   } catch (error) {
     return sendError(res, error, 'Unable to load lease signing status.');
   }
@@ -552,7 +777,10 @@ leaseSigningRouter.post('/:id/signing/start', managerOnly, async (req, res) => {
     if (existing && existing.lease_hash === current.leaseHash) {
       const readySession = await finalizeReadySession(existing, req);
       if (readySession.status === 'signed' && readySession.final_document_id) await cleanupSignatureFiles(readySession);
-      return res.json({ session: sessionResponse(readySession) });
+      return res.json({
+        session: sessionResponse(readySession),
+        sourceDocument: await getSigningSourceDocument(readySession, req),
+      });
     }
     const { data: session, error } = await supabaseServiceRole
       .from('lease_signing_sessions')
@@ -575,7 +803,10 @@ leaseSigningRouter.post('/:id/signing/start', managerOnly, async (req, res) => {
       actorUserId: req.auth.sub,
       metadata: { leaseHash: current.leaseHash },
     });
-    return res.status(201).json({ session: sessionResponse(session) });
+    return res.status(201).json({
+      session: sessionResponse(session),
+      sourceDocument: await getSigningSourceDocument(session, req),
+    });
   } catch (error) {
     return sendError(res, error, 'Unable to start lease signing.');
   }
@@ -597,6 +828,7 @@ leaseSigningRouter.post('/:id/signing/:sessionId/signature', managerOnly, async 
     if (!current || current.leaseHash !== session.lease_hash) {
       return res.status(409).json({ error: 'Lease details changed after signing began. Start a new signing session so both parties sign the same lease version.' });
     }
+    await assertSigningDocumentVersion(session, req.body);
     if (String(req.body?.signerType || '') !== 'manager') {
       return res.status(403).json({ error: 'Tenant signatures must be submitted from the tenant PIN-verified QR session.' });
     }
@@ -737,18 +969,36 @@ leaseSigningRouter.post('/:id/signing/:sessionId/regenerate-pdf', managerOnly, a
     const qrBuffer = await QRCode.toBuffer(publicDocumentUrl, {
       type: 'png', width: 190, margin: 1, errorCorrectionLevel: 'M',
     });
-    const pdf = await createSignedLeasePdf({
-      snapshot: session.lease_snapshot,
-      tenantSignature,
-      managerSignature,
-      tenantSignedAt: session.tenant_signed_at,
-      managerSignedAt: session.manager_signed_at,
-      tenantName: session.tenant_name,
-      managerName: session.manager_name,
-      tenantPhoto,
-      sessionId: session.id,
-      qrBuffer,
-    });
+    let pdf;
+    if ((session.source_document_mode || 'generated') === 'custom') {
+      const selected = await assertSourceDocumentUnchanged(session);
+      pdf = await createSignedCustomLeasePdf({
+        sourcePdf: selected.bytes,
+        tenantSignature,
+        managerSignature,
+        tenantSignedAt: session.tenant_signed_at,
+        managerSignedAt: session.manager_signed_at,
+        tenantName: session.tenant_name,
+        managerName: session.manager_name,
+        leaseId: session.lease_id,
+        sessionId: session.id,
+        sourceDocumentSha256: selected.sha256,
+        qrBuffer,
+      });
+    } else {
+      pdf = await createSignedLeasePdf({
+        snapshot: session.lease_snapshot,
+        tenantSignature,
+        managerSignature,
+        tenantSignedAt: session.tenant_signed_at,
+        managerSignedAt: session.manager_signed_at,
+        tenantName: session.tenant_name,
+        managerName: session.manager_name,
+        tenantPhoto,
+        sessionId: session.id,
+        qrBuffer,
+      });
+    }
     if (pdf.length > 10 * 1024 * 1024) {
       return res.status(413).json({ error: 'The regenerated signed lease exceeds the 10 MB document limit.' });
     }

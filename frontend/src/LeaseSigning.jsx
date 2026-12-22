@@ -90,6 +90,55 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       setLoading(false);
     }
   };
+  const selectOriginalLease = async () => {
+    if (isTenantFlow || !session?.id || saving) return;
+    setSaving(true);
+    setError('');
+    setSuccessMessage('');
+    try {
+      const data = await requestJson(
+        `/api/leases/${encodeURIComponent(displayLease.id)}/signing/${encodeURIComponent(session.id)}/source`,
+        { method: 'POST', body: { mode: 'generated' } }
+      );
+      setSession(data.session || null);
+      setSourceDocument(data.sourceDocument || null);
+      setSuccessMessage('The original Riiroow-generated lease is selected for signing.');
+    } catch (selectionError) {
+      setError(selectionError.message || 'Unable to select the original Riiroow lease.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const uploadCustomLease = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.type !== 'application/pdf' || file.size < 1 || file.size > 9 * 1024 * 1024) {
+      setError('Choose a PDF file no larger than 9 MB.');
+      return;
+    }
+    if (isTenantFlow || !session?.id || saving) return;
+    setSaving(true);
+    setError('');
+    setSuccessMessage('');
+    try {
+      const form = new FormData();
+      form.append('document', file, file.name);
+      const data = await requestJson(
+        `/api/leases/${encodeURIComponent(displayLease.id)}/signing/${encodeURIComponent(session.id)}/custom-document`,
+        { method: 'POST', body: form }
+      );
+      setSession(data.session || null);
+      setSourceDocument(data.sourceDocument || null);
+      setSuccessMessage('Custom lease uploaded and selected. Review this exact PDF before signing.');
+    } catch (uploadError) {
+      setError(uploadError.message || 'Unable to upload the custom lease PDF.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
 
   const openSignedLease = async (download = false) => {
     if (!session?.id || !isTenantFlow) return;
@@ -259,6 +308,10 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       setError(t.enterSignature);
       return;
     }
+    if (!sourceDocument?.mode || !sourceDocument?.versionHash) {
+      setError('Review the selected lease PDF before signing.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -269,7 +322,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       const data = await requestJson(signatureEndpoint, {
         method: 'POST',
         headers: isTenantFlow ? { Authorization: `Bearer ${tenantAccessToken}` } : {},
-        body: { signerType, signatureDataUrl, confirmed: true },
+        body: { signerType, signatureDataUrl, confirmed: true, sourceDocumentMode: sourceDocument.mode, sourceDocumentVersion: sourceDocument.versionHash },
       });
       setSession(data.session || null);
       clearSignature();
@@ -348,6 +401,24 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       {error ? <p className="error-text" role="alert">{error}</p> : null}
       {successMessage ? <p className="success-text" role="status">{successMessage}</p> : null}
 
+      {!loading && !isTenantFlow && session && !session.managerSignedAt && !session.tenantSignedAt && session.status !== 'signed' ? (
+        <div className="panel" style={{ marginBottom: '12px' }}>
+          <strong>Choose the lease document to sign</strong>
+          <p className="muted">Use the original Riiroow lease or upload a PDF you edited and translated in Word. The selected document will be locked when either party signs.</p>
+          <p className="muted">Currently selected: <strong>{session.sourceDocumentMode === 'custom' ? 'Custom uploaded PDF' : 'Original Riiroow lease'}</strong></p>
+          <div className="form-actions">
+            <button className="small-btn" type="button" onClick={selectOriginalLease} disabled={saving || session.sourceDocumentMode !== 'custom'}>
+              Use original Riiroow lease
+            </button>
+            <label className="small-btn" style={{ display: 'inline-flex', alignItems: 'center', cursor: saving ? 'not-allowed' : 'pointer' }}>
+              Upload custom lease PDF
+              <input type="file" accept="application/pdf,.pdf" onChange={uploadCustomLease} disabled={saving} style={{ display: 'none' }} />
+            </label>
+          </div>
+          <p className="muted">PDF only · Maximum 9 MB · Up to 100 pages. Uploading a replacement is disabled after either signature.</p>
+        </div>
+      ) : null}
+
       {!loading && session?.documentReady ? (
         <div className="empty-state" role="status">
           <h4>{t.archived}</h4>
@@ -417,7 +488,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         </div>
       ) : null}
 
-      {!loading && isTenantFlow && sourceDocument ? (
+      {!loading && sourceDocument ? (
         <div className="panel qr-lease-source-panel" style={{ marginBottom: '12px' }}>
           <strong>{t.reviewComplete}</strong>
           <p className="muted">{sourceDocument.name}</p>
@@ -503,7 +574,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
                 : t.managerConfirm}
             </span>
           </label>
-          <button className="primary-btn" type="button" onClick={saveSignature} disabled={!confirmed || saving || !hasInk}>
+          <button className="primary-btn" type="button" onClick={saveSignature} disabled={!confirmed || saving || !hasInk || !sourceDocument?.versionHash}>
             {saving ? t.saving : signerType === 'tenant' ? t.confirmTenant : t.confirmManager}
           </button>
         </div>

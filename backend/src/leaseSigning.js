@@ -205,14 +205,24 @@ const drawSignatureBlock = (doc, {
   });
   const signatureImageX = (x) => x + (columnWidth - LAYOUT.signatureImageWidth) / 2;
   const signatureImageY = signatureBoxTop + (signatureBoxHeight - LAYOUT.signatureImageHeight) / 2;
-  doc.image(tenantSignature, signatureImageX(leftX), signatureImageY, {
-    width: LAYOUT.signatureImageWidth,
-    height: LAYOUT.signatureImageHeight,
-  });
-  doc.image(managerSignature, signatureImageX(rightX), signatureImageY, {
-    width: LAYOUT.signatureImageWidth,
-    height: LAYOUT.signatureImageHeight,
-  });
+  if (tenantSignature) {
+    doc.image(tenantSignature, signatureImageX(leftX), signatureImageY, {
+      width: LAYOUT.signatureImageWidth,
+      height: LAYOUT.signatureImageHeight,
+    });
+  } else {
+    doc.font('Helvetica').fontSize(8).fillColor('#888888')
+      .text('Pending signature', leftX, signatureBoxTop + 16, { width: columnWidth, align: 'center' });
+  }
+  if (managerSignature) {
+    doc.image(managerSignature, signatureImageX(rightX), signatureImageY, {
+      width: LAYOUT.signatureImageWidth,
+      height: LAYOUT.signatureImageHeight,
+    });
+  } else {
+    doc.font('Helvetica').fontSize(8).fillColor('#888888')
+      .text('Pending signature', rightX, signatureBoxTop + 16, { width: columnWidth, align: 'center' });
+  }
 
   doc.font('Helvetica').fontSize(9.25).fillColor('#222222')
     .text(documentText(snapshot,'fullName') + String(tenantName || '—'), leftX, top + 73, {
@@ -225,12 +235,12 @@ const drawSignatureBlock = (doc, {
       lineBreak: false,
     });
   doc.font('Helvetica').fontSize(8.25).fillColor('#222222')
-    .text(documentText(snapshot,'signedDate') + formatSigningDate(tenantSignedAt) + ' EAT', leftX, top + 92, {
+    .text(documentText(snapshot,'signedDate') + (tenantSignedAt ? formatSigningDate(tenantSignedAt) + ' EAT' : 'Pending signature'), leftX, top + 92, {
       width: columnWidth,
       lineBreak: false,
     });
   doc.font('Helvetica').fontSize(8.25).fillColor('#222222')
-    .text(documentText(snapshot,'signedDate') + formatSigningDate(managerSignedAt) + ' EAT', rightX, top + 92, {
+    .text(documentText(snapshot,'signedDate') + (managerSignedAt ? formatSigningDate(managerSignedAt) + ' EAT' : 'Pending signature'), rightX, top + 92, {
       width: columnWidth,
       lineBreak: false,
     });
@@ -248,6 +258,7 @@ export const createSignedLeasePdf = ({
   sessionId,
   qrBuffer,
   tenantPhoto,
+  documentTitle = 'Riiroow Signed Lease Agreement',
 }) => new Promise(async (resolve, reject) => {
   try {
     const doc = new PDFDocument({
@@ -260,10 +271,10 @@ export const createSignedLeasePdf = ({
       },
       bufferPages: true,
       info: {
-        Title: 'Riiroow Signed Lease Agreement',
+        Title: documentTitle,
         Author: 'Riiroow Apartments',
-        Subject: 'Signed lease ' + snapshot.id,
-        CreationDate: new Date(managerSignedAt),
+        Subject: (tenantSignedAt && managerSignedAt ? 'Signed lease ' : 'Unsigned lease preview ') + snapshot.id,
+        CreationDate: managerSignedAt ? new Date(managerSignedAt) : new Date(),
       },
     });
     drawRiiroowStampBehindText(doc);
@@ -459,26 +470,32 @@ export const createSignedLeasePdf = ({
         lineBreak: false,
       });
     y += 28;
-    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
-      .text(documentText(snapshot,'scan'),
-        PAGE.margin + 10, y, {
-          width: LAYOUT.contentWidth - 20,
-          align: 'center',
-        });
-    y += 23;
-    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
-      .text(documentText(snapshot,'access'),
-        PAGE.margin + 10, y, {
-          width: LAYOUT.contentWidth - 20,
-          align: 'center',
-        });
-    y += 24;
     if (qrBuffer) {
+      doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+        .text(documentText(snapshot,'scan'),
+          PAGE.margin + 10, y, {
+            width: LAYOUT.contentWidth - 20,
+            align: 'center',
+          });
+      y += 23;
+      doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+        .text(documentText(snapshot,'access'),
+          PAGE.margin + 10, y, {
+            width: LAYOUT.contentWidth - 20,
+            align: 'center',
+          });
+      y += 24;
       doc.image(qrBuffer, (PAGE.width - 127.5) / 2, y, {
         fit: [127.5, 127.5],
         align: 'center',
         valign: 'center',
       });
+    } else {
+      doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
+        .text('Unsigned preview. The document archive QR code will be added to the final signed lease.', PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
     }
 
     const range = doc.bufferedPageRange();
@@ -496,4 +513,18 @@ export const createSignedLeasePdf = ({
   } catch (error) {
     reject(error);
   }
+});
+
+
+export const createUnsignedLeasePreviewPdf = ({ snapshot, sessionId, qrBuffer }) => createSignedLeasePdf({
+  snapshot,
+  tenantSignature: null,
+  managerSignature: null,
+  tenantSignedAt: null,
+  managerSignedAt: null,
+  tenantName: snapshot?.tenant_name || 'Tenant',
+  managerName: 'Authorised manager',
+  sessionId,
+  qrBuffer,
+  documentTitle: 'Riiroow Lease Draft — Unsigned Preview',
 });
