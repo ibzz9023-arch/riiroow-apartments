@@ -316,10 +316,9 @@ export const createHandoverRouter = ({
         .eq('property_id', propertyId).eq('handover_id', handover.id)
         .eq('caption', 'HANDOVER_DOCUMENT:ORIGINAL').maybeSingle();
       if (existingError) throw existingError;
-      if (existing) {
-        const [document] = await signedEvidence(client, [existing]);
-        return res.json({ document });
-      }
+      // Always regenerate the generated original with the current shared branding.
+      // The prior stored original is retained until the new PDF has been uploaded
+      // and its evidence row safely updated. Edited/manual versions are untouched.
       const [{ data: tenant, error: tenantError }, { data: unit, error: unitError }] = await Promise.all([
         client.from('tenants').select('name').eq('id', handover.tenant_id).maybeSingle(),
         client.from('units').select('unit_number').eq('id', handover.unit_id).maybeSingle(),
@@ -497,17 +496,37 @@ export const createHandoverRouter = ({
       const storagePath = handover.id + '/' + crypto.randomUUID() + '.pdf';
       const { error: storageError } = await client.storage.from(BUCKET).upload(storagePath, buffer, { contentType: 'application/pdf', upsert: false });
       if (storageError) throw storageError;
-      const { data: inserted, error: insertError } = await client.from('property_handover_evidence').insert([{
+      const evidenceFields = {
         property_id: propertyId, handover_id: handover.id, storage_path: storagePath,
         original_name: 'Digital-Handover-' + handover.handover_date + '.pdf', mime_type: 'application/pdf',
         file_size: buffer.length, caption: 'HANDOVER_DOCUMENT:ORIGINAL', uploaded_by: req.auth.sub,
-      }]).select('id, handover_id, original_name, mime_type, file_size, caption, storage_path, created_at').single();
-      if (insertError) {
-        await client.storage.from(BUCKET).remove([storagePath]);
-        throw insertError;
+      };
+      let savedEvidence;
+      if (existing) {
+        const { data: updated, error: updateError } = await client.from('property_handover_evidence')
+          .update(evidenceFields).eq('id', existing.id).eq('property_id', propertyId)
+          .select('id, handover_id, original_name, mime_type, file_size, caption, storage_path, created_at').single();
+        if (updateError) {
+          await client.storage.from(BUCKET).remove([storagePath]);
+          throw updateError;
+        }
+        savedEvidence = updated;
+        if (existing.storage_path && existing.storage_path !== storagePath) {
+          const { error: cleanupError } = await client.storage.from(BUCKET).remove([existing.storage_path]);
+          if (cleanupError) console.warn('Previous handover original PDF cleanup failed:', cleanupError.message || cleanupError);
+        }
+      } else {
+        const { data: inserted, error: insertError } = await client.from('property_handover_evidence')
+          .insert([evidenceFields])
+          .select('id, handover_id, original_name, mime_type, file_size, caption, storage_path, created_at').single();
+        if (insertError) {
+          await client.storage.from(BUCKET).remove([storagePath]);
+          throw insertError;
+        }
+        savedEvidence = inserted;
       }
-      const [document] = await signedEvidence(client, [inserted]);
-      return res.status(201).json({ document });
+      const [document] = await signedEvidence(client, [savedEvidence]);
+      return res.status(existing ? 200 : 201).json({ document });
     } catch (error) {
       console.error('Handover PDF generation failed:', error?.message || error);
       return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to generate the handover PDF.' });
