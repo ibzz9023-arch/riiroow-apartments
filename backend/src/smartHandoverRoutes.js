@@ -186,7 +186,7 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       pdf.font('Helvetica-Bold').fontSize(17).text('RIIROOW APARTMENTS');
       pdf.font('Helvetica-Bold').fontSize(13).text(t('title'));
       pdf.moveDown(0.6);
-      line(t('tenant'), tenant?.name || t('unavailable')); line(t('unit'), unit?.name || t('unavailable'));
+      line(t('tenant'), tenant?.name || t('unavailable')); line(t('unit'), unit?.unit_number || t('unavailable'));
       line(t('lease'), current.lease_id); line(t('inspection'), (current.handover_type === 'Move-in' ? t('moveInType') : t('moveOutType')) + ' — ' + current.handover_date);
       line(t('status'), current.status);
       pdf.moveDown(1.5);
