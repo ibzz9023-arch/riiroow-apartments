@@ -113,8 +113,16 @@ const getLeaseAndTenant = async (leaseId) => {
     monthly_rent: Number(lease.monthly_rent || 0),
     security_deposit: Number(lease.security_deposit || 0),
     status: lease.status,
-    notes: lease.notes_translations?.[lease.document_language]?.sourceNotes === lease.notes
-      ? (lease.notes_translations?.[lease.document_language]?.notes || lease.notes || '') : (lease.notes || ''),
+    notes: (() => {
+      const language = ['en', 'so', 'ar'].includes(lease.document_language) ? lease.document_language : 'en';
+      const translation = lease.notes_translations?.[language];
+      if (language !== 'en' && String(lease.notes || '').trim()
+        && translation?.sourceNotes !== lease.notes) {
+        throw Object.assign(new Error('The lease note translation is missing or out of date. Save the lease again before signing.'), { statusCode: 409 });
+      }
+      return language !== 'en' && translation?.sourceNotes === lease.notes
+        ? (translation.notes || lease.notes || '') : (lease.notes || '');
+    })(),
     agreement_clauses: Array.isArray(lease.agreement_clauses) && lease.agreement_clauses.length ? lease.agreement_clauses : null,
     document_language: ['en', 'so', 'ar'].includes(lease.document_language) ? lease.document_language : 'en',
   };
