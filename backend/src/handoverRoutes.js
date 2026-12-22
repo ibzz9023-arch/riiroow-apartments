@@ -38,13 +38,18 @@ const propertyIdFor = async (client) => {
   if (error) throw error;
   return data?.id || null;
 };
+const stableJson = (value) => {
+  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
+  if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stableJson(value[key])).join(',') + '}';
+  return JSON.stringify(value);
+};
 const cleanItems = (items, keys) => items.map((item) => Object.fromEntries(
   keys.map((key) => [key, clean(item?.[key], key === 'notes' ? 500 : 160)])
 )).filter((item) => Object.values(item).some(Boolean));
 const prepareHandoverTranslations = (language, source, supplied) => {
   if (language === 'en') return {};
   const entry = supplied?.[language];
-  if (!entry || JSON.stringify(entry.source) !== JSON.stringify(source) || !entry.translated
+  if (!entry || stableJson(entry.source) !== stableJson(source) || !entry.translated
     || !Array.isArray(entry.translated.roomConditions) || entry.translated.roomConditions.length !== source.roomConditions.length
     || !Array.isArray(entry.translated.inventory) || entry.translated.inventory.length !== source.inventory.length
     || !Array.isArray(entry.translated.keysAndAccessItems) || entry.translated.keysAndAccessItems.length !== source.keysAndAccessItems.length
@@ -388,10 +393,13 @@ export const createHandoverRouter = ({
         notes: handover.notes || '',
       };
       const savedTranslation = handover.content_translations?.[language];
-      const translatedContent = savedTranslation
-        && JSON.stringify(savedTranslation.source) === JSON.stringify(originalContent)
-        && savedTranslation.translated
-        ? savedTranslation.translated : originalContent;
+      const translationIsCurrent = savedTranslation
+        && stableJson(savedTranslation.source) === stableJson(originalContent)
+        && savedTranslation.translated;
+      if (language !== 'en' && !translationIsCurrent) {
+        throw fail('The saved handover translation is missing or out of date. Edit and save the handover again before generating its PDF.', 409);
+      }
+      const translatedContent = translationIsCurrent ? savedTranslation.translated : originalContent;
       const pdfRoomConditions = translatedContent.roomConditions || originalContent.roomConditions;
       const pdfInventory = translatedContent.inventory || originalContent.inventory;
       const pdfKeysAndAccessItems = translatedContent.keysAndAccessItems || originalContent.keysAndAccessItems;
