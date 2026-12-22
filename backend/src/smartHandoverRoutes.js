@@ -130,19 +130,9 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       const amount = req.body?.proposedDeduction === '' || req.body?.proposedDeduction == null ? null : Number(req.body.proposedDeduction);
       if (amount !== null && (!Number.isFinite(amount) || amount < 0 || amount > 100000000)) throw fail('Proposed deduction must be a non-negative amount.');
       const assessmentNotes = clean(req.body?.assessmentNotes, 5000);
-      const source = { preExistingDamage: preExisting, newDamage: newDamage.map((item) => ({ ...item, classification: 'New damage' })), assessmentNotes };
-      const language = ['en', 'so', 'ar'].includes(handover.document_language) ? handover.document_language : 'en';
-      const supplied = req.body?.contentTranslations?.[language];
-      if (language !== 'en' && (!supplied || stableJson(supplied.source) !== stableJson(source)
-        || !Array.isArray(supplied.translated?.preExistingDamage) || supplied.translated.preExistingDamage.length !== preExisting.length
-        || !Array.isArray(supplied.translated?.newDamage) || supplied.translated.newDamage.length !== newDamage.length
-        || typeof supplied.translated?.assessmentNotes !== 'string')) {
-        throw fail('Complete the automatic damage-assessment translation before saving. Nothing was saved.', 409);
-      }
-      const contentTranslations = language === 'en' ? {} : { [language]: supplied };
       const payload = { property_id: propertyId, handover_id: handover.id, pre_existing_damage: preExisting,
         new_damage: newDamage.map((item) => ({ ...item, classification: 'New damage' })),
-        assessment_notes: assessmentNotes, content_translations: contentTranslations, proposed_deduction: amount,
+        assessment_notes: assessmentNotes, proposed_deduction: amount,
         settlement_reference: depositTransactionId || '', security_deposit_transaction_id: depositTransactionId || null,
         settlement_status: ['Evidence only','Pending manager review','Accepted','Rejected'].includes(req.body?.settlementStatus) ? req.body.settlementStatus : 'Evidence only',
         updated_by: req.auth.sub, updated_at: new Date().toISOString() };
@@ -197,34 +187,17 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
         keysAndAccessItems: current.keys_and_access_items || [],
         notes: current.notes || '',
       };
-      const handoverTranslation = current.content_translations?.[language];
-      const handoverTranslationIsCurrent = handoverTranslation
-        && stableJson(handoverTranslation.source) === stableJson(originalContent)
-        && handoverTranslation.translated;
-      if (language !== 'en' && !handoverTranslationIsCurrent) {
-        throw fail('The handover translation is missing or out of date. Save the handover again before generating the report.', 409);
-      }
-      const reportContent = handoverTranslationIsCurrent ? handoverTranslation.translated : originalContent;
+      const reportContent = originalContent;
       const originalAssessment = assessmentResult.data ? {
         preExistingDamage: assessmentResult.data.pre_existing_damage || [],
         newDamage: assessmentResult.data.new_damage || [],
         assessmentNotes: assessmentResult.data.assessment_notes || '',
       } : null;
-      const assessmentTranslation = assessmentResult.data?.content_translations?.[language];
-      const assessmentTranslationIsCurrent = assessmentTranslation
-        && stableJson(assessmentTranslation.source) === stableJson(originalAssessment)
-        && assessmentTranslation.translated;
-      if (language !== 'en' && originalAssessment && !assessmentTranslationIsCurrent) {
-        throw fail('The damage-assessment translation is missing or out of date. Save the assessment again before generating the report.', 409);
-      }
       const reportAssessment = assessmentResult.data ? {
         ...assessmentResult.data,
-        preExistingDamage: assessmentTranslationIsCurrent
-          ? assessmentTranslation.translated.preExistingDamage : (assessmentResult.data.pre_existing_damage || []),
-        newDamage: assessmentTranslationIsCurrent
-          ? assessmentTranslation.translated.newDamage : (assessmentResult.data.new_damage || []),
-        assessmentNotes: assessmentTranslationIsCurrent
-          ? assessmentTranslation.translated.assessmentNotes : (assessmentResult.data.assessment_notes || ''),
+        preExistingDamage: assessmentResult.data.pre_existing_damage || [],
+        newDamage: assessmentResult.data.new_damage || [],
+        assessmentNotes: assessmentResult.data.assessment_notes || '',
       } : null;
       const chunks = [];
       const pdf = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: 42, bottom: 42, left: 48, right: 48 },
