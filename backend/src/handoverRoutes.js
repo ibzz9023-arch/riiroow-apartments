@@ -2,6 +2,7 @@ import { Router } from 'express';
 import PDFDocument from 'pdfkit';
 import { PDFDocument as EditablePdfDocument } from 'pdf-lib';
 import { drawRiiroowDocumentBranding } from './riiroowDocumentStamp.js';
+import { configureArabicPdfText } from './arabicPdfText.js';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import { requireRoles } from './authSession.js';
@@ -12,6 +13,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET = 'property-handover-evidence';
 const HANDOVER_TYPES = ['Move-in', 'Move-out'];
 const HANDOVER_STATUSES = ['Draft', 'Completed', 'Voided'];
+const HANDOVER_PDF_TEXT = {
+ en:{agreement:t('agreement'),subtitle:t('subtitle'),parties:'1. Parties and Property Details',purpose:'2. Purpose and Condition of Premises',rooms:'3. Room-by-Room Condition Inspection',inventory:'4. Furniture and Inventory',keys:'5. Keys and Access Items Delivered',utility:'6. Utility Meter Readings',remarks:'7. Existing Damage, Defects and Additional Remarks',declaration:'8. Handover Declaration',handoverRef:'Handover reference',handoverType:'Handover type',handoverDate:'Handover date',property:'Property',unit:'Apartment / Unit',tenant:'Tenant',recordStatus:'Record status',roomArea:'Room / Area',condition:'Condition',damageRemarks:'Damage / Remarks',item:'Item',remarksLabel:'Remarks',keyAccess:'Key / Access Item',quantity:'Quantity',waterMeter:'Water meter reading',electricityMeter:'Electricity meter reading',purposeBody:'This agreement records the condition of the apartment and the items, access devices and meter readings handed over on the date stated above.',moveInDeclaration:'The tenant acknowledges receipt of the apartment and the items listed in this agreement, subject to the conditions and remarks recorded above.',moveOutDeclaration:'The tenant and management acknowledge that the apartment and the items listed above have been inspected and recorded at handover.',acknowledgement:'The acknowledgements below confirm review of this handover record. Any separate tenant QR acknowledgement remains recorded in the Riiroow digital system.',tenantRole:t('tenantRole'),managerRole:t('managerRole'),signature:'Signature:',name:'Name:',date:'Date:',notRecorded:t('notRecorded'),noDetails:t('noDetails'),moveInType:'Move-in',moveOutType:'Move-out',draft:'Draft',completed:'Completed',voided:'Voided',unitPrefix:'Unit '},
+ so:{agreement:'HESHIISKA GUDDOONKA IYO WAREEJINTA GURIGA',subtitle:'KORMEERKA GELITAANKA / BIXITAANKA IYO XAQIIJINTA',parties:'1. Dhinacyada iyo Macluumaadka Guriga',purpose:'2. Ujeeddada iyo Xaaladda Guriga',rooms:'3. Kormeerka Xaaladda Qol kasta',inventory:'4. Alaabta iyo Agabka Guriga',keys:'5. Furayaasha iyo Agabka Gelitaanka',utility:'6. Akhriska Mitirrada Adeegyada',remarks:'7. Dhaawac Hore, Cilado iyo Faallooyin Dheeraad ah',declaration:'8. Bayaanka Wareejinta',handoverRef:'Tixraaca wareejinta',handoverType:'Nooca wareejinta',handoverDate:'Taariikhda wareejinta',property:'Guriga',unit:'Guri / Qayb',tenant:'Kiraystaha',recordStatus:'Xaaladda diiwaanka',roomArea:'Qolka / Aagga',condition:'Xaaladda',damageRemarks:'Dhaawac / Faallooyin',item:'Shayga',remarksLabel:'Faallooyin',keyAccess:'Fure / Agabka Gelitaanka',quantity:'Tirada',waterMeter:'Akhriska mitirka biyaha',electricityMeter:'Akhriska mitirka korontada',purposeBody:'Heshiiskani wuxuu diiwaangelinayaa xaaladda guriga, alaabta, agabka gelitaanka iyo akhriska mitirrada ee la wareejiyey taariikhda kor ku xusan.',moveInDeclaration:'Kiraystuhu wuxuu xaqiijinayaa inuu la wareegay guriga iyo alaabta ku qoran heshiiskan, iyadoo la raacayo xaaladaha iyo faallooyinka kor lagu diiwaangeliyey.',moveOutDeclaration:'Kiraystaha iyo maamulka waxay xaqiijinayaan in guriga iyo alaabta kor ku xusan la kormeeray laguna diiwaangeliyey wareejinta.',acknowledgement:'Xaqiijinnada hoose waxay caddeynayaan in dib loo eegay diiwaanka wareejintan. Xaqiijinta QR waxaa lagu kaydiyaa nidaamka dijitaalka ah ee Riiroow.',tenantRole:'KIRAYSTE',managerRole:'MAAMULKA RIIROOW APARTMENTS',signature:'Saxiix:',name:'Magac:',date:'Taariikh:',notRecorded:'Lama diiwaangelin',noDetails:'Faahfaahin lama diiwaangelin.',moveInType:'Gelitaan',moveOutType:'Bixitaan',draft:'Qabyo',completed:'Dhammaystiran',voided:'La buriyey',unitPrefix:'Qaybta '},
+ ar:{agreement:'اتفاقية استلام وتسليم العقار',subtitle:'فحص الاستلام / المغادرة والإقرار',parties:'١. الأطراف وتفاصيل العقار',purpose:'٢. الغرض وحالة العقار',rooms:'٣. فحص حالة كل غرفة',inventory:'٤. الأثاث والموجودات',keys:'٥. المفاتيح وأدوات الدخول المسلّمة',utility:'٦. قراءات عدادات الخدمات',remarks:'٧. الأضرار والعيوب السابقة والملاحظات الإضافية',declaration:'٨. إقرار التسليم',handoverRef:'مرجع التسليم',handoverType:'نوع التسليم',handoverDate:'تاريخ التسليم',property:'العقار',unit:'الشقة / الوحدة',tenant:'المستأجر',recordStatus:'حالة السجل',roomArea:'الغرفة / المنطقة',condition:'الحالة',damageRemarks:'الأضرار / الملاحظات',item:'الغرض',remarksLabel:'ملاحظات',keyAccess:'المفتاح / أداة الدخول',quantity:'الكمية',waterMeter:'قراءة عداد المياه',electricityMeter:'قراءة عداد الكهرباء',purposeBody:'تسجل هذه الاتفاقية حالة الشقة والأغراض وأجهزة الدخول وقراءات العدادات التي تم تسليمها في التاريخ المذكور أعلاه.',moveInDeclaration:'يقر المستأجر باستلام الشقة والأغراض المدرجة في هذه الاتفاقية، مع مراعاة الحالات والملاحظات المسجلة أعلاه.',moveOutDeclaration:'يقر المستأجر والإدارة بأنه تم فحص الشقة والأغراض المذكورة أعلاه وتوثيقها عند التسليم.',acknowledgement:'تؤكد الإقرارات أدناه مراجعة سجل التسليم هذا. ويظل أي إقرار عبر رمز QR محفوظاً في نظام ريروو الرقمي.',tenantRole:'المستأجر',managerRole:'إدارة شقق ريروو',signature:'التوقيع:',name:'الاسم:',date:'التاريخ:',notRecorded:'غير مسجل',noDetails:'لم يتم تسجيل تفاصيل.',moveInType:'استلام',moveOutType:'مغادرة',draft:'مسودة',completed:'مكتمل',voided:'ملغى',unitPrefix:'الوحدة '}
+};
+const handoverPdfText=(h,k)=>{const lang=['en','so','ar'].includes(h?.document_language)?h.document_language:'en';return HANDOVER_PDF_TEXT[lang][k]||HANDOVER_PDF_TEXT.en[k]||k;};
+
 const ENTRY_TYPES = ['Lease Compliance', 'Documented Dispute', 'Communication', 'Other'];
 const RESOLUTION = ['Open', 'Resolved', 'Not Applicable'];
 const MAX_EVIDENCE = 10 * 1024 * 1024;
@@ -317,6 +325,7 @@ export const createHandoverRouter = ({
       ]);
       if (tenantError) throw tenantError;
       if (unitError) throw unitError;
+      const t = (key) => handoverPdfText(handover, key);
       const chunks = [];
       const pdf = new PDFDocument({
         size: 'A4',
@@ -324,6 +333,7 @@ export const createHandoverRouter = ({
         bufferPages: true,
         info: { Title: 'Riiroow Apartments Property Handover Agreement', Author: 'Riiroow Apartments Management' },
       });
+      configureArabicPdfText(pdf, handover.document_language);
       drawRiiroowDocumentBranding(pdf);
       pdf.on('data', (chunk) => chunks.push(chunk));
       const finished = new Promise((resolve, reject) => {
@@ -413,55 +423,55 @@ export const createHandoverRouter = ({
       pdf.moveTo(page.left, y).lineTo(page.right, y).strokeColor(navy).lineWidth(2).stroke();
       y += 14;
 
-      section('1. Parties and Property Details');
-      field('Handover reference', handover.id);
-      field('Handover type', handover.handover_type);
-      field('Handover date', handover.handover_date);
-      field('Property', 'Riiroow Apartments');
-      field('Apartment / Unit', unit?.unit_number ? 'Unit ' + unit.unit_number : handover.unit_id);
-      field('Tenant', tenant?.name || 'Tenant record unavailable');
-      field('Record status', handover.status);
+      section(t('parties'));
+      field(t('handoverRef'), handover.id);
+      field(t('handoverType'), handover.handover_type === 'Move-in' ? t('moveInType') : t('moveOutType'));
+      field(t('handoverDate'), handover.handover_date);
+      field(t('property'), 'Riiroow Apartments');
+      field(t('unit'), unit?.unit_number ? t('unitPrefix') + unit.unit_number : handover.unit_id);
+      field(t('tenant'), tenant?.name || t('notRecorded'));
+      field(t('recordStatus'), t(String(handover.status || '').toLowerCase()));
 
-      section('2. Purpose and Condition of Premises');
+      section(t('purpose'));
       pdf.font('Helvetica').fontSize(9).fillColor('#222222')
-        .text('This agreement records the condition of the apartment and the items, access devices and meter readings handed over on the date stated above. The parties should review the entries below and note any visible damage, missing items or other observations before acknowledging the handover.', page.left, y, { width: page.width, lineGap: 3 });
+        .text(t('purposeBody'), page.left, y, { width: page.width, lineGap: 3 });
       y += pdf.heightOfString('This agreement records the condition of the apartment and the items, access devices and meter readings handed over on the date stated above. The parties should review the entries below and note any visible damage, missing items or other observations before acknowledging the handover.', { width: page.width, lineGap: 3 }) + 10;
 
-      tableRows('3. Room-by-Room Condition Inspection', handover.room_conditions || [], [
-        { label: 'Room / Area', width: 120, value: (item) => item.room },
-        { label: 'Condition', width: 125, value: (item) => item.condition },
-        { label: 'Damage / Remarks', width: 246, value: (item) => item.notes },
+      tableRows(t('rooms'), handover.room_conditions || [], [
+        { label: t('roomArea'), width: 120, value: (item) => item.room },
+        { label: t('condition'), width: 125, value: (item) => item.condition },
+        { label: t('damageRemarks'), width: 246, value: (item) => item.notes },
       ]);
-      tableRows('4. Furniture and Inventory', handover.inventory || [], [
-        { label: 'Item', width: 145, value: (item) => item.item },
+      tableRows(t('inventory'), handover.inventory || [], [
+        { label: t('item'), width: 145, value: (item) => item.item },
         { label: 'Condition', width: 125, value: (item) => item.condition },
-        { label: 'Remarks', width: 221, value: (item) => item.notes },
+        { label: t('remarksLabel'), width: 221, value: (item) => item.notes },
       ]);
-      tableRows('5. Keys and Access Items Delivered', handover.keys_and_access_items || [], [
-        { label: 'Key / Access Item', width: 190, value: (item) => item.item },
-        { label: 'Quantity', width: 75, value: (item) => item.quantity },
-        { label: 'Remarks', width: 226, value: (item) => item.notes },
+      tableRows(t('keys'), handover.keys_and_access_items || [], [
+        { label: t('keyAccess'), width: 190, value: (item) => item.item },
+        { label: t('quantity'), width: 75, value: (item) => item.quantity },
+        { label: t('remarksLabel'), width: 226, value: (item) => item.notes },
       ]);
 
-      section('6. Utility Meter Readings');
-      field('Water meter reading', handover.meter_readings?.water);
-      field('Electricity meter reading', handover.meter_readings?.electricity);
+      section(t('utility'));
+      field(t('waterMeter'), handover.meter_readings?.water);
+      field(t('electricityMeter'), handover.meter_readings?.electricity);
 
-      section('7. Existing Damage, Defects and Additional Remarks');
+      section(t('remarks'));
       const notes = formatValue(handover.notes);
       ensureSpace(54);
       pdf.rect(page.left, y, page.width, 48).lineWidth(0.8).strokeColor('#c7d0dc').stroke();      pdf.font('Helvetica').fontSize(9).fillColor('#222222')
         .text(notes, page.left + 8, y + 8, { width: page.width - 16, height: 34 });      y += 58;
 
-      section('8. Handover Declaration');
+      section(t('declaration'));
       const declaration = handover.handover_type === 'Move-in'
-        ? 'The tenant acknowledges receipt of the apartment and the items listed in this agreement, subject to the conditions and remarks recorded above. The manager confirms that the inspection and handover details have been recorded.'
-        : 'The tenant and management acknowledge that the apartment and the items listed above have been inspected and recorded at handover. Any noted damage, missing items or outstanding matters are recorded in this agreement.';
+        ? t('moveInDeclaration')
+        : t('moveOutDeclaration');
       pdf.font('Helvetica').fontSize(9).fillColor('#222222')
         .text(declaration, page.left, y, { width: page.width, lineGap: 3 });
       y += pdf.heightOfString(declaration, { width: page.width, lineGap: 3 }) + 12;
       pdf.font('Helvetica').fontSize(8).fillColor(muted)
-        .text('The acknowledgements below confirm review of this handover record. Any separate tenant QR acknowledgement and its timestamp remain recorded in the Riiroow digital system.', page.left, y, { width: page.width, lineGap: 2 });
+        .text(t('acknowledgement'), page.left, y, { width: page.width, lineGap: 2 });
       y += 28;
 
       ensureSpace(132);
@@ -478,11 +488,11 @@ export const createHandoverRouter = ({
       pdf.font('Helvetica-Bold').fontSize(9).fillColor('#222222')
         .text('RIIROOW APARTMENTS MANAGEMENT', rightX, signatureTop, { width: signatureWidth });
       pdf.font('Helvetica').fontSize(8).fillColor('#222222')
-        .text('Signature: __________________________________', page.left, signatureTop + 42, { width: signatureWidth });
-      pdf.text('Name: ' + formatValue(tenant?.name), page.left, signatureTop + 62, { width: signatureWidth });
-      pdf.text('Date: _________________________________', page.left, signatureTop + 80, { width: signatureWidth });
+        .text(t('signature') + ' _________________________________', page.left, signatureTop + 42, { width: signatureWidth });
+      pdf.text(t('name') + ' ' + formatValue(tenant?.name), page.left, signatureTop + 62, { width: signatureWidth });
+      pdf.text(t('date') + ' _________________________________', page.left, signatureTop + 80, { width: signatureWidth });
       pdf.text('Signature: __________________________________', rightX, signatureTop + 42, { width: signatureWidth });
-      pdf.text('Name: _________________________________', rightX, signatureTop + 62, { width: signatureWidth });
+      pdf.text(t('name') + ' _________________________________', rightX, signatureTop + 62, { width: signatureWidth });
       pdf.text('Date: _________________________________', rightX, signatureTop + 80, { width: signatureWidth });
       y = signatureTop + 112;
 
