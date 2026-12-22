@@ -319,6 +319,7 @@ const finalizeSession = async (session, appOrigin) => {
       leaseId: session.lease_id,
       sessionId: session.id,
       sourceDocumentSha256: selected.sha256,
+        qrBuffer,
     });
   } else {
     pdf = await createSignedLeasePdf({
@@ -982,6 +983,7 @@ leaseSigningRouter.post('/:id/signing/:sessionId/regenerate-pdf', managerOnly, a
         leaseId: session.lease_id,
         sessionId: session.id,
         sourceDocumentSha256: selected.sha256,
+        qrBuffer,
       });
     } else {
       pdf = await createSignedLeasePdf({
