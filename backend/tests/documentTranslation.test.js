@@ -35,7 +35,7 @@ test('translation rejects unsupported target languages', async () => {
 });
 
 test('translation fails closed when the OpenAI API key is missing', async () => {
-  await assert.rejects(() => translateDocumentTexts(['Hello'], 'ar', { apiKey: '' }), /OPENAI_API_KEY/);
+  await assert.rejects(() => translateDocumentTexts(['Hello'], 'ar', { apiKey: '' }), /OPENAI_API_KEY_translation/);
 });
 
 test('translation rejects incomplete OpenAI responses', async () => {
