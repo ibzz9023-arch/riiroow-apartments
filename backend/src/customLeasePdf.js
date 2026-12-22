@@ -5,7 +5,6 @@ import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
 const MAX_SOURCE_BYTES = 9 * 1024 * 1024;
 const MAX_SOURCE_PAGES = 100;
 const PAGE_WIDTH = 595.28;
-const PAGE_HEIGHT = 841.89;
 const MARGIN = 51.02;
 
 const signingDate = (value) => new Intl.DateTimeFormat('en-GB', {
