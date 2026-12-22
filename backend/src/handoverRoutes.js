@@ -46,7 +46,7 @@ const stableJson = (value) => {
 const cleanItems = (items, keys) => items.map((item) => Object.fromEntries(
   keys.map((key) => [key, clean(item?.[key], key === 'notes' ? 500 : 160)])
 )).filter((item) => Object.values(item).some(Boolean));
-const prepareHandoverTranslations = (language, source, supplied) => {
+export const prepareHandoverTranslations = (language, source, supplied) => {
   if (language === 'en') return {};
   const entry = supplied?.[language];
   if (!entry || stableJson(entry.source) !== stableJson(source) || !entry.translated
