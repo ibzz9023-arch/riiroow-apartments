@@ -23,6 +23,7 @@ const makeExecutionPage = ({
   leaseId,
   sessionId,
   sourceDocumentSha256,
+  qrBuffer,
 }) => new Promise((resolve, reject) => {
   try {
     const doc = new PDFDocumentKit({
@@ -93,6 +94,12 @@ const makeExecutionPage = ({
     y += 14;
     doc.font('Helvetica').fontSize(8).fillColor('#666666')
       .text('The source PDF is preserved unchanged. Its SHA-256 fingerprint above identifies the exact file reviewed by both signers.', MARGIN, y, { width, align: 'center' });
+    if (qrBuffer) {
+      y += 28;
+      doc.font('Helvetica').fontSize(8).fillColor('#555555')
+        .text('Scan to open the archived signed lease', MARGIN, y, { width, align: 'center' });
+      doc.image(qrBuffer, (PAGE_WIDTH - 72) / 2, y + 16, { width: 72, height: 72 });
+    }
     doc.end();
   } catch (error) {
     reject(error);
@@ -127,6 +134,7 @@ export const createSignedCustomLeasePdf = async ({
   leaseId,
   sessionId,
   sourceDocumentSha256,
+  qrBuffer,
 }) => {
   const validated = await validateCustomLeasePdf(sourcePdf);
   const source = validated.bytes;
@@ -144,6 +152,7 @@ export const createSignedCustomLeasePdf = async ({
     leaseId,
     sessionId,
     sourceDocumentSha256,
+    qrBuffer,
   });
   const executionDocument = await PDFDocument.load(executionBytes);
   const [executionPage] = await sourceDocument.copyPages(executionDocument, [0]);
