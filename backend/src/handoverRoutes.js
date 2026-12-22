@@ -344,18 +344,10 @@ export const createHandoverRouter = ({
         keysAndAccessItems: handover.keys_and_access_items || [],
         notes: handover.notes || '',
       };
-      const savedTranslation = handover.content_translations?.[language];
-      const translationIsCurrent = savedTranslation
-        && stableJson(savedTranslation.source) === stableJson(originalContent)
-        && savedTranslation.translated;
-      if (language !== 'en' && !translationIsCurrent) {
-        throw fail('The saved handover translation is missing or out of date. Edit and save the handover again before generating its PDF.', 409);
-      }
-      const translatedContent = translationIsCurrent ? savedTranslation.translated : originalContent;
-      const pdfRoomConditions = translatedContent.roomConditions || originalContent.roomConditions;
-      const pdfInventory = translatedContent.inventory || originalContent.inventory;
-      const pdfKeysAndAccessItems = translatedContent.keysAndAccessItems || originalContent.keysAndAccessItems;
-      const pdfNotes = translatedContent.notes ?? originalContent.notes;
+      const pdfRoomConditions = originalContent.roomConditions;
+      const pdfInventory = originalContent.inventory;
+      const pdfKeysAndAccessItems = originalContent.keysAndAccessItems;
+      const pdfNotes = originalContent.notes;
       const chunks = [];
       const pdf = new PDFDocument({
         size: 'A4',
