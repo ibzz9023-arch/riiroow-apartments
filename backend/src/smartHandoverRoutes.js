@@ -183,11 +183,6 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
         notes: current.notes || '',
       };
       const reportContent = originalContent;
-      const originalAssessment = assessmentResult.data ? {
-        preExistingDamage: assessmentResult.data.pre_existing_damage || [],
-        newDamage: assessmentResult.data.new_damage || [],
-        assessmentNotes: assessmentResult.data.assessment_notes || '',
-      } : null;
       const reportAssessment = assessmentResult.data ? {
         ...assessmentResult.data,
         preExistingDamage: assessmentResult.data.pre_existing_damage || [],
