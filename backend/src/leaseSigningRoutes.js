@@ -11,7 +11,7 @@ import {
   leaseDocumentTokenMatchesHash,
 } from './leaseDocumentTokens.js';
 import { createSignedLeasePdf, createUnsignedLeasePreviewPdf, decodeSignaturePng, hashLeaseSnapshot } from './leaseSigning.js';
-import { createSignedCustomLeasePdf, validateCustomLeasePdf } from './customLeasePdf.js';
+import { addRiiroowWatermarkToCustomPdf, createSignedCustomLeasePdf, validateCustomLeasePdf } from './customLeasePdf.js';
 import { requireTenantQrSession } from './tenantQrAuth.js';
 
 export const leaseSigningRouter = Router();
