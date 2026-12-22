@@ -155,7 +155,12 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
           result.translations.forEach((value, index) => slots[index](value));
           payload.contentTranslations = { [language]: { source, translated } };
         } else {
-          payload.contentTranslations = {};
+          payload.contentTranslations = { [language]: { source, translated: {
+            roomConditions: roomConditions.map((item) => ({ ...item })),
+            inventory: inventory.map((item) => ({ ...item })),
+            keysAndAccessItems: keysAndAccessItems.map((item) => ({ ...item })),
+            notes: handoverForm.notes,
+          } } };
         }
       } else {
         payload.contentTranslations = {};
