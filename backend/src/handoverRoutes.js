@@ -38,41 +38,9 @@ const propertyIdFor = async (client) => {
   if (error) throw error;
   return data?.id || null;
 };
-const stableJson = (value) => {
-  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
-  if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stableJson(value[key])).join(',') + '}';
-  return JSON.stringify(value);
-};
 const cleanItems = (items, keys) => items.map((item) => Object.fromEntries(
   keys.map((key) => [key, clean(item?.[key], key === 'notes' ? 500 : 160)])
 )).filter((item) => Object.values(item).some(Boolean));
-export const prepareHandoverTranslations = (language, source, supplied) => {
-  if (language === 'en') return {};
-  const entry = supplied?.[language];
-  if (!entry || stableJson(entry.source) !== stableJson(source) || !entry.translated
-    || !Array.isArray(entry.translated.roomConditions) || entry.translated.roomConditions.length !== source.roomConditions.length
-    || !Array.isArray(entry.translated.inventory) || entry.translated.inventory.length !== source.inventory.length
-    || !Array.isArray(entry.translated.keysAndAccessItems) || entry.translated.keysAndAccessItems.length !== source.keysAndAccessItems.length
-    || typeof entry.translated.notes !== 'string') {
-    throw fail('Complete the automatic translation before saving this handover. Nothing was saved.', 409);
-  }
-  const fields = [
-    ['roomConditions', ['room', 'notes']],
-    ['inventory', ['item', 'notes']],
-    ['keysAndAccessItems', ['item', 'notes']],
-  ];
-  for (const [group, keys] of fields) {
-    for (let index = 0; index < source[group].length; index += 1) {
-      for (const key of keys) {
-        if (source[group][index][key]?.trim() && !String(entry.translated[group][index]?.[key] || '').trim()) {
-          throw fail('The handover translation is incomplete. Nothing was saved.', 409);
-        }
-      }
-    }
-  }
-  return { [language]: entry };
-};
-
 const validMeterReadings = (value) => value && typeof value === 'object' && !Array.isArray(value)
   && ['water', 'electricity'].every((key) => value[key] === null || value[key] === undefined
     || (typeof value[key] === 'number' && Number.isFinite(value[key]) && value[key] >= 0));
@@ -186,7 +154,6 @@ export const createHandoverRouter = ({
         keysAndAccessItems: cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']),
         notes: clean(body.notes, 5000),
       };
-      const contentTranslations = prepareHandoverTranslations(language, normalizedSource, body.contentTranslations);
       const { data, error } = await client.from('property_handovers').insert([{
         property_id: propertyId,
         unit_id: lease.unit_id,
@@ -200,7 +167,6 @@ export const createHandoverRouter = ({
         meter_readings: { water: body.meterReadings.water ?? null, electricity: body.meterReadings.electricity ?? null },
         keys_and_access_items: normalizedSource.keysAndAccessItems,
         notes: normalizedSource.notes,
-        content_translations: contentTranslations,
         created_by: req.auth.sub,
         updated_by: req.auth.sub,
       }]).select('*').single();
