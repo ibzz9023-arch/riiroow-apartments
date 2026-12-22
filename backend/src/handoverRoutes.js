@@ -491,9 +491,9 @@ export const createHandoverRouter = ({
         .text(t('signature') + ' _________________________________', page.left, signatureTop + 42, { width: signatureWidth });
       pdf.text(t('name') + ' ' + formatValue(tenant?.name), page.left, signatureTop + 62, { width: signatureWidth });
       pdf.text(t('date') + ' _________________________________', page.left, signatureTop + 80, { width: signatureWidth });
-      pdf.text('Signature: __________________________________', rightX, signatureTop + 42, { width: signatureWidth });
+      pdf.text(t('signature') + ' _________________________________', rightX, signatureTop + 42, { width: signatureWidth });
       pdf.text(t('name') + ' _________________________________', rightX, signatureTop + 62, { width: signatureWidth });
-      pdf.text('Date: _________________________________', rightX, signatureTop + 80, { width: signatureWidth });
+      pdf.text(t('date') + ' _________________________________', rightX, signatureTop + 80, { width: signatureWidth });
       y = signatureTop + 112;
 
       ensureSpace(35);
