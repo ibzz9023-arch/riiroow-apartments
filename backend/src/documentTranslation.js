@@ -44,7 +44,24 @@ export const translateDocumentTexts = async (
           'Each array item must be a string. Do not add explanations or markdown.',
         ].join(' '),
         input: JSON.stringify({ texts }),
-        text: { format: { type: 'json_object' } },
+        text: {
+          format: {
+            type: 'json_schema',
+            name: 'document_translations',
+            strict: true,
+            schema: {
+              type: 'object',
+              properties: {
+                translations: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              required: ['translations'],
+              additionalProperties: false,
+            },
+          },
+        },
       }),
     });
   } catch {
