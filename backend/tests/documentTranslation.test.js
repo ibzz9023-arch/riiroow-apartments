@@ -28,6 +28,19 @@ test('OpenAI translation request returns translations in the original order', as
   assert.equal(request.body.store, false);
   assert.match(request.body.instructions, /formal, natural Somali/);
   assert.deepEqual(JSON.parse(request.body.input).texts, ['Rent must be paid monthly.', 'Keep the apartment clean.']);
+  assert.deepEqual(request.body.text.format, {
+    type: 'json_schema',
+    name: 'document_translations',
+    strict: true,
+    schema: {
+      type: 'object',
+      properties: {
+        translations: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['translations'],
+      additionalProperties: false,
+    },
+  });
 });
 
 test('translation rejects unsupported target languages', async () => {
