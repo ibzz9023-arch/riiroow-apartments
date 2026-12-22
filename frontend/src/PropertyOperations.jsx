@@ -4,7 +4,7 @@ import HandoverSmartPanel from './HandoverSmartPanel.jsx';
 
 const today = () => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'); };
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—';
-const emptyHandover = { handoverType: 'Move-in', leaseId: '', tenantId: '', unitId: '', handoverDate: today(), roomText: 'Living room | Good |\nKitchen | Good |\nBedroom | Good |\nBathroom | Good |', inventoryText: '', keysText: '', waterReading: '', electricityReading: '', notes: '' };
+const emptyHandover = { handoverType: 'Move-in', language: 'en', leaseId: '', tenantId: '', unitId: '', handoverDate: today(), roomText: 'Living room | Good |\nKitchen | Good |\nBedroom | Good |\nBathroom | Good |', inventoryText: '', keysText: '', waterReading: '', electricityReading: '', notes: '' };
 const emptyHistory = { tenantId: '', leaseId: '', entryType: 'Lease Compliance', eventDate: today(), summary: '', details: '', resolutionStatus: 'Open', resolutionNotes: '', sourceReference: '' };
 const linesToItems = (value, fields) => String(value || '').split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
   const parts = line.split('|').map((part) => part.trim());
@@ -124,7 +124,7 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
         water: handoverForm.waterReading === '' ? null : Number(handoverForm.waterReading),
         electricity: handoverForm.electricityReading === '' ? null : Number(handoverForm.electricityReading),
       };
-      const payload = { roomConditions, inventory, keysAndAccessItems, meterReadings, notes: handoverForm.notes, handoverType: handoverForm.handoverType, handoverDate: handoverForm.handoverDate, leaseId: handoverForm.leaseId, tenantId: handoverForm.tenantId };
+      const payload = { roomConditions, inventory, keysAndAccessItems, meterReadings, notes: handoverForm.notes, handoverType: handoverForm.handoverType, language: handoverForm.language || 'en', handoverDate: handoverForm.handoverDate, leaseId: handoverForm.leaseId, tenantId: handoverForm.tenantId };
       const saved = editingHandoverId
         ? await requestJson(`/api/handovers/${encodeURIComponent(editingHandoverId)}`, { method: 'PATCH', body: payload })
         : await requestJson('/api/handovers', {
@@ -355,6 +355,7 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
           <form className="crud-form" onSubmit={saveHandover}>
             <div className="form-grid">
               <label>Handover type<select value={handoverForm.handoverType} onChange={(e) => changeHandover('handoverType', e.target.value)}><option>Move-in</option><option>Move-out</option></select></label>
+              <label>Document language<select value={handoverForm.language || 'en'} onChange={(e) => changeHandover('language', e.target.value)}><option value="en">English</option><option value="so">Somali (Soomaali)</option><option value="ar">Arabic (العربية)</option></select></label>
               <label>Date<input type="date" required value={handoverForm.handoverDate} onChange={(e) => changeHandover('handoverDate', e.target.value)} /></label>
               <label className="full-span">Lease<select required value={handoverForm.leaseId} onChange={(e) => chooseLease(e.target.value)}><option value="">Choose a lease</option>{leases.map((lease) => <option key={lease.id} value={lease.id}>Unit {lease.unit_number} — {tenants.find((tenant) => String(tenant.id) === String(lease.tenant_id))?.name || 'Tenant'} ({lease.status})</option>)}</select></label>
               <label>Tenant<input readOnly value={tenants.find((tenant) => String(tenant.id) === String(handoverForm.tenantId))?.name || ''} /></label>
