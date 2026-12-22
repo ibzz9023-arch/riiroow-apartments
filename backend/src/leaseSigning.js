@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import PDFDocument from 'pdfkit';
 import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
+import { configureArabicPdfText } from './arabicPdfText.js';
 import { LEASE_AGREEMENT_CLAUSES, LEASE_RENEWAL_STATEMENT, getLeaseAdditionalNotes, isLeaseRenewal } from '../../shared/leaseAgreementClauses.js';
 
 export const SIGNATURE_PNG_MAX_BYTES = 2 * 1024 * 1024;
@@ -98,6 +99,14 @@ const formatLeaseDate = (value) => {
       }).format(date);
 };
 
+
+const DOCUMENT_TEXT = {
+ en: { leaseTitle:'RESIDENTIAL LEASE AGREEMENT',tenantInfo:'1. Tenant Information',leaseTerm:'2. Lease Term',rentDeposit:'3. Rent and Security Deposit',notes:'Additional Notes',clauses:'4. Agreement Clauses',signatures:'Signatures and Acknowledgement',tenant:'Tenant Name',phone:'Phone',email:'Email',unit:'Unit Number',start:'Start Date',end:'End Date',status:'Lease Status',rent:'Monthly Rent',deposit:'Security Deposit',noNotes:'No additional notes.',acknowledgment:'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.',tenantRole:'TENANT',managerRole:'LANDLORD / AUTHORISED MANAGER',fullName:'Full name: ',signedDate:'Date signed: ',footer:'Riiroow Apartments Management — Residential Lease Agreement',archive:'Lease Document Archive',scan:'Scan this code to view scanned documents attached to this specific lease.',access:'Anyone with this QR code or link can access these documents until management revokes or regenerates the link.' },
+ so: { leaseTitle:'HESHIISKA KIRAYNTA GURIGA',tenantInfo:'1. Macluumaadka Kiraystaha',leaseTerm:'2. Muddada Heshiiska',rentDeposit:'3. Kirada iyo Deebaajiga',notes:'Faallooyin Dheeraad ah',clauses:'4. Qodobbada Heshiiska',signatures:'Saxiixyada iyo Xaqiijinta',tenant:'Magaca Kiraystaha',phone:'Telefoon',email:'Iimayl',unit:'Lambarka Qaybta',start:'Taariikhda Bilowga',end:'Taariikhda Dhammaadka',status:'Xaaladda Heshiiska',rent:'Kirada Bisha',deposit:'Deebaajiga',noNotes:'Faallo dheeraad ah ma jiraan.',acknowledgment:'Labada dhinac waxay xaqiijinayaan inay akhriyeen, fahmeen, ayna ku heshiiyeen shuruudaha heshiiskan kirada.',tenantRole:'KIRAYSTE',managerRole:'MILKIILAHA / MAAMULAHA',fullName:'Magaca oo buuxa: ',signedDate:'Taariikhda saxiixa: ',footer:'Maamulka Riiroow Apartments — Heshiiska Kirada Guriga',archive:'Kaydka Dukumentiga Heshiiska',scan:'Sawir koodhkan si aad u aragto dukumentiyada heshiiskan ku lifaaqan.',access:'Qof kasta oo haysta QR-kan ama xiriirkan wuu heli karaa dukumentiyadan ilaa maamulka ka joojiyo ama dib u sameeyo xiriirka.' },
+ ar: { leaseTitle:'اتفاقية إيجار سكني',tenantInfo:'١. معلومات المستأجر',leaseTerm:'٢. مدة الإيجار',rentDeposit:'٣. الإيجار والتأمين',notes:'ملاحظات إضافية',clauses:'٤. بنود الاتفاقية',signatures:'التوقيعات والإقرار',tenant:'اسم المستأجر',phone:'الهاتف',email:'البريد الإلكتروني',unit:'رقم الوحدة',start:'تاريخ البداية',end:'تاريخ النهاية',status:'حالة العقد',rent:'الإيجار الشهري',deposit:'مبلغ التأمين',noNotes:'لا توجد ملاحظات إضافية.',acknowledgment:'يؤكد الطرفان أنهما قرآ وفهما ووافقا على شروط وأحكام اتفاقية الإيجار هذه.',tenantRole:'المستأجر',managerRole:'المالك / المدير المعتمد',fullName:'الاسم الكامل: ',signedDate:'تاريخ التوقيع: ',footer:'إدارة ريروو للشقق — اتفاقية إيجار سكني',archive:'أرشيف وثيقة الإيجار',scan:'امسح الرمز لعرض المستندات المرفقة بهذا العقد.',access:'يمكن لأي شخص لديه رمز QR أو الرابط الوصول إلى هذه المستندات حتى تقوم الإدارة بإلغاء الرابط أو تجديده.' }
+};
+const documentText = (snapshot,key) => { const language=['en','so','ar'].includes(snapshot?.document_language)?snapshot.document_language:'en'; return DOCUMENT_TEXT[language][key] || DOCUMENT_TEXT.en[key] || key; };
+
 const PAGE = { width: 595.28, height: 841.89, margin: 51.02 };
 const LAYOUT = {
   contentWidth: PAGE.width - PAGE.margin * 2,
@@ -175,6 +184,7 @@ const drawSignatureBlock = (doc, {
   tenantSignedAt,
   managerSignedAt,
   managerName,
+  snapshot,
 }) => {
   const gap = LAYOUT.signatureGap;
   const columnWidth = (LAYOUT.contentWidth - gap) / 2;
@@ -186,9 +196,9 @@ const drawSignatureBlock = (doc, {
   const blockBottom = top + 125;
 
   doc.font('Helvetica-Bold').fontSize(9.75).fillColor('#222222')
-    .text('TENANT', leftX, top + 5, { width: columnWidth, lineBreak: false });
+    .text(documentText(snapshot,'tenantRole'), leftX, top + 5, { width: columnWidth, lineBreak: false });
   doc.font('Helvetica-Bold').fontSize(9.75).fillColor('#222222')
-    .text('LANDLORD / AUTHORISED MANAGER', rightX, top + 5, { width: columnWidth, lineBreak: false });
+    .text(documentText(snapshot,'managerRole'), rightX, top + 5, { width: columnWidth, lineBreak: false });
 
   // Both tenant and manager signature images use the requested exact print size:
   // 2.25 inches wide × 0.49 inches high (162 × 35.28 PDF points).
@@ -208,22 +218,22 @@ const drawSignatureBlock = (doc, {
   });
 
   doc.font('Helvetica').fontSize(9.25).fillColor('#222222')
-    .text('Full name: ' + String(tenantName || '—'), leftX, top + 73, {
+    .text(documentText(snapshot,'fullName') + String(tenantName || '—'), leftX, top + 73, {
       width: columnWidth,
       lineBreak: false,
     });
   doc.font('Helvetica').fontSize(9.25).fillColor('#222222')
-    .text('Full name: ' + String(managerName || '—'), rightX, top + 73, {
+    .text(documentText(snapshot,'fullName') + String(managerName || '—'), rightX, top + 73, {
       width: columnWidth,
       lineBreak: false,
     });
   doc.font('Helvetica').fontSize(8.25).fillColor('#222222')
-    .text('Date signed: ' + formatSigningDate(tenantSignedAt) + ' EAT', leftX, top + 92, {
+    .text(documentText(snapshot,'signedDate') + formatSigningDate(tenantSignedAt) + ' EAT', leftX, top + 92, {
       width: columnWidth,
       lineBreak: false,
     });
   doc.font('Helvetica').fontSize(8.25).fillColor('#222222')
-    .text('Date signed: ' + formatSigningDate(managerSignedAt) + ' EAT', rightX, top + 92, {
+    .text(documentText(snapshot,'signedDate') + formatSigningDate(managerSignedAt) + ' EAT', rightX, top + 92, {
       width: columnWidth,
       lineBreak: false,
     });
@@ -259,6 +269,7 @@ export const createSignedLeasePdf = ({
         CreationDate: new Date(managerSignedAt),
       },
     });
+    configureArabicPdfText(doc, snapshot?.document_language);
     drawRiiroowStampBehindText(doc);
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));
@@ -286,7 +297,7 @@ export const createSignedLeasePdf = ({
       });
     y += 28.5;
     doc.font('Helvetica-Bold').fontSize(13.5).fillColor('#222222')
-      .text('RESIDENTIAL LEASE AGREEMENT', PAGE.margin, y, {
+      .text(documentText(snapshot,'leaseTitle'), PAGE.margin, y, {
         width: LAYOUT.contentWidth,
         align: 'center',
         lineBreak: false,
@@ -313,7 +324,7 @@ export const createSignedLeasePdf = ({
 
     // The original template places the tenant-information heading before
     // the photo. The photo uses the same 104x124px CSS dimensions.
-    y = addSectionHeading(doc, '1. Tenant Information', y);
+    y = addSectionHeading(doc, documentText(snapshot,'tenantInfo'), y);
     if (tenantPhoto) {
       y = addPageIfNeeded(doc, y, LAYOUT.photoHeight + 10.5);
       doc.image(tenantPhoto, PAGE.margin, y, {
@@ -324,32 +335,32 @@ export const createSignedLeasePdf = ({
       y += LAYOUT.photoHeight + 10.5; // photo wrapper bottom margin: 14px
     }
     y = drawDetailsGrid(doc, [
-      ['Tenant Name', snapshot.tenant_name || tenantName],
-      ['Phone', snapshot.tenant_phone],
-      ['Email', snapshot.tenant_email],
-      ['Unit Number', snapshot.unit_number ?? snapshot.unit_id],
+      [documentText(snapshot,'tenant'), snapshot.tenant_name || tenantName],
+      [documentText(snapshot,'phone'), snapshot.tenant_phone],
+      [documentText(snapshot,'email'), snapshot.tenant_email],
+      [documentText(snapshot,'unit'), snapshot.unit_number ?? snapshot.unit_id],
     ], y);
 
-    y = addSectionHeading(doc, '2. Lease Term', y);
+    y = addSectionHeading(doc, documentText(snapshot,'leaseTerm'), y);
     y = drawDetailsGrid(doc, [
-      ['Start Date', formatLeaseDate(snapshot.start_date)],
-      ['End Date', snapshot.end_date ? formatLeaseDate(snapshot.end_date) : 'Not specified'],
-      ['Lease Status', snapshot.status],
+      [documentText(snapshot,'start'), formatLeaseDate(snapshot.start_date)],
+      [documentText(snapshot,'end'), snapshot.end_date ? formatLeaseDate(snapshot.end_date) : 'Not specified'],
+      [documentText(snapshot,'status'), snapshot.status],
     ], y);
 
-    y = addSectionHeading(doc, '3. Rent and Security Deposit', y);
+    y = addSectionHeading(doc, documentText(snapshot,'rentDeposit'), y);
     y = drawDetailsGrid(doc, [
-      ['Monthly Rent', '$' + Number(snapshot.monthly_rent || 0).toFixed(2)],
-      ['Security Deposit', '$' + Number(snapshot.security_deposit || 0).toFixed(2)],
+      [documentText(snapshot,'rent'), '$' + Number(snapshot.monthly_rent || 0).toFixed(2)],
+      [documentText(snapshot,'deposit'), '$' + Number(snapshot.security_deposit || 0).toFixed(2)],
     ], y);
 
-    y = addSectionHeading(doc, 'Additional Notes', y);
+    y = addSectionHeading(doc, documentText(snapshot,'notes'), y);
     const notesHeight = 72.5; // 70px min-height + 2px border + 24px padding
     y = addPageIfNeeded(doc, y, notesHeight + 41.25 + LAYOUT.signatureHeight + 50);
     doc.rect(PAGE.margin, y, LAYOUT.contentWidth, notesHeight)
       .lineWidth(0.75).strokeColor('#cccccc').stroke();
     doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
-      .text(String(getLeaseAdditionalNotes(snapshot) || 'No additional notes.'), PAGE.margin + 9,
+      .text(String(getLeaseAdditionalNotes(snapshot) || documentText(snapshot,'noNotes')), PAGE.margin + 9,
         y + 9, {
           width: LAYOUT.contentWidth - 18,
           height: notesHeight - 18,
@@ -368,8 +379,18 @@ export const createSignedLeasePdf = ({
       y,
       agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
     );
-    y = addSectionHeading(doc, '4. Agreement Clauses', y);
-    const agreementClauses = Array.isArray(snapshot.agreement_clauses) && snapshot.agreement_clauses.length ? snapshot.agreement_clauses : LEASE_AGREEMENT_CLAUSES;
+    y = addSectionHeading(doc, documentText(snapshot,'clauses'), y);
+    const suppliedClauses = Array.isArray(snapshot.agreement_clauses) ? snapshot.agreement_clauses : [];
+    const suppliedStandardTitles = new Set(
+      suppliedClauses
+        .map((clause) => String(clause?.title || '').trim())
+        .filter((title) => LEASE_AGREEMENT_CLAUSES.some((standard) => standard.title === title)),
+    );
+    const agreementClauses = suppliedClauses.length
+      ? suppliedStandardTitles.size
+        ? suppliedClauses
+        : [...LEASE_AGREEMENT_CLAUSES, ...suppliedClauses]
+      : LEASE_AGREEMENT_CLAUSES;
     for (const clause of agreementClauses) {
       const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
         .heightOfString(clause.title, { width: LAYOUT.contentWidth });
@@ -390,13 +411,13 @@ export const createSignedLeasePdf = ({
     }
 
     // Keep the acknowledgement heading, text, and both signature boxes together.
-    const acknowledgement = 'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.';
+    const acknowledgement = documentText(snapshot,'acknowledgment');
     const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
       acknowledgement,
       { width: LAYOUT.contentWidth },
     );
     y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
-    y = addSectionHeading(doc, 'Signatures and Acknowledgement', y);
+    y = addSectionHeading(doc, documentText(snapshot,'signatures'), y);
     doc.font('Helvetica').fontSize(9).fillColor('#333333')
       .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
     y += acknowledgementHeight + 12;
@@ -411,6 +432,7 @@ export const createSignedLeasePdf = ({
       managerName,
       tenantSignedAt,
       managerSignedAt,
+      snapshot,
     });
 
     // Match the unsigned footer and QR archive margins/sizing. Keep the
@@ -420,7 +442,7 @@ export const createSignedLeasePdf = ({
       .strokeColor('#cccccc').lineWidth(0.75).stroke();
     y += 9;
     doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
-      .text('Riiroow Apartments Management — Residential Lease Agreement',
+      .text(documentText(snapshot,'footer'),
         PAGE.margin, y, {
           width: LAYOUT.contentWidth,
           align: 'center',
@@ -433,21 +455,21 @@ export const createSignedLeasePdf = ({
       .strokeColor('#cccccc').lineWidth(0.75).stroke();
     y += 13.5;
     doc.font('Helvetica-Bold').fontSize(12.75).fillColor('#222222')
-      .text('Lease Document Archive', PAGE.margin, y, {
+      .text(documentText(snapshot,'archive'), PAGE.margin, y, {
         width: LAYOUT.contentWidth,
         align: 'center',
         lineBreak: false,
       });
     y += 28;
     doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
-      .text('Scan this code to view scanned documents attached to this specific lease.',
+      .text(documentText(snapshot,'scan'),
         PAGE.margin + 10, y, {
           width: LAYOUT.contentWidth - 20,
           align: 'center',
         });
     y += 23;
     doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
-      .text('Anyone with this QR code or link can access these documents until management revokes or regenerates the link.',
+      .text(documentText(snapshot,'access'),
         PAGE.margin + 10, y, {
           width: LAYOUT.contentWidth - 20,
           align: 'center',

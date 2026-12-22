@@ -85,6 +85,17 @@ router.put('/:id',async(req,res)=>{try{
  res.json({inspection:data,items:cleanRows});
 }catch(e){console.error('Save inspection failed:',e);res.status(e.statusCode||500).json({error:e.statusCode?e.message:'Unable to save inspection.'});}});
 
+router.delete('/:id',async(req,res)=>{try{
+ if(!UUID.test(req.params.id))return res.status(400).json({error:'Invalid inspection ID.'});
+ const current=await loadInspection(req.params.id);if(!current)return res.status(404).json({error:'Inspection not found.'});
+ if(current.status!=='Draft')return res.status(409).json({error:'Only draft inspections can be deleted.'});
+ const {data:evidence,error:evidenceError}=await supabaseServiceRole.from('property_inspection_evidence').select('storage_path').eq('inspection_id',current.id);if(evidenceError)throw evidenceError;
+ const paths=(evidence||[]).map(x=>x.storage_path).filter(Boolean);
+ if(paths.length){const {error:storageError}=await supabaseServiceRole.storage.from(BUCKET).remove(paths);if(storageError)throw storageError;}
+ const {error}=await supabaseServiceRole.from('property_inspections').delete().eq('id',current.id).eq('status','Draft');if(error)throw error;
+ res.json({success:true});
+}catch(e){console.error('Delete inspection draft failed:',e);res.status(e.statusCode||500).json({error:e.statusCode?e.message:'Unable to delete inspection draft.'});}});
+ 
 router.post('/:id/evidence',parseUpload,async(req,res)=>{let storedPath='';try{
  if(!UUID.test(req.params.id)||!req.file)return res.status(400).json({error:'Choose an evidence file.'});
  const inspection=await loadInspection(req.params.id);if(!inspection)return res.status(404).json({error:'Inspection not found.'});

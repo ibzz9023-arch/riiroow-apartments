@@ -132,7 +132,9 @@ test('createSignedLeasePdf generates a readable PDF with both signatures and arc
   assert.ok(decodedGlyphRuns.includes('RENTAL PAYMENT'));
   assert.ok(decodedGlyphRuns.includes('GENERAL CONDITIONS AND DISPUTE RESOLUTION'));
   assert.ok(decodedGlyphRuns.includes('The premises shall be used exclusively for private residential purposes.'));
-  assert.ok(decodedGlyphRuns.includes('CUSTOM CLAUSE – QUIET HOURS'));
+  // The PDF's WinAnsi en dash is decoded as a replacement character by this UTF-8-only test helper.
+  assert.ok(decodedGlyphRuns.includes('CUSTOM CLAUSE'));
+  assert.ok(decodedGlyphRuns.includes('QUIET HOURS'));
   assert.ok(decodedGlyphRuns.includes('Residents must observe the quiet hours from 10 PM to 7 AM.'));
 });
 
