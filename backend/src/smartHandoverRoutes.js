@@ -217,7 +217,15 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       if (language !== 'en' && originalAssessment && !assessmentTranslationIsCurrent) {
         throw fail('The damage-assessment translation is missing or out of date. Save the assessment again before generating the report.', 409);
       }
-      const reportAssessment = assessmentTranslationIsCurrent ? assessmentTranslation.translated : originalAssessment;
+      const reportAssessment = assessmentResult.data ? {
+        ...assessmentResult.data,
+        preExistingDamage: assessmentTranslationIsCurrent
+          ? assessmentTranslation.translated.preExistingDamage : (assessmentResult.data.pre_existing_damage || []),
+        newDamage: assessmentTranslationIsCurrent
+          ? assessmentTranslation.translated.newDamage : (assessmentResult.data.new_damage || []),
+        assessmentNotes: assessmentTranslationIsCurrent
+          ? assessmentTranslation.translated.assessmentNotes : (assessmentResult.data.assessment_notes || ''),
+      } : null;
       const chunks = [];
       const pdf = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: 42, bottom: 42, left: 48, right: 48 },
         info: { Title: 'Riiroow Smart Handover Evidence Report', Author: 'Riiroow Apartments Management' } });
