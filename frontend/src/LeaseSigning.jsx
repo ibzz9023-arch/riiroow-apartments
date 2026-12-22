@@ -114,7 +114,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (file.type !== 'application/pdf' || file.size < 1 || file.size > 10 * 1024 * 1024) {
+    if (file.type !== 'application/pdf' || file.size < 1 || file.size > 9 * 1024 * 1024) {
       setError('Choose a PDF file no larger than 10 MB.');
       return;
     }
@@ -415,7 +415,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
               <input type="file" accept="application/pdf,.pdf" onChange={uploadCustomLease} disabled={saving} style={{ display: 'none' }} />
             </label>
           </div>
-          <p className="muted">PDF only · Maximum 10 MB · Up to 100 pages. Uploading a replacement is disabled after either signature.</p>
+          <p className="muted">PDF only · Maximum 9 MB · Up to 100 pages. Uploading a replacement is disabled after either signature.</p>
         </div>
       ) : null}
 
