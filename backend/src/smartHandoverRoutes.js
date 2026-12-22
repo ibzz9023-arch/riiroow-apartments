@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import PDFDocument from 'pdfkit';
 import { drawRiiroowDocumentBranding } from './riiroowDocumentStamp.js';
+import { configureArabicPdfText } from './arabicPdfText.js';
 import { requireRoles } from './authSession.js';
 import { supabaseServiceRole } from './supabaseClient.js';
 
@@ -9,9 +10,9 @@ const BUCKET = 'property-handover-evidence';
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const clean = (value, max = 500) => String(value ?? '').trim().slice(0, max);
 const translations = {
-  en: { title: 'PROPERTY HANDOVER AND CONDITION REPORT', tenant: 'Tenant', unit: 'Unit', lease: 'Lease reference', inspection: 'Inspection', status: 'Status', signoff: 'MANUAL SIGN-OFF (COMPLETE AFTER PRINTING)', tenantSign: 'Tenant signature / name / date', managerSign: 'Riiroow manager signature / name / date', utility: 'Utility meter readings', water: 'Water', electricity: 'Electricity', rooms: 'Room condition checklist', inventory: 'Inventory', keys: 'Keys and access devices', damage: 'Damage assessment', pre: 'Pre-existing', new: 'New damage', notes: 'Assessment notes', proposed: 'Proposed deduction (review only)', deposit: 'Linked security deposit record', settlement: 'Settlement evidence status', disclaimer: 'This report is supporting evidence only. No deposit or financial record is changed.', moveIn: 'Original move-in photos and evidence', moveOut: 'Move-out photos and evidence', comparison: 'Move-in and move-out comparison', originalDate: 'Original move-in date', moveOutDate: 'Move-out date', originalCount: 'Move-in condition items', exitCount: 'Move-out condition items', compareNote: 'Compare the photos and checklists above side by side to assess changes. Responsibility for damage is not determined automatically.' },
-  so: { title: 'WARBIXINTA XALKA GURIGA IYO Xaaladda', tenant: 'Kiraystaha', unit: 'Qaybta', lease: 'Tixraaca heshiiska', inspection: 'Kormeerka', status: 'Xaaladda', signoff: 'SAXIIXA GACANTA (DHAMMEE MARKA LA DAABACO)', tenantSign: 'Saxiixa kiraystaha / magaca / taariikhda', managerSign: 'Saxiixa maamulaha Riiroow / magaca / taariikhda', utility: 'Akhriska mitirrada', water: 'Biyaha', electricity: 'Korontada', rooms: 'Liiska xaaladda qolalka', inventory: 'Alaabta', keys: 'Furayaasha iyo agabka gelitaanka', damage: 'Qiimaynta dhaawaca', pre: 'Dhaawac hore u jiray', new: 'Dhaawac cusub', notes: 'Faallooyinka qiimaynta', proposed: 'Jaritaan la soo jeediyey (dib-u-eegis)', deposit: 'Diiwaanka deebaajiga ku xiran', settlement: 'Xaaladda caddaynta heshiiska', disclaimer: 'Warbixintani waa caddayn taageero ah. Wax deebaaji ama diiwaan maaliyadeed ah lagama beddelayo.', moveIn: 'Sawirrada iyo caddaynta gelitaanka', moveOut: 'Sawirrada iyo caddaynta bixitaanka', comparison: 'Isbarbardhigga gelitaanka iyo bixitaanka', originalDate: 'Taariikhda gelitaanka', moveOutDate: 'Taariikhda bixitaanka', originalCount: 'Tirada xaaladaha gelitaanka', exitCount: 'Tirada xaaladaha bixitaanka', compareNote: 'Is barbar dhig sawirrada iyo liisaska kor ku xusan si aad u qiimayso isbeddellada. Masuuliyad dhaawac si toos ah looma go’aaminayo.' },
-  ar: { title: 'تقرير تسليم العقار وحالته', tenant: 'المستأجر', unit: 'الوحدة', lease: 'مرجع عقد الإيجار', inspection: 'الفحص', status: 'الحالة', signoff: 'التوقيع اليدوي (يُستكمل بعد الطباعة)', tenantSign: 'توقيع المستأجر / الاسم / التاريخ', managerSign: 'توقيع مدير ريروو / الاسم / التاريخ', utility: 'قراءات العدادات', water: 'المياه', electricity: 'الكهرباء', rooms: 'قائمة حالة الغرف', inventory: 'الموجودات', keys: 'المفاتيح وأدوات الدخول', damage: 'تقييم الأضرار', pre: 'ضرر سابق', new: 'ضرر جديد', notes: 'ملاحظات التقييم', proposed: 'خصم مقترح (للمراجعة فقط)', deposit: 'معاملة التأمين المرتبطة', settlement: 'حالة مستندات التسوية', disclaimer: 'هذا التقرير دليل داعم فقط ولا يغيّر أي مبلغ تأمين أو سجل مالي.', moveIn: 'صور وأدلة الاستلام الأصلي', moveOut: 'صور وأدلة المغادرة', comparison: 'مقارنة الاستلام والمغادرة', originalDate: 'تاريخ الاستلام الأصلي', moveOutDate: 'تاريخ المغادرة', originalCount: 'عدد بنود حالة الاستلام', exitCount: 'عدد بنود حالة المغادرة', compareNote: 'راجع الصور وقوائم الفحص أعلاه جنبًا إلى جنب لتقييم التغييرات. لا يتم افتراض المسؤولية تلقائيًا.' }
+  en: { unavailable: 'Unavailable', notRecorded: 'Not recorded', moveInType: 'Move-in', moveOutType: 'Move-out', title: 'PROPERTY HANDOVER AND CONDITION REPORT', tenant: 'Tenant', unit: 'Unit', lease: 'Lease reference', inspection: 'Inspection', status: 'Status', signoff: t('signoff'), tenantSign: t('tenantSign'), managerSign: t('managerSign'), utility: 'Utility meter readings', water: 'Water', electricity: 'Electricity', rooms: t('rooms'), inventory: t('inventory'), keys: 'Keys and access devices', damage: t('damage'), pre: 'Pre-existing', new: 'New damage', notes: 'Assessment notes', proposed: 'Proposed deduction (review only)', deposit: 'Linked security deposit record', settlement: 'Settlement evidence status', disclaimer: 'This report is supporting evidence only. No deposit or financial record is changed.', moveIn: 'Original move-in photos and evidence', moveOut: 'Move-out photos and evidence', comparison: 'Move-in and move-out comparison', originalDate: 'Original move-in date', moveOutDate: 'Move-out date', originalCount: 'Move-in condition items', exitCount: 'Move-out condition items', compareNote: 'Compare the photos and checklists above side by side to assess changes. Responsibility for damage is not determined automatically.' },
+  so: { unavailable: 'Lama heli karo', notRecorded: 'Lama diiwaangelin', moveInType: 'Gelitaan', moveOutType: 'Bixitaan', title: 'WARBIXINTA XALKA GURIGA IYO Xaaladda', tenant: 'Kiraystaha', unit: 'Qaybta', lease: 'Tixraaca heshiiska', inspection: 'Kormeerka', status: 'Xaaladda', signoff: 'SAXIIXA GACANTA (DHAMMEE MARKA LA DAABACO)', tenantSign: 'Saxiixa kiraystaha / magaca / taariikhda', managerSign: 'Saxiixa maamulaha Riiroow / magaca / taariikhda', utility: 'Akhriska mitirrada', water: 'Biyaha', electricity: 'Korontada', rooms: 'Liiska xaaladda qolalka', inventory: 'Alaabta', keys: 'Furayaasha iyo agabka gelitaanka', damage: 'Qiimaynta dhaawaca', pre: 'Dhaawac hore u jiray', new: 'Dhaawac cusub', notes: 'Faallooyinka qiimaynta', proposed: 'Jaritaan la soo jeediyey (dib-u-eegis)', deposit: 'Diiwaanka deebaajiga ku xiran', settlement: 'Xaaladda caddaynta heshiiska', disclaimer: 'Warbixintani waa caddayn taageero ah. Wax deebaaji ama diiwaan maaliyadeed ah lagama beddelayo.', moveIn: 'Sawirrada iyo caddaynta gelitaanka', moveOut: 'Sawirrada iyo caddaynta bixitaanka', comparison: 'Isbarbardhigga gelitaanka iyo bixitaanka', originalDate: 'Taariikhda gelitaanka', moveOutDate: 'Taariikhda bixitaanka', originalCount: 'Tirada xaaladaha gelitaanka', exitCount: 'Tirada xaaladaha bixitaanka', compareNote: 'Is barbar dhig sawirrada iyo liisaska kor ku xusan si aad u qiimayso isbeddellada. Masuuliyad dhaawac si toos ah looma go’aaminayo.' },
+  ar: { unavailable: 'غير متاح', notRecorded: 'غير مسجل', moveInType: 'استلام', moveOutType: 'مغادرة', title: 'تقرير تسليم العقار وحالته', tenant: 'المستأجر', unit: 'الوحدة', lease: 'مرجع عقد الإيجار', inspection: 'الفحص', status: 'الحالة', signoff: 'التوقيع اليدوي (يُستكمل بعد الطباعة)', tenantSign: 'توقيع المستأجر / الاسم / التاريخ', managerSign: 'توقيع مدير ريروو / الاسم / التاريخ', utility: 'قراءات العدادات', water: 'المياه', electricity: 'الكهرباء', rooms: 'قائمة حالة الغرف', inventory: 'الموجودات', keys: 'المفاتيح وأدوات الدخول', damage: 'تقييم الأضرار', pre: 'ضرر سابق', new: 'ضرر جديد', notes: 'ملاحظات التقييم', proposed: 'خصم مقترح (للمراجعة فقط)', deposit: 'معاملة التأمين المرتبطة', settlement: 'حالة مستندات التسوية', disclaimer: 'هذا التقرير دليل داعم فقط ولا يغيّر أي مبلغ تأمين أو سجل مالي.', moveIn: 'صور وأدلة الاستلام الأصلي', moveOut: 'صور وأدلة المغادرة', comparison: 'مقارنة الاستلام والمغادرة', originalDate: 'تاريخ الاستلام الأصلي', moveOutDate: 'تاريخ المغادرة', originalCount: 'عدد بنود حالة الاستلام', exitCount: 'عدد بنود حالة المغادرة', compareNote: 'راجع الصور وقوائم الفحص أعلاه جنبًا إلى جنب لتقييم التغييرات. لا يتم افتراض المسؤولية تلقائيًا.' }
 };
 const propertyIdFor = async (client) => {
   const { data, error } = await client.from('properties').select('id').eq('name', 'Riiroow Apartments').maybeSingle();
@@ -177,16 +178,17 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       const chunks = [];
       const pdf = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: 42, bottom: 42, left: 48, right: 48 },
         info: { Title: 'Riiroow Smart Handover Evidence Report', Author: 'Riiroow Apartments Management' } });
+      configureArabicPdfText(pdf, language);
       drawRiiroowDocumentBranding(pdf);
       pdf.on('data', chunk => chunks.push(chunk));
       const finished = new Promise((resolve, reject) => { pdf.on('end', () => resolve(Buffer.concat(chunks))); pdf.on('error', reject); });
-      const line = (label, value) => { pdf.font('Helvetica-Bold').fontSize(9).text(label + ': ', { continued: true }); pdf.font('Helvetica').text(value == null || value === '' ? 'Not recorded' : String(value)); };
+      const line = (label, value) => { pdf.font('Helvetica-Bold').fontSize(9).text(label + ': ', { continued: true }); pdf.font('Helvetica').text(value == null || value === '' ? t('notRecorded') : String(value)); };
       pdf.font('Helvetica-Bold').fontSize(17).text('RIIROOW APARTMENTS');
-      pdf.font('Helvetica-Bold').fontSize(13).text('SMART HANDOVER & CONDITION REPORT');
+      pdf.font('Helvetica-Bold').fontSize(13).text(t('title'));
       pdf.moveDown(0.6);
-      line('Tenant', tenant?.name || 'Unavailable'); line('Unit', unit?.unit_number || 'Unavailable');
-      line('Lease reference', current.lease_id); line('Inspection', current.handover_type + ' — ' + current.handover_date);
-      line('Status', current.status);
+      line(t('tenant'), tenant?.name || t('unavailable')); line(t('unit'), unit?.name || t('unavailable'));
+      line(t('lease'), current.lease_id); line(t('inspection'), (current.handover_type === 'Move-in' ? t('moveInType') : t('moveOutType')) + ' — ' + current.handover_date);
+      line(t('status'), current.status);
       pdf.moveDown(1.5);
       pdf.font('Helvetica-Bold').fontSize(10).text('MANUAL SIGN-OFF (COMPLETE AFTER PRINTING)');
       pdf.moveDown(1);
@@ -196,22 +198,22 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       pdf.moveTo(325, signY + 28).lineTo(325 + signW, signY + 28).stroke();
       pdf.font('Helvetica').fontSize(8).text('Tenant signature / name / date', 48, signY + 34, { width: signW });
       pdf.text('Riiroow manager signature / name / date', 325, signY + 34, { width: signW });
-      pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(11).text('Utility readings');
-      line('Water', current.meter_readings?.water); line('Electricity', current.meter_readings?.electricity);
+      pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(11).text(t('utility'));
+      line(t('water'), current.meter_readings?.water); line(t('electricity'), current.meter_readings?.electricity);
       pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(11).text('Room condition checklist');
       for (const item of current.room_conditions || []) line(item.room || 'Area', [item.condition, item.notes].filter(Boolean).join(' — '));
       pdf.moveDown(0.4); pdf.font('Helvetica-Bold').fontSize(11).text('Inventory');
       for (const item of current.inventory || []) line(item.item || 'Item', [item.condition, item.notes].filter(Boolean).join(' — '));
-      pdf.moveDown(0.4); pdf.font('Helvetica-Bold').fontSize(11).text('Keys and access items');
+      pdf.moveDown(0.4); pdf.font('Helvetica-Bold').fontSize(11).text(t('keys'));
       for (const item of current.keys_and_access_items || []) line(item.item || 'Item', [item.quantity, item.notes].filter(Boolean).join(' — '));
       if (assessmentResult.data) {
         const a = assessmentResult.data;
         pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(11).text('Damage assessment');
         for (const item of a.pre_existing_damage || []) line(t('pre') + ' — ' + item.area, item.description);
         for (const item of a.new_damage || []) line(t('new') + ' — ' + item.area, item.description);
-        line('Assessment notes', a.assessment_notes); line('Proposed deduction (review only)', a.proposed_deduction);
-        line('Linked deposit transaction', a.security_deposit_transaction_id || a.settlement_reference); line('Settlement evidence status', a.settlement_status);
-        pdf.font('Helvetica-Oblique').fontSize(8).text('This is supporting evidence only. No deposit or financial ledger entry is changed by this report.');
+        line(t('notes'), a.assessment_notes); line(t('proposed'), a.proposed_deduction);
+        line(t('deposit'), a.security_deposit_transaction_id || a.settlement_reference); line(t('settlement'), a.settlement_status);
+        pdf.font('Helvetica-Oblique').fontSize(8).text(t('disclaimer'));
       }
       let embeddedImageBytes = 0;
       const addEvidence = async (rows, heading) => {
@@ -232,15 +234,15 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       };
       const moveInEvidence = (evidenceResult.data || []).filter(row => row.handover_id === moveIn?.id);
       const moveOutEvidence = (evidenceResult.data || []).filter(row => row.handover_id === current.id);
-      if (moveInEvidence.length) await addEvidence(moveInEvidence, 'Original move-in photographs and evidence');
-      if (moveOutEvidence.length) await addEvidence(moveOutEvidence, 'Move-out photographs and evidence');
+      if (moveInEvidence.length) await addEvidence(moveInEvidence, t('moveIn'));
+      if (moveOutEvidence.length) await addEvidence(moveOutEvidence, t('moveOut'));
       if (moveIn) {
-        pdf.addPage(); pdf.font('Helvetica-Bold').fontSize(12).text('Move-in vs move-out record comparison');
-        line('Original move-in date', moveIn.handover_date);
-        line('Move-out date', current.handover_date);
-        line('Original condition entries', (moveIn.room_conditions || []).length);
-        line('Move-out condition entries', (current.room_conditions || []).length);
-        pdf.font('Helvetica').fontSize(9).text('Review the preserved photographs and checklists above side by side when assessing changes. No automatic damage liability is inferred.');
+        pdf.addPage(); pdf.font('Helvetica-Bold').fontSize(12).text(t('comparison'));
+        line(t('originalDate'), moveIn.handover_date);
+        line(t('moveOutDate'), current.handover_date);
+        line(t('originalCount'), (moveIn.room_conditions || []).length);
+        line(t('exitCount'), (current.room_conditions || []).length);
+        pdf.font('Helvetica').fontSize(9).text(t('compareNote'));
       }
       pdf.end();
       const buffer = await finished;
