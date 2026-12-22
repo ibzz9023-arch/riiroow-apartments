@@ -99,6 +99,23 @@ const makeExecutionPage = ({
   }
 });
 
+export const validateCustomLeasePdf = async (input) => {
+  const source = Buffer.isBuffer(input) ? input : Buffer.from(input || []);
+  if (!source.length || source.length > MAX_SOURCE_BYTES || source.subarray(0, 5).toString('ascii') !== '%PDF-') {
+    throw Object.assign(new Error('The selected custom lease must be a valid PDF no larger than 10 MB.'), { statusCode: 400 });
+  }
+  let document;
+  try {
+    document = await PDFDocument.load(source, { updateMetadata: false });
+  } catch {
+    throw Object.assign(new Error('The uploaded custom lease PDF could not be opened. Please export it again as a standard PDF.'), { statusCode: 400 });
+  }
+  if (!document.getPageCount() || document.getPageCount() > MAX_SOURCE_PAGES) {
+    throw Object.assign(new Error('The custom lease PDF must contain between 1 and 100 pages.'), { statusCode: 400 });
+  }
+  return { bytes: source, pageCount: document.getPageCount() };
+};
+
 export const createSignedCustomLeasePdf = async ({
   sourcePdf,
   tenantSignature,
@@ -111,22 +128,12 @@ export const createSignedCustomLeasePdf = async ({
   sessionId,
   sourceDocumentSha256,
 }) => {
-  const source = Buffer.isBuffer(sourcePdf) ? sourcePdf : Buffer.from(sourcePdf || []);
-  if (!source.length || source.length > MAX_SOURCE_BYTES || source.subarray(0, 5).toString('ascii') !== '%PDF-') {
-    throw Object.assign(new Error('The selected custom lease must be a valid PDF no larger than 10 MB.'), { statusCode: 400 });
-  }
+  const validated = await validateCustomLeasePdf(sourcePdf);
+  const source = validated.bytes;
   if (!/^[0-9a-f]{64}$/i.test(String(sourceDocumentSha256 || ''))) {
     throw Object.assign(new Error('The selected custom lease fingerprint is missing or invalid.'), { statusCode: 409 });
   }
-  let sourceDocument;
-  try {
-    sourceDocument = await PDFDocument.load(source, { updateMetadata: false });
-  } catch {
-    throw Object.assign(new Error('The uploaded custom lease PDF could not be opened. Please export it again as a standard PDF.'), { statusCode: 400 });
-  }
-  if (!sourceDocument.getPageCount() || sourceDocument.getPageCount() > MAX_SOURCE_PAGES) {
-    throw Object.assign(new Error('The custom lease PDF must contain between 1 and 100 pages.'), { statusCode: 400 });
-  }
+  const sourceDocument = await PDFDocument.load(source, { updateMetadata: false });
   const executionBytes = await makeExecutionPage({
     tenantSignature,
     managerSignature,
