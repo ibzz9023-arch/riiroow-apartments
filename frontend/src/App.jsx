@@ -85,6 +85,7 @@ const emptyLeaseForm = {
   status: 'Active',
   language: 'en',
   notes: '',
+  notesTranslations: {},
   agreementClauses: LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
 };
 
@@ -2236,8 +2237,28 @@ const handleLogin = async (event) => {
         agreementClauses: leaseForm.agreementClauses,
       };
 
-      // Translate clauses before saving, retaining their English source.
+      // Translate free-text lease notes as well as custom clauses, retaining English originals.
       if (body.documentLanguage !== 'en') {
+        if (body.notes?.trim()) {
+          const existingNotesTranslation = leaseForm.notesTranslations?.[body.documentLanguage];
+          if (existingNotesTranslation?.sourceNotes !== body.notes) {
+            setInfoMessage('Translating lease notes before saving…');
+            const noteResult = await requestJson('/api/document-translation/translate', {
+              method: 'POST', body: { texts: [body.notes], targetLanguage: body.documentLanguage },
+            });
+            if (!Array.isArray(noteResult.translations) || noteResult.translations.length !== 1 || !noteResult.translations[0]?.trim()) {
+              throw new Error('Lease note translation was incomplete. The lease has not been saved.');
+            }
+            body.notesTranslations = {
+              ...(leaseForm.notesTranslations || {}),
+              [body.documentLanguage]: { sourceNotes: body.notes, notes: noteResult.translations[0] },
+            };
+          } else {
+            body.notesTranslations = leaseForm.notesTranslations;
+          }
+        } else {
+          body.notesTranslations = leaseForm.notesTranslations || {};
+        }
         const clauses = body.agreementClauses.map((clause) => ({
           ...clause, translations: { ...(clause.translations || {}) },
         }));
@@ -2269,7 +2290,7 @@ const handleLogin = async (event) => {
           });
         }
         body.agreementClauses = clauses;
-        setLeaseForm((previous) => ({ ...previous, agreementClauses: clauses }));
+        setLeaseForm((previous) => ({ ...previous, agreementClauses: clauses, notesTranslations: body.notesTranslations || previous.notesTranslations }));
       }
 
       if (editingLeaseId && String(user?.role || '').toLowerCase() === 'manager') {
@@ -3134,6 +3155,7 @@ const handleLogin = async (event) => {
       status: lease.status ?? 'Active',
       language: lease.documentLanguage ?? lease.document_language ?? 'en',
       notes: lease.notes ?? '',
+      notesTranslations: lease.notesTranslations || {},
       agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '', translations: clause.translations || {} })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
     });
     setActiveTab('leases');
@@ -3159,6 +3181,7 @@ const handleLogin = async (event) => {
       status: 'Active',
       language: lease.documentLanguage ?? lease.document_language ?? 'en',
       notes: `${lease.notes ? `${lease.notes} ` : ''}Lease renewed from ${currentEndDate || 'previous term'}.`,
+      notesTranslations: {},
       agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '', translations: clause.translations || {} })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
     });
     setActiveTab('leases');

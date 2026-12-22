@@ -100,6 +100,7 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
     setSelectedHandover(item.id);
     setHandoverForm({
       handoverType: item.handover_type,
+      language: item.document_language || 'en',
       leaseId: item.lease_id,
       tenantId: item.tenant_id,
       unitId: item.unit_id,
@@ -124,7 +125,46 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
         water: handoverForm.waterReading === '' ? null : Number(handoverForm.waterReading),
         electricity: handoverForm.electricityReading === '' ? null : Number(handoverForm.electricityReading),
       };
-      const payload = { roomConditions, inventory, keysAndAccessItems, meterReadings, notes: handoverForm.notes, handoverType: handoverForm.handoverType, language: handoverForm.language || 'en', handoverDate: handoverForm.handoverDate, leaseId: handoverForm.leaseId, tenantId: handoverForm.tenantId };
+      const language = handoverForm.language || 'en';
+      const payload = { roomConditions, inventory, keysAndAccessItems, meterReadings, notes: handoverForm.notes, handoverType: handoverForm.handoverType, language, handoverDate: handoverForm.handoverDate, leaseId: handoverForm.leaseId, tenantId: handoverForm.tenantId };
+      if (language !== 'en') {
+        const source = { roomConditions, inventory, keysAndAccessItems, notes: handoverForm.notes };
+        const texts = [];
+        const slots = [];
+        const add = (value, setter) => { if (String(value || '').trim()) { slots.push(setter); texts.push(value); } };
+        roomConditions.forEach((item, index) => {
+          add(item.room, (value) => { translated.roomConditions[index].room = value; });
+          add(item.notes, (value) => { translated.roomConditions[index].notes = value; });
+        });
+        inventory.forEach((item, index) => {
+          add(item.item, (value) => { translated.inventory[index].item = value; });
+          add(item.notes, (value) => { translated.inventory[index].notes = value; });
+        });
+        keysAndAccessItems.forEach((item, index) => {
+          add(item.item, (value) => { translated.keysAndAccessItems[index].item = value; });
+          add(item.notes, (value) => { translated.keysAndAccessItems[index].notes = value; });
+        });
+        add(handoverForm.notes, (value) => { translated.notes = value; });
+        if (texts.length) {
+          setNotice('Translating handover content before saving…');
+          const result = await requestJson('/api/document-translation/translate', { method: 'POST', body: { texts, targetLanguage: language } });
+          if (!Array.isArray(result.translations) || result.translations.length !== texts.length || result.translations.some((value) => typeof value !== 'string' || !value.trim())) {
+            throw new Error('Translation was incomplete. The handover has not been saved.');
+          }
+          const translated = { roomConditions: roomConditions.map((item) => ({ ...item })), inventory: inventory.map((item) => ({ ...item })), keysAndAccessItems: keysAndAccessItems.map((item) => ({ ...item })), notes: handoverForm.notes };
+          result.translations.forEach((value, index) => slots[index](value));
+          payload.contentTranslations = { [language]: { source, translated } };
+        } else {
+          payload.contentTranslations = { [language]: { source, translated: {
+            roomConditions: roomConditions.map((item) => ({ ...item })),
+            inventory: inventory.map((item) => ({ ...item })),
+            keysAndAccessItems: keysAndAccessItems.map((item) => ({ ...item })),
+            notes: handoverForm.notes,
+          } } };
+        }
+      } else {
+        payload.contentTranslations = {};
+      }
       const saved = editingHandoverId
         ? await requestJson(`/api/handovers/${encodeURIComponent(editingHandoverId)}`, { method: 'PATCH', body: payload })
         : await requestJson('/api/handovers', {

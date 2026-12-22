@@ -51,11 +51,38 @@ export default function HandoverSmartPanel({ requestJson, handovers, selectedHan
   const saveAssessment = async () => {
     setBusy(true); setError(''); setNotice('');
     try {
+      const preExistingDamage = lines(preExistingText).map((item) => ({ ...item, classification: 'Pre-existing' }));
+      const newDamage = lines(newDamageText).map((item) => ({ ...item, classification: 'New damage' }));
+      const language = current?.document_language || 'en';
+      const source = { preExistingDamage, newDamage, assessmentNotes };
+      const contentTranslations = {};
+      if (language !== 'en') {
+        const texts = [];
+        const slots = [];
+        const add = (value, setter) => { if (String(value || '').trim()) { texts.push(value); slots.push(setter); } };
+        preExistingDamage.forEach((item, index) => {
+          add(item.area, (value) => { translated.preExistingDamage[index].area = value; });
+          add(item.description, (value) => { translated.preExistingDamage[index].description = value; });
+        });
+        newDamage.forEach((item, index) => {
+          add(item.area, (value) => { translated.newDamage[index].area = value; });
+          add(item.description, (value) => { translated.newDamage[index].description = value; });
+        });
+        add(assessmentNotes, (value) => { translated.assessmentNotes = value; });
+        let translated = { preExistingDamage: preExistingDamage.map((item) => ({ ...item })), newDamage: newDamage.map((item) => ({ ...item })), assessmentNotes };
+        if (texts.length) {
+          setNotice('Translating damage assessment before saving…');
+          const response = await requestJson('/api/document-translation/translate', { method: 'POST', body: { texts, targetLanguage: language } });
+          if (!Array.isArray(response.translations) || response.translations.length !== texts.length || response.translations.some((value) => typeof value !== 'string' || !value.trim())) {
+            throw new Error('Damage-assessment translation was incomplete. Nothing was saved.');
+          }
+          response.translations.forEach((value, index) => slots[index](value));
+        }
+        contentTranslations[language] = { source, translated };
+      }
       const result = await requestJson('/api/handovers/' + encodeURIComponent(selectedHandover) + '/damage-assessment', {
         method: 'PUT',
-        body: { preExistingDamage: lines(preExistingText).map((item) => ({ ...item, classification: 'Pre-existing' })),
-          newDamage: lines(newDamageText).map((item) => ({ ...item, classification: 'New damage' })),
-          assessmentNotes, proposedDeduction, settlementReference, settlementStatus },
+        body: { preExistingDamage, newDamage, assessmentNotes, contentTranslations, proposedDeduction, settlementReference, settlementStatus },
       });
       setNotice(result.financialRecordsChanged ? 'Assessment saved.' : 'Damage evidence saved. No financial records or deposit balances were changed.');
       await load();

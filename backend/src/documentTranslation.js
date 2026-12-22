@@ -3,7 +3,7 @@ import { requireRoles } from './authSession.js';
 
 const SUPPORTED_TARGETS = new Set(['so', 'ar']);
 const MAX_TEXTS = 100;
-const MAX_TEXT_LENGTH = 4000;
+const MAX_TEXT_LENGTH = 10000;
 const MAX_TOTAL_LENGTH = 30000;
 const OPENAI_MODEL = 'gpt-6.3-astra';
 
