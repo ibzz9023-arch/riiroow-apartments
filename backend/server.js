@@ -22,6 +22,7 @@ import { recordRentReceipt } from './src/financialManagement.js';
 import { formerTenantPortalRouter } from './src/formerTenantPortal.js';
 import { managerTasksRouter } from './src/managerTasks.js';
 import { propertyInspectionRouter } from './src/propertyInspectionRoutes.js';
+import { createDocumentTranslationRouter } from './src/documentTranslation.js';
 import { documentArchiveRouter } from './src/documentArchiveRoutes.js';
 import { propertyRecordDocumentsRouter } from './src/propertyRecordDocuments.js';
 import { propertyPassportRouter } from './src/propertyPassportRoutes.js';
@@ -115,6 +116,7 @@ app.use('/api/public/qr', tenantLeaseSigningRouter);
 app.use('/api/financial', financialRouter);
 app.use('/api/manager/tasks', managerTasksRouter);
 app.use('/api/property-inspections', propertyInspectionRouter);
+app.use('/api/document-translation', createDocumentTranslationRouter());
 app.use('/api/document-archive/generated-records', propertyRecordDocumentsRouter);
 app.use('/api/document-archive', documentArchiveRouter);
 app.use('/api/property-passport', propertyPassportRouter);
@@ -1482,6 +1484,8 @@ app.patch('/api/leases/:id', requireRoles('Admin', 'Manager'), async (req, res) 
       security_deposit: Number(req.body.securityDeposit ?? req.body.security_deposit ?? 0),
       status: req.body.status ?? 'Active',
       notes: req.body.notes ?? '',
+      documentLanguage: ['en', 'so', 'ar'].includes(req.body.documentLanguage) ? req.body.documentLanguage : 'en',
+      agreementClauses: Array.isArray(req.body.agreementClauses) ? req.body.agreementClauses : undefined,
     });
     res.json(item);
   } catch (error) {

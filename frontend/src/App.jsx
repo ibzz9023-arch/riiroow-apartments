@@ -2236,6 +2236,42 @@ const handleLogin = async (event) => {
         agreementClauses: leaseForm.agreementClauses,
       };
 
+      // Translate clauses before saving, retaining their English source.
+      if (body.documentLanguage !== 'en') {
+        const clauses = body.agreementClauses.map((clause) => ({
+          ...clause, translations: { ...(clause.translations || {}) },
+        }));
+        const pending = [];
+        clauses.forEach((clause, index) => {
+          const cached = clause.translations[body.documentLanguage];
+          if (cached?.sourceTitle === clause.title && cached?.sourceBody === clause.body) return;
+          const titleIndex = clause.title?.trim() ? pending.push({ index, field: 'title', text: clause.title }) - 1 : -1;
+          const bodyIndex = clause.body?.trim() ? pending.push({ index, field: 'body', text: clause.body }) - 1 : -1;
+          clause._translationIndexes = { titleIndex, bodyIndex };
+        });
+        if (pending.length) {
+          setInfoMessage(`Translating lease clauses into ${body.documentLanguage === 'so' ? 'Somali' : 'Arabic'} before saving…`);
+          const translated = await requestJson('/api/document-translation/translate', {
+            method: 'POST', body: { texts: pending.map((item) => item.text), targetLanguage: body.documentLanguage },
+          });
+          if (!Array.isArray(translated.translations) || translated.translations.length !== pending.length) {
+            throw new Error('Translation was incomplete. The lease has not been saved.');
+          }
+          clauses.forEach((clause) => {
+            const indexes = clause._translationIndexes;
+            if (!indexes) return;
+            clause.translations[body.documentLanguage] = {
+              title: indexes.titleIndex >= 0 ? translated.translations[indexes.titleIndex] : clause.title,
+              body: indexes.bodyIndex >= 0 ? translated.translations[indexes.bodyIndex] : clause.body,
+              sourceTitle: clause.title, sourceBody: clause.body,
+            };
+            delete clause._translationIndexes;
+          });
+        }
+        body.agreementClauses = clauses;
+        setLeaseForm((previous) => ({ ...previous, agreementClauses: clauses }));
+      }
+
       if (editingLeaseId && String(user?.role || '').toLowerCase() === 'manager') {
         const existingLease = (dashboard?.leases || []).find((lease) => String(lease.id) === String(editingLeaseId));
         if (existingLease && ['terminated', 'expired'].includes(String(body.status || '').trim().toLowerCase()) && !['terminated', 'expired'].includes(String(existingLease.status || '').trim().toLowerCase())) {
@@ -3096,8 +3132,9 @@ const handleLogin = async (event) => {
       monthlyRent: lease.monthlyRent ?? '',
       securityDeposit: lease.securityDeposit ?? '',
       status: lease.status ?? 'Active',
+      language: lease.documentLanguage ?? lease.document_language ?? 'en',
       notes: lease.notes ?? '',
-      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '' })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
+      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '', translations: clause.translations || {} })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
     });
     setActiveTab('leases');
   };
@@ -3120,8 +3157,9 @@ const handleLogin = async (event) => {
       monthlyRent: lease.monthlyRent ?? '',
       securityDeposit: lease.securityDeposit ?? '',
       status: 'Active',
+      language: lease.documentLanguage ?? lease.document_language ?? 'en',
       notes: `${lease.notes ? `${lease.notes} ` : ''}Lease renewed from ${currentEndDate || 'previous term'}.`,
-      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '' })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
+      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '', translations: clause.translations || {} })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
     });
     setActiveTab('leases');
     setInfoMessage(`Renewing lease ${lease.id}. Enter the new end date and save.`);
@@ -4959,9 +4997,12 @@ const handleLogin = async (event) => {
                             <label>Clause {index + 1} title
                               <input value={clause.title} onChange={(event) => setLeaseForm((prev) => ({ ...prev, agreementClauses: prev.agreementClauses.map((item, itemIndex) => itemIndex === index ? { ...item, title: event.target.value } : item) }))} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); setLeaseForm((prev) => ({ ...prev, agreementClauses: [...prev.agreementClauses, { title: `CLAUSE ${prev.agreementClauses.length + 1}`, body: '' }] })); } }} />
                             </label>
-                            <label>Clause wording
+                            <label>Clause wording (English source)
                               <textarea rows="3" value={clause.body} onChange={(event) => setLeaseForm((prev) => ({ ...prev, agreementClauses: prev.agreementClauses.map((item, itemIndex) => itemIndex === index ? { ...item, body: event.target.value } : item) }))} />
                             </label>
+                            {leaseForm.language !== 'en' && clause.translations?.[leaseForm.language]?.sourceBody === clause.body ? (
+                              <p className="muted"><strong>{leaseForm.language === 'so' ? 'Somali translation' : 'Arabic translation'}:</strong> {clause.translations[leaseForm.language].body}</p>
+                            ) : null}
                             <button className="secondary-btn" type="button" onClick={() => setLeaseForm((prev) => ({ ...prev, agreementClauses: prev.agreementClauses.filter((_, itemIndex) => itemIndex !== index) }))}>Remove clause</button>
                           </div>
                         ))}
