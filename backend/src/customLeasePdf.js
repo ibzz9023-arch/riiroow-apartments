@@ -28,6 +28,7 @@ const makeExecutionPage = ({
   try {
     const doc = new PDFDocumentKit({
       size: 'A4',
+      bufferPages: true,
       margins: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN },
       info: {
         Title: 'Riiroow Custom Lease Execution Page',
