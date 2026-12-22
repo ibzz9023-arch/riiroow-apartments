@@ -209,11 +209,7 @@ const getSigningSourceDocument = async (session, req) => {
     fileSize = Number(selected.document.file_size || selected.bytes.length);
     versionHash = selected.sha256;
   } else {
-    const documentToken = await getOrCreateDocumentToken(session.lease_id, session.created_by || session.manager_signed_by);
-    const publicDocumentUrl = `${String(process.env.PUBLIC_APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '')}/lease-documents/${documentToken}`;
-    const qrBuffer = await QRCode.toBuffer(publicDocumentUrl, {
-      type: 'png', width: 190, margin: 1, errorCorrectionLevel: 'M',
-    });
+    const qrBuffer = null;
     const previewPdf = await createUnsignedLeasePreviewPdf({
       snapshot: session.lease_snapshot,
       sessionId: session.id,
@@ -679,7 +675,7 @@ leaseSigningRouter.post('/:id/signing/:sessionId/custom-document', managerOnly, 
     if (uploadError) throw uploadError;
     uploadedPath = storagePath;
     const safeName = String(req.file.originalname || 'Custom_Lease.pdf')
-      .replace(/[\\/\x00-\x1f]/g, '_')
+      .replaceAll('/', '_').replaceAll(String.fromCharCode(92), '_').replace(/[\x00-\x1f]/g, '_')
       .replace(/[^A-Za-z0-9._ ()-]/g, '_')
       .slice(0, 255) || 'Custom_Lease.pdf';
     const { data: document, error: insertError } = await supabaseServiceRole.from('lease_documents').insert([{
