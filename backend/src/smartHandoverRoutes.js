@@ -8,6 +8,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET = 'property-handover-evidence';
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const clean = (value, max = 500) => String(value ?? '').trim().slice(0, max);
+const translations = {
+  en: { title: t('title'), tenant: t('tenant'), unit: t('unit'), lease: t('lease'), inspection: t('inspection'), status: t('status'), signoff: t('signoff'), tenantSign: t('tenantSign'), managerSign: t('managerSign'), utility: t('utility'), water: t('water'), electricity: t('electricity'), rooms: t('rooms'), inventory: t('inventory'), keys: t('keys'), damage: t('damage'), pre: 'Pre-existing', new: 'New damage', notes: t('notes'), proposed: t('proposed'), deposit: t('deposit'), settlement: t('settlement'), disclaimer: t('disclaimer'), moveIn: t('moveIn'), moveOut: t('moveOut'), comparison: t('comparison'), originalDate: t('originalDate'), moveOutDate: t('moveOutDate'), originalCount: t('originalCount'), exitCount: t('exitCount'), compareNote: t('compareNote') },
+  so: { title: 'WARBIXINTA XALKA GURIGA IYO Xaaladda', tenant: 'Kiraystaha', unit: 'Qaybta', lease: 'Tixraaca heshiiska', inspection: 'Kormeerka', status: 'Xaaladda', signoff: 'SAXIIXA GACANTA (DHAMMEE MARKA LA DAABACO)', tenantSign: 'Saxiixa kiraystaha / magaca / taariikhda', managerSign: 'Saxiixa maamulaha Riiroow / magaca / taariikhda', utility: 'Akhriska mitirrada', water: 'Biyaha', electricity: 'Korontada', rooms: 'Liiska xaaladda qolalka', inventory: 'Alaabta', keys: 'Furayaasha iyo agabka gelitaanka', damage: 'Qiimaynta dhaawaca', pre: 'Dhaawac hore u jiray', new: 'Dhaawac cusub', notes: 'Faallooyinka qiimaynta', proposed: 'Jaritaan la soo jeediyey (dib-u-eegis)', deposit: 'Diiwaanka deebaajiga ku xiran', settlement: 'Xaaladda caddaynta heshiiska', disclaimer: 'Warbixintani waa caddayn taageero ah. Wax deebaaji ama diiwaan maaliyadeed ah lagama beddelayo.', moveIn: 'Sawirrada iyo caddaynta gelitaanka', moveOut: 'Sawirrada iyo caddaynta bixitaanka', comparison: 'Isbarbardhigga gelitaanka iyo bixitaanka', originalDate: 'Taariikhda gelitaanka', moveOutDate: 'Taariikhda bixitaanka', originalCount: 'Tirada xaaladaha gelitaanka', exitCount: 'Tirada xaaladaha bixitaanka', compareNote: 'Is barbar dhig sawirrada iyo liisaska kor ku xusan si aad u qiimayso isbeddellada. Masuuliyad dhaawac si toos ah looma go’aaminayo.' },
+  ar: { title: 'تقرير تسليم العقار وحالته', tenant: 'المستأجر', unit: 'الوحدة', lease: 'مرجع عقد الإيجار', inspection: 'الفحص', status: 'الحالة', signoff: 'التوقيع اليدوي (يُستكمل بعد الطباعة)', tenantSign: 'توقيع المستأجر / الاسم / التاريخ', managerSign: 'توقيع مدير ريروو / الاسم / التاريخ', utility: 'قراءات العدادات', water: 'المياه', electricity: 'الكهرباء', rooms: 'قائمة حالة الغرف', inventory: 'الموجودات', keys: 'المفاتيح وأدوات الدخول', damage: 'تقييم الأضرار', pre: 'ضرر سابق', new: 'ضرر جديد', notes: 'ملاحظات التقييم', proposed: 'خصم مقترح (للمراجعة فقط)', deposit: 'معاملة التأمين المرتبطة', settlement: 'حالة مستندات التسوية', disclaimer: 'هذا التقرير دليل داعم فقط ولا يغيّر أي مبلغ تأمين أو سجل مالي.', moveIn: 'صور وأدلة الاستلام الأصلي', moveOut: 'صور وأدلة المغادرة', comparison: 'مقارنة الاستلام والمغادرة', originalDate: 'تاريخ الاستلام الأصلي', moveOutDate: 'تاريخ المغادرة', originalCount: 'عدد بنود حالة الاستلام', exitCount: 'عدد بنود حالة المغادرة', compareNote: 'راجع الصور وقوائم الفحص أعلاه جنبًا إلى جنب لتقييم التغييرات. لا يتم افتراض المسؤولية تلقائيًا.' }
+};
 const propertyIdFor = async (client) => {
   const { data, error } = await client.from('properties').select('id').eq('name', 'Riiroow Apartments').maybeSingle();
   if (error) throw error;
@@ -167,6 +172,8 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       ]);
       if (tenantError) throw tenantError;
       if (unitError) throw unitError;
+      const language = ['en', 'so', 'ar'].includes(current.document_language) ? current.document_language : 'en';
+      const t = (key) => translations[language][key] || translations.en[key] || key;
       const chunks = [];
       const pdf = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: 42, bottom: 42, left: 48, right: 48 },
         info: { Title: 'Riiroow Smart Handover Evidence Report', Author: 'Riiroow Apartments Management' } });
@@ -200,8 +207,8 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       if (assessmentResult.data) {
         const a = assessmentResult.data;
         pdf.moveDown(0.5); pdf.font('Helvetica-Bold').fontSize(11).text('Damage assessment');
-        for (const item of a.pre_existing_damage || []) line('Pre-existing — ' + item.area, item.description);
-        for (const item of a.new_damage || []) line('New damage — ' + item.area, item.description);
+        for (const item of a.pre_existing_damage || []) line(t('pre') + ' — ' + item.area, item.description);
+        for (const item of a.new_damage || []) line(t('new') + ' — ' + item.area, item.description);
         line('Assessment notes', a.assessment_notes); line('Proposed deduction (review only)', a.proposed_deduction);
         line('Linked deposit transaction', a.security_deposit_transaction_id || a.settlement_reference); line('Settlement evidence status', a.settlement_status);
         pdf.font('Helvetica-Oblique').fontSize(8).text('This is supporting evidence only. No deposit or financial ledger entry is changed by this report.');
