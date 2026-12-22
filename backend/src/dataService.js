@@ -489,7 +489,6 @@ export const createLease = async (payload = {}) => {
     status: payload.status ?? 'Active',
     notes: payload.notes ?? '',
     agreement_clauses: Array.isArray(payload.agreementClauses) ? payload.agreementClauses : null,
-    document_language: ['en', 'so', 'ar'].includes(payload.documentLanguage ?? payload.document_language) ? (payload.documentLanguage ?? payload.document_language) : 'en',
   };
 
   const usesLegacyIds =
@@ -545,7 +544,6 @@ export const updateLease = async (id, payload = {}) => {
     status: payload.status ?? 'Active',
     notes: payload.notes ?? '',
     agreement_clauses: Array.isArray(payload.agreementClauses) ? payload.agreementClauses : null,
-    document_language: ['en', 'so', 'ar'].includes(payload.documentLanguage ?? payload.document_language) ? (payload.documentLanguage ?? payload.document_language) : 'en',
   };
 
   if (!validUuidPattern.test(String(id))) {
