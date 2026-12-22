@@ -37,6 +37,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
   const isTenantFlow = Boolean(tenantAccessToken);
   const displayLease = lease || tenantLease || {};
   const signerType = isTenantFlow ? 'tenant' : 'manager';
+  const selectedSourceDocument = sourceDocument && sourceDocument.mode === (session?.sourceDocumentMode || 'generated') ? sourceDocument : null;
   const signerName = signerType === 'tenant' ? session?.tenantName : 'Authorized manager';
   const t = tenantTranslations[language] || tenantTranslations.en;
   const formatSignedAt = (value) => value ? new Intl.DateTimeFormat(({ en: 'en-US', so: 'so-SO', ar: 'ar' })[language] || 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
@@ -129,8 +130,12 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         `/api/leases/${encodeURIComponent(displayLease.id)}/signing/${encodeURIComponent(session.id)}/custom-document`,
         { method: 'POST', body: form }
       );
-      setSession(data.session || null);
-      setSourceDocument(data.sourceDocument || null);
+      if (data.session?.sourceDocumentMode !== 'custom' || data.sourceDocument?.mode !== 'custom' || !data.sourceDocument?.previewUrl) {
+        setSourceDocument(null);
+        throw new Error('The custom PDF was uploaded, but the server did not return it as the selected review document. The original lease is hidden until the custom PDF can be loaded. Refresh and try again.');
+      }
+      setSession(data.session);
+      setSourceDocument(data.sourceDocument);
       setSuccessMessage('Custom lease uploaded and selected. Review this exact PDF before signing.');
     } catch (uploadError) {
       setError(uploadError.message || 'Unable to upload the custom lease PDF.');
@@ -308,7 +313,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       setError(t.enterSignature);
       return;
     }
-    if (!sourceDocument?.mode || !sourceDocument?.versionHash) {
+    if (!selectedSourceDocument?.mode || !selectedSourceDocument?.versionHash) {
       setError('Review the selected lease PDF before signing.');
       return;
     }
@@ -322,7 +327,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
       const data = await requestJson(signatureEndpoint, {
         method: 'POST',
         headers: isTenantFlow ? { Authorization: `Bearer ${tenantAccessToken}` } : {},
-        body: { signerType, signatureDataUrl, confirmed: true, sourceDocumentMode: sourceDocument.mode, sourceDocumentVersion: sourceDocument.versionHash },
+        body: { signerType, signatureDataUrl, confirmed: true, sourceDocumentMode: selectedSourceDocument.mode, sourceDocumentVersion: selectedSourceDocument.versionHash },
       });
       setSession(data.session || null);
       clearSignature();
@@ -488,24 +493,24 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         </div>
       ) : null}
 
-      {!loading && sourceDocument ? (
+      {!loading && selectedSourceDocument ? (
         <div className="panel qr-lease-source-panel" style={{ marginBottom: '12px' }}>
           <strong>{t.reviewComplete}</strong>
-          <p className="muted">{sourceDocument.name}</p>
-          {sourceDocument.mimeType === 'application/pdf' ? (
-            <iframe className="qr-lease-source-preview" title={t.reviewComplete} src={sourceDocument.previewUrl} />
-          ) : sourceDocument.mimeType?.startsWith('image/') ? (
+          <p className="muted">{selectedSourceDocument.name}</p>
+          {selectedSourceDocument.mimeType === 'application/pdf' ? (
+            <iframe className="qr-lease-source-preview" title={t.reviewComplete} src={selectedSourceDocument.previewUrl} />
+          ) : selectedSourceDocument.mimeType?.startsWith('image/') ? (
             <img className="qr-lease-source-image" src={sourceDocument.previewUrl} alt={t.reviewComplete} />
           ) : (
             <p className="muted">{t.cannotPreview}</p>
           )}
           <div className="form-actions">
-            <a className="small-btn" href={sourceDocument.previewUrl} target="_blank" rel="noopener noreferrer">{t.openLease}</a>
-            <a className="small-btn" href={sourceDocument.downloadUrl}>{t.downloadLease}</a>
+            <a className="small-btn" href={selectedSourceDocument.previewUrl} target="_blank" rel="noopener noreferrer">{t.openLease}</a>
+            <a className="small-btn" href={selectedSourceDocument.downloadUrl}>{t.downloadLease}</a>
           </div>
         </div>
       ) : null}
-      {!loading && isTenantFlow && !sourceDocument ? (
+      {!loading && isTenantFlow && !selectedSourceDocument ? (
         <div className="empty-state" role="status">
           <p>{t.notUploaded}</p>
         </div>
@@ -574,7 +579,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
                 : t.managerConfirm}
             </span>
           </label>
-          <button className="primary-btn" type="button" onClick={saveSignature} disabled={!confirmed || saving || !hasInk || !sourceDocument?.versionHash}>
+          <button className="primary-btn" type="button" onClick={saveSignature} disabled={!confirmed || saving || !hasInk || !selectedSourceDocument?.versionHash}>
             {saving ? t.saving : signerType === 'tenant' ? t.confirmTenant : t.confirmManager}
           </button>
         </div>
