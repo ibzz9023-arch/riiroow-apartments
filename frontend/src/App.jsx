@@ -3100,7 +3100,6 @@ const handleLogin = async (event) => {
       status: lease.status ?? 'Active',
       language: lease.documentLanguage ?? lease.document_language ?? 'en',
       notes: lease.notes ?? '',
-      notesTranslations: lease.notesTranslations || {},
       agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '', translations: clause.translations || {} })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
     });
     setActiveTab('leases');
