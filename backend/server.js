@@ -1484,6 +1484,8 @@ app.patch('/api/leases/:id', requireRoles('Admin', 'Manager'), async (req, res) 
       security_deposit: Number(req.body.securityDeposit ?? req.body.security_deposit ?? 0),
       status: req.body.status ?? 'Active',
       notes: req.body.notes ?? '',
+      documentLanguage: ['en', 'so', 'ar'].includes(req.body.documentLanguage) ? req.body.documentLanguage : 'en',
+      agreementClauses: Array.isArray(req.body.agreementClauses) ? req.body.agreementClauses : undefined,
     });
     res.json(item);
   } catch (error) {
