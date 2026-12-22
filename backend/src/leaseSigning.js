@@ -470,26 +470,32 @@ export const createSignedLeasePdf = ({
         lineBreak: false,
       });
     y += 28;
-    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
-      .text(documentText(snapshot,'scan'),
-        PAGE.margin + 10, y, {
-          width: LAYOUT.contentWidth - 20,
-          align: 'center',
-        });
-    y += 23;
-    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
-      .text(documentText(snapshot,'access'),
-        PAGE.margin + 10, y, {
-          width: LAYOUT.contentWidth - 20,
-          align: 'center',
-        });
-    y += 24;
     if (qrBuffer) {
+      doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+        .text(documentText(snapshot,'scan'),
+          PAGE.margin + 10, y, {
+            width: LAYOUT.contentWidth - 20,
+            align: 'center',
+          });
+      y += 23;
+      doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+        .text(documentText(snapshot,'access'),
+          PAGE.margin + 10, y, {
+            width: LAYOUT.contentWidth - 20,
+            align: 'center',
+          });
+      y += 24;
       doc.image(qrBuffer, (PAGE.width - 127.5) / 2, y, {
         fit: [127.5, 127.5],
         align: 'center',
         valign: 'center',
       });
+    } else {
+      doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
+        .text('Unsigned preview. The document archive QR code will be added to the final signed lease.', PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
     }
 
     const range = doc.bufferedPageRange();
