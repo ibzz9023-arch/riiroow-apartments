@@ -3097,7 +3097,7 @@ const handleLogin = async (event) => {
       securityDeposit: lease.securityDeposit ?? '',
       status: lease.status ?? 'Active',
       notes: lease.notes ?? '',
-      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '' })) : LEASE_AGREEMENT_CLAUSES.map(({ title, body }) => ({ title, body })),
+      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '', translations: clause.translations || {} })) : LEASE_AGREEMENT_CLAUSES.map(({ title, body }) => ({ title, body })),
     });
     setActiveTab('leases');
   };
@@ -3121,7 +3121,7 @@ const handleLogin = async (event) => {
       securityDeposit: lease.securityDeposit ?? '',
       status: 'Active',
       notes: `${lease.notes ? `${lease.notes} ` : ''}Lease renewed from ${currentEndDate || 'previous term'}.`,
-      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '' })) : LEASE_AGREEMENT_CLAUSES.map(({ title, body }) => ({ title, body })),
+      agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '', translations: clause.translations || {} })) : LEASE_AGREEMENT_CLAUSES.map(({ title, body }) => ({ title, body })),
     });
     setActiveTab('leases');
     setInfoMessage(`Renewing lease ${lease.id}. Enter the new end date and save.`);
