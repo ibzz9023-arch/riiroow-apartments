@@ -8,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET = 'property-handover-evidence';
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const clean = (value, max = 500) => String(value ?? '').trim().slice(0, max);
-const translations = {
+const REPORT_TEXT = {
   en: { unavailable: 'Unavailable', notRecorded: 'Not recorded',area:'Area', item:'Item', attachment:'(document attachment)', imageUnavailable:'Image unavailable for embedding; stored evidence remains preserved.', photoLimit:'Full-resolution photo is preserved in the private handover evidence gallery; omitted from this PDF to keep the report within the secure document size limit.', imageUnsupported:'Image format could not be embedded; stored evidence remains preserved.', draft:'Draft', completed:'Completed', voided:'Voided',  moveInType: 'Move-in', moveOutType: 'Move-out', title: 'PROPERTY HANDOVER AND CONDITION REPORT', tenant: 'Tenant', unit: 'Unit', lease: 'Lease reference', inspection: 'Inspection', status: 'Status', signoff: 'MANUAL SIGN-OFF (COMPLETE AFTER PRINTING)', noSignature: 'No handwritten signature is required. This report is saved in the Riiroow digital system.', tenantSign: 'Tenant signature / name / date', managerSign: 'Riiroow manager signature / name / date', utility: 'Utility meter readings', water: 'Water', electricity: 'Electricity', rooms: 'Room condition checklist', inventory: 'Inventory', keys: 'Keys and access devices', damage: 'Damage assessment', pre: 'Pre-existing', new: 'New damage', notes: 'Assessment notes', proposed: 'Proposed deduction (review only)', deposit: 'Linked security deposit record', settlement: 'Settlement evidence status', disclaimer: 'This report is supporting evidence only. No deposit or financial record is changed.', moveIn: 'Original move-in photos and evidence', moveOut: 'Move-out photos and evidence', comparison: 'Move-in and move-out comparison', originalDate: 'Original move-in date', moveOutDate: 'Move-out date', originalCount: 'Move-in condition items', exitCount: 'Move-out condition items', compareNote: 'Compare the photos and checklists above side by side to assess changes. Responsibility for damage is not determined automatically.' },
 };
 const propertyIdFor = async (client) => {
@@ -171,7 +171,7 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       ]);
       if (tenantError) throw tenantError;
       if (unitError) throw unitError;
-      const t = (key) => translations.en[key] || key;
+      const t = (key) => REPORT_TEXT.en[key] || key;
       const originalContent = {
         roomConditions: current.room_conditions || [],
         inventory: current.inventory || [],
