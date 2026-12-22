@@ -18,8 +18,7 @@
     "multer": "^2.4.0",
     "pdfkit": "^0.17.2",
     "qrcode": "^1.5.4",
-    "pdf-lib": "^1.17.1",
-    "bidi-shaper": "0.1.2"
+    "pdf-lib": "^1.17.1"
   },
   "allowScripts": {
     "argon2@0.45.1": true

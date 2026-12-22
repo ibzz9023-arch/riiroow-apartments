@@ -115,7 +115,8 @@ const getLeaseAndTenant = async (leaseId) => {
     status: lease.status,
     notes: lease.notes || '',
     agreement_clauses: Array.isArray(lease.agreement_clauses) && lease.agreement_clauses.length ? lease.agreement_clauses : null,
-    document_language: ['en', 'so', 'ar'].includes(lease.document_language) ? lease.document_language : 'en',
+    // Retained only to keep already-prepared signing-session hashes valid; PDFs are English-only.
+    document_language: lease.document_language || 'en',
   };
   return { lease, tenant, snapshot, leaseHash: hashLeaseSnapshot(snapshot) };
 };

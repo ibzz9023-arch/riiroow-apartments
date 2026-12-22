@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import PDFDocument from 'pdfkit';
 import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
-import { configureArabicPdfText } from './arabicPdfText.js';
 import { LEASE_AGREEMENT_CLAUSES, LEASE_RENEWAL_STATEMENT, getLeaseAdditionalNotes, isLeaseRenewal } from '../../shared/leaseAgreementClauses.js';
 
 export const SIGNATURE_PNG_MAX_BYTES = 2 * 1024 * 1024;
@@ -102,10 +101,8 @@ const formatLeaseDate = (value) => {
 
 const DOCUMENT_TEXT = {
  en: { leaseTitle:'RESIDENTIAL LEASE AGREEMENT',tenantInfo:'1. Tenant Information',leaseTerm:'2. Lease Term',rentDeposit:'3. Rent and Security Deposit',notes:'Additional Notes',clauses:'4. Agreement Clauses',signatures:'Signatures and Acknowledgement',tenant:'Tenant Name',phone:'Phone',email:'Email',unit:'Unit Number',start:'Start Date',end:'End Date',status:'Lease Status',rent:'Monthly Rent',deposit:'Security Deposit',noNotes:'No additional notes.',acknowledgment:'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.',tenantRole:'TENANT',managerRole:'LANDLORD / AUTHORISED MANAGER',fullName:'Full name: ',signedDate:'Date signed: ',footer:'Riiroow Apartments Management — Residential Lease Agreement',archive:'Lease Document Archive',scan:'Scan this code to view scanned documents attached to this specific lease.',access:'Anyone with this QR code or link can access these documents until management revokes or regenerates the link.' },
- so: { leaseTitle:'HESHIISKA KIRAYNTA GURIGA',tenantInfo:'1. Macluumaadka Kiraystaha',leaseTerm:'2. Muddada Heshiiska',rentDeposit:'3. Kirada iyo Deebaajiga',notes:'Faallooyin Dheeraad ah',clauses:'4. Qodobbada Heshiiska',signatures:'Saxiixyada iyo Xaqiijinta',tenant:'Magaca Kiraystaha',phone:'Telefoon',email:'Iimayl',unit:'Lambarka Qaybta',start:'Taariikhda Bilowga',end:'Taariikhda Dhammaadka',status:'Xaaladda Heshiiska',rent:'Kirada Bisha',deposit:'Deebaajiga',noNotes:'Faallo dheeraad ah ma jiraan.',acknowledgment:'Labada dhinac waxay xaqiijinayaan inay akhriyeen, fahmeen, ayna ku heshiiyeen shuruudaha heshiiskan kirada.',tenantRole:'KIRAYSTE',managerRole:'MILKIILAHA / MAAMULAHA',fullName:'Magaca oo buuxa: ',signedDate:'Taariikhda saxiixa: ',footer:'Maamulka Riiroow Apartments — Heshiiska Kirada Guriga',archive:'Kaydka Dukumentiga Heshiiska',scan:'Sawir koodhkan si aad u aragto dukumentiyada heshiiskan ku lifaaqan.',access:'Qof kasta oo haysta QR-kan ama xiriirkan wuu heli karaa dukumentiyadan ilaa maamulka ka joojiyo ama dib u sameeyo xiriirka.' },
- ar: { leaseTitle:'اتفاقية إيجار سكني',tenantInfo:'١. معلومات المستأجر',leaseTerm:'٢. مدة الإيجار',rentDeposit:'٣. الإيجار والتأمين',notes:'ملاحظات إضافية',clauses:'٤. بنود الاتفاقية',signatures:'التوقيعات والإقرار',tenant:'اسم المستأجر',phone:'الهاتف',email:'البريد الإلكتروني',unit:'رقم الوحدة',start:'تاريخ البداية',end:'تاريخ النهاية',status:'حالة العقد',rent:'الإيجار الشهري',deposit:'مبلغ التأمين',noNotes:'لا توجد ملاحظات إضافية.',acknowledgment:'يؤكد الطرفان أنهما قرآ وفهما ووافقا على شروط وأحكام اتفاقية الإيجار هذه.',tenantRole:'المستأجر',managerRole:'المالك / المدير المعتمد',fullName:'الاسم الكامل: ',signedDate:'تاريخ التوقيع: ',footer:'إدارة ريروو للشقق — اتفاقية إيجار سكني',archive:'أرشيف وثيقة الإيجار',scan:'امسح الرمز لعرض المستندات المرفقة بهذا العقد.',access:'يمكن لأي شخص لديه رمز QR أو الرابط الوصول إلى هذه المستندات حتى تقوم الإدارة بإلغاء الرابط أو تجديده.' }
 };
-const documentText = (snapshot,key) => { const language=['en','so','ar'].includes(snapshot?.document_language)?snapshot.document_language:'en'; return DOCUMENT_TEXT[language][key] || DOCUMENT_TEXT.en[key] || key; };
+const documentText = (_snapshot, key) => DOCUMENT_TEXT.en[key] || key;
 
 const PAGE = { width: 595.28, height: 841.89, margin: 51.02 };
 const LAYOUT = {
@@ -269,7 +266,6 @@ export const createSignedLeasePdf = ({
         CreationDate: new Date(managerSignedAt),
       },
     });
-    configureArabicPdfText(doc, snapshot?.document_language);
     drawRiiroowStampBehindText(doc);
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));
@@ -391,14 +387,9 @@ export const createSignedLeasePdf = ({
         ? suppliedClauses
         : [...LEASE_AGREEMENT_CLAUSES, ...suppliedClauses]
       : LEASE_AGREEMENT_CLAUSES;
-    const selectedLanguage = ['en', 'so', 'ar'].includes(snapshot?.document_language) ? snapshot.document_language : 'en';
     for (const clause of agreementClauses) {
-      const translated = selectedLanguage === 'en' ? null : clause?.translations?.[selectedLanguage];
-      const translationMatchesSource = translated
-        && translated.sourceTitle === clause.title
-        && translated.sourceBody === clause.body;
-      const clauseTitle = translationMatchesSource ? translated.title : clause.title;
-      const clauseBody = translationMatchesSource ? translated.body : clause.body;
+      const clauseTitle = clause.title;
+      const clauseBody = clause.body;
       const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
         .heightOfString(clauseTitle, { width: LAYOUT.contentWidth });
       const bodyHeight = doc.font('Helvetica').fontSize(9.5)
