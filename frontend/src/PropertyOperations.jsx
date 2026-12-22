@@ -100,6 +100,7 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
     setSelectedHandover(item.id);
     setHandoverForm({
       handoverType: item.handover_type,
+      language: item.document_language || 'en',
       leaseId: item.lease_id,
       tenantId: item.tenant_id,
       unitId: item.unit_id,
