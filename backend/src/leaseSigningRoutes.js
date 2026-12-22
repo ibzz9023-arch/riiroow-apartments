@@ -204,7 +204,13 @@ const getSigningSourceDocument = async (session, req) => {
   let mode = session.source_document_mode || 'generated';
   if (mode === 'custom') {
     const selected = await assertSourceDocumentUnchanged(session);
-    storagePath = selected.document.storage_path;
+    const previewPdf = await addRiiroowWatermarkToCustomPdf(selected.bytes);
+    storagePath = `${session.lease_id}/previews/${session.id}-custom-${selected.sha256}.pdf`;
+    const { error: previewUploadError } = await storage.upload(storagePath, previewPdf, {
+      contentType: 'application/pdf',
+      upsert: true,
+    });
+    if (previewUploadError) throw previewUploadError;
     name = selected.document.original_name;
     fileSize = Number(selected.document.file_size || selected.bytes.length);
     versionHash = selected.sha256;
@@ -230,8 +236,8 @@ const getSigningSourceDocument = async (session, req) => {
     mode = 'generated';
   }
   const [{ data: preview, error: previewError }, { data: download, error: downloadError }] = await Promise.all([
-    storage.createSignedUrl(storagePath, 300),
-    storage.createSignedUrl(storagePath, 300, { download: name }),
+    storage.createSignedUrl(storagePath, 3600),
+    storage.createSignedUrl(storagePath, 3600, { download: name }),
   ]);
   if (previewError) throw previewError;
   if (downloadError) throw downloadError;

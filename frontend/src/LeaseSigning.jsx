@@ -507,6 +507,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
           <div className="form-actions">
             <a className="small-btn" href={selectedSourceDocument.previewUrl} target="_blank" rel="noopener noreferrer">{t.openLease}</a>
             <a className="small-btn" href={selectedSourceDocument.downloadUrl}>{t.downloadLease}</a>
+            <button type="button" className="small-btn" onClick={refreshSigningStatus} disabled={loading || saving}>{loading ? 'Refreshing…' : 'Refresh preview link'}</button>
           </div>
         </div>
       ) : null}

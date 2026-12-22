@@ -1,6 +1,29 @@
 import PDFDocumentKit from 'pdfkit';
 import { PDFDocument } from 'pdf-lib';
+import { readFileSync } from 'node:fs';
 import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
+
+const RIIROOW_LOGO = readFileSync(new URL('../../frontend/public/riiroow-logo.png', import.meta.url));
+const WATERMARK_OPACITY = 0.08;
+const WATERMARK_SIZE = 3.5 * 72;
+
+export const addRiiroowWatermarkToCustomPdf = async (input) => {
+  const pdf = await PDFDocument.load(Buffer.isBuffer(input) ? input : Buffer.from(input || []), { updateMetadata: false });
+  const logo = await pdf.embedPng(RIIROOW_LOGO);
+  for (const page of pdf.getPages()) {
+    const { width, height } = page.getSize();
+    const drawWidth = Math.min(WATERMARK_SIZE, width - 72);
+    const drawHeight = drawWidth * (logo.height / logo.width);
+    page.drawImage(logo, {
+      x: (width - drawWidth) / 2,
+      y: (height - drawHeight) / 2,
+      width: drawWidth,
+      height: drawHeight,
+      opacity: WATERMARK_OPACITY,
+    });
+  }
+  return Buffer.from(await pdf.save({ useObjectStreams: false }));
+};
 
 const MAX_SOURCE_BYTES = 9 * 1024 * 1024;
 const MAX_SOURCE_PAGES = 100;
@@ -141,7 +164,7 @@ export const createSignedCustomLeasePdf = async ({
   if (!/^[0-9a-f]{64}$/i.test(String(sourceDocumentSha256 || ''))) {
     throw Object.assign(new Error('The selected custom lease fingerprint is missing or invalid.'), { statusCode: 409 });
   }
-  const sourceDocument = await PDFDocument.load(source, { updateMetadata: false });
+  const sourceDocument = await PDFDocument.load(await addRiiroowWatermarkToCustomPdf(source), { updateMetadata: false });
   const executionBytes = await makeExecutionPage({
     tenantSignature,
     managerSignature,
