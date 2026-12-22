@@ -52,10 +52,34 @@ export const translateDocumentTexts = async (
   }
   if (!response.ok) {
     const providerError = await response.json().catch(() => null);
-    const code = providerError?.error?.code;
-    const message = code === 'insufficient_quota'
-      ? 'OpenAI API billing or available credit needs attention. Nothing was saved.'
-      : 'OpenAI could not translate the text. Check the API key and API billing. Nothing was saved.';
+    const details = providerError?.error || {};
+    const code = typeof details.code === 'string' ? details.code : '';
+    const type = typeof details.type === 'string' ? details.type : '';
+    const requestId = response.headers?.get?.('x-request-id') || null;
+
+    // Keep provider diagnostics useful while never logging the API key or submitted document text.
+    console.error('[document-translation] OpenAI request failed', {
+      status: response.status,
+      type,
+      code,
+      param: typeof details.param === 'string' ? details.param : null,
+      requestId,
+    });
+
+    let message = 'OpenAI translation request failed. Nothing was saved.';
+    if (code === 'invalid_api_key' || response.status === 401) {
+      message = 'The OpenAI API key was rejected. Check that OPENAI_API_KEY_translation is a valid, active API key. Nothing was saved.';
+    } else if (code === 'insufficient_quota' || code === 'billing_hard_limit_reached') {
+      message = 'OpenAI API billing or available credit needs attention. Nothing was saved.';
+    } else if (code === 'model_not_found' || response.status === 404) {
+      message = 'The OpenAI API project cannot access the configured translation model. Nothing was saved.';
+    } else if (code === 'rate_limit_exceeded' || response.status === 429) {
+      message = 'OpenAI API rate limit reached. Wait briefly and try again. Nothing was saved.';
+    } else if (response.status === 403) {
+      message = 'The OpenAI API key or project does not have permission to make this request. Check API project permissions. Nothing was saved.';
+    } else if (response.status === 400) {
+      message = 'OpenAI rejected the translation request format. The integration needs a code fix. Nothing was saved.';
+    }
     throw Object.assign(new Error(message), { statusCode: 502 });
   }
 
