@@ -29,7 +29,22 @@ const validPng = () => {
   ]);
 };
 
-test('shared watermark policy stays faint and compact to prevent picture-like logo branding', () => {\n  assert.equal(RIIROOW_WATERMARK_OPACITY, 0.035);\n  assert.equal(RIIROOW_WATERMARK_WIDTH, 2.6 * 72);\n});\n\ntest('custom uploaded PDF watermark uses the same low-opacity layer in its exported PDF', async () => {\n  const source = await PDFDocument.create();\n  source.addPage([595.28, 841.89]);\n  const watermarked = await addRiiroowWatermarkToCustomPdf(Buffer.from(await source.save()));\n  const serialized = watermarked.toString('latin1');\n  assert.match(serialized, /\\/ca 0\\.035/);\n  const pdf = await PDFDocument.load(watermarked);\n  assert.equal(pdf.getPageCount(), 1);\n});\n\ntest('custom lease signing preserves every uploaded page and appends an execution page', async () => {
+test('shared watermark policy stays faint and compact to prevent picture-like logo branding', () => {
+  assert.equal(RIIROOW_WATERMARK_OPACITY, 0.035);
+  assert.equal(RIIROOW_WATERMARK_WIDTH, 2.6 * 72);
+});
+
+test('custom uploaded PDF watermark uses the same low-opacity layer in its exported PDF', async () => {
+  const source = await PDFDocument.create();
+  source.addPage([595.28, 841.89]);
+  const watermarked = await addRiiroowWatermarkToCustomPdf(Buffer.from(await source.save()));
+  const serialized = watermarked.toString('latin1');
+  assert.match(serialized, /\\/ca 0\\.035/);
+  const pdf = await PDFDocument.load(watermarked);
+  assert.equal(pdf.getPageCount(), 1);
+});
+
+test('custom lease signing preserves every uploaded page and appends an execution page', async () => {
   const source = await PDFDocument.create();
   source.addPage([595.28, 841.89]);
   source.addPage([595.28, 841.89]);
