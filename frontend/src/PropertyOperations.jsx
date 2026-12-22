@@ -128,7 +128,6 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
       const language = handoverForm.language || 'en';
       const payload = { roomConditions, inventory, keysAndAccessItems, meterReadings, notes: handoverForm.notes, handoverType: handoverForm.handoverType, language, handoverDate: handoverForm.handoverDate, leaseId: handoverForm.leaseId, tenantId: handoverForm.tenantId };
       // Save authored handover text as entered; multilingual PDF templates remain available.
-      payload.contentTranslations = {};
       const saved = editingHandoverId
         ? await requestJson(`/api/handovers/${encodeURIComponent(editingHandoverId)}`, { method: 'PATCH', body: payload })
         : await requestJson('/api/handovers', {
