@@ -5,4 +5,6 @@ ALTER TABLE public.leases
   ADD COLUMN IF NOT EXISTS notes_translations jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.property_handovers
   ADD COLUMN IF NOT EXISTS content_translations jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE public.property_handover_damage_assessments
+  ADD COLUMN IF NOT EXISTS content_translations jsonb NOT NULL DEFAULT '{}'::jsonb;
 COMMIT;
