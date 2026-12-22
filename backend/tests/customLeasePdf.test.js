@@ -39,7 +39,7 @@ test('custom uploaded PDF watermark uses the same low-opacity layer in its expor
   source.addPage([595.28, 841.89]);
   const watermarked = await addRiiroowWatermarkToCustomPdf(Buffer.from(await source.save()));
   const serialized = watermarked.toString('latin1');
-  assert.match(serialized, /\\/ca 0\\.035/);
+  assert.ok(serialized.includes('/ca 0.035'));
   const pdf = await PDFDocument.load(watermarked);
   assert.equal(pdf.getPageCount(), 1);
 });
