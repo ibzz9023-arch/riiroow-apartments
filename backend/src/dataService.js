@@ -87,7 +87,6 @@ const toLegacyLease = (row = {}) => ({
   status: row.status ?? 'Active',
   notes: row.notes ?? '',
   agreementClauses: row.agreement_clauses ?? row.agreementClauses ?? null,
-  documentLanguage: ['en', 'so', 'ar'].includes(row.document_language ?? row.documentLanguage) ? (row.document_language ?? row.documentLanguage) : 'en',
 });
 
 const toLegacyPayment = (row = {}) => {
