@@ -2,7 +2,7 @@ import PDFDocumentKit from 'pdfkit';
 import { PDFDocument } from 'pdf-lib';
 import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
 
-const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
+const MAX_SOURCE_BYTES = 9 * 1024 * 1024;
 const MAX_SOURCE_PAGES = 100;
 const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
@@ -103,7 +103,7 @@ const makeExecutionPage = ({
 export const validateCustomLeasePdf = async (input) => {
   const source = Buffer.isBuffer(input) ? input : Buffer.from(input || []);
   if (!source.length || source.length > MAX_SOURCE_BYTES || source.subarray(0, 5).toString('ascii') !== '%PDF-') {
-    throw Object.assign(new Error('The selected custom lease must be a valid PDF no larger than 10 MB.'), { statusCode: 400 });
+    throw Object.assign(new Error('The selected custom lease must be a valid PDF no larger than 9 MB.'), { statusCode: 400 });
   }
   let document;
   try {
