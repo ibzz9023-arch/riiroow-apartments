@@ -248,7 +248,7 @@ export const createHandoverRouter = ({
       }
       if ('notes' in body) updates.notes = clean(body.notes, 5000);
       if (['roomConditions', 'inventory', 'keysAndAccessItems', 'notes', 'language'].some((key) => key in body)) {
-        const language = ['en', 'so', 'ar'].includes(body.language) ? body.language : (updates.document_language || 'en');
+        const language = ['en', 'so', 'ar'].includes(body.language) ? body.language : (updates.document_language || currentContent.document_language || 'en');
         const { data: currentContent, error: currentContentError } = await client.from('property_handovers')
           .select('room_conditions, inventory, keys_and_access_items, notes, document_language')
           .eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
