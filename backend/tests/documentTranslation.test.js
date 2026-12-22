@@ -51,3 +51,19 @@ test('translation reports OpenAI quota errors without saving untranslated text',
     fetchImpl: async () => ({ ok: false, json: async () => ({ error: { code: 'insufficient_quota' } }) }),
   }), /billing or available credit/);
 });
+
+
+test('OpenAI translation accepts a 5,000-character handover note within the supported limit', async () => {
+  const longText = 'A'.repeat(5000);
+  const result = await translateDocumentTexts([longText], 'so', {
+    apiKey: 'test-key',
+    fetchImpl: async (_url, options) => {
+      const request = JSON.parse(options.body);
+      assert.equal(JSON.parse(request.input).texts[0], longText);
+      return { ok: true, json: async () => ({ output: [{ type: 'message', content: [{
+        type: 'output_text', text: JSON.stringify({ translations: ['Tarjumaad dheer'] }),
+      }] }] }) };
+    },
+  });
+  assert.deepEqual(result, ['Tarjumaad dheer']);
+});
