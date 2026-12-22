@@ -85,7 +85,6 @@ const emptyLeaseForm = {
   status: 'Active',
   language: 'en',
   notes: '',
-  notesTranslations: {},
   agreementClauses: LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
 };
 
@@ -2237,61 +2236,7 @@ const handleLogin = async (event) => {
         agreementClauses: leaseForm.agreementClauses,
       };
 
-      // Translate free-text lease notes as well as custom clauses, retaining English originals.
-      if (body.documentLanguage !== 'en') {
-        if (body.notes?.trim()) {
-          const existingNotesTranslation = leaseForm.notesTranslations?.[body.documentLanguage];
-          if (existingNotesTranslation?.sourceNotes !== body.notes) {
-            setInfoMessage('Translating lease notes before saving…');
-            const noteResult = await requestJson('/api/document-translation/translate', {
-              method: 'POST', body: { texts: [body.notes], targetLanguage: body.documentLanguage },
-            });
-            if (!Array.isArray(noteResult.translations) || noteResult.translations.length !== 1 || !noteResult.translations[0]?.trim()) {
-              throw new Error('Lease note translation was incomplete. The lease has not been saved.');
-            }
-            body.notesTranslations = {
-              ...(leaseForm.notesTranslations || {}),
-              [body.documentLanguage]: { sourceNotes: body.notes, notes: noteResult.translations[0] },
-            };
-          } else {
-            body.notesTranslations = leaseForm.notesTranslations;
-          }
-        } else {
-          body.notesTranslations = leaseForm.notesTranslations || {};
-        }
-        const clauses = body.agreementClauses.map((clause) => ({
-          ...clause, translations: { ...(clause.translations || {}) },
-        }));
-        const pending = [];
-        clauses.forEach((clause, index) => {
-          const cached = clause.translations[body.documentLanguage];
-          if (cached?.sourceTitle === clause.title && cached?.sourceBody === clause.body) return;
-          const titleIndex = clause.title?.trim() ? pending.push({ index, field: 'title', text: clause.title }) - 1 : -1;
-          const bodyIndex = clause.body?.trim() ? pending.push({ index, field: 'body', text: clause.body }) - 1 : -1;
-          clause._translationIndexes = { titleIndex, bodyIndex };
-        });
-        if (pending.length) {
-          setInfoMessage(`Translating lease clauses into ${body.documentLanguage === 'so' ? 'Somali' : 'Arabic'} before saving…`);
-          const translated = await requestJson('/api/document-translation/translate', {
-            method: 'POST', body: { texts: pending.map((item) => item.text), targetLanguage: body.documentLanguage },
-          });
-          if (!Array.isArray(translated.translations) || translated.translations.length !== pending.length) {
-            throw new Error('Translation was incomplete. The lease has not been saved.');
-          }
-          clauses.forEach((clause) => {
-            const indexes = clause._translationIndexes;
-            if (!indexes) return;
-            clause.translations[body.documentLanguage] = {
-              title: indexes.titleIndex >= 0 ? translated.translations[indexes.titleIndex] : clause.title,
-              body: indexes.bodyIndex >= 0 ? translated.translations[indexes.bodyIndex] : clause.body,
-              sourceTitle: clause.title, sourceBody: clause.body,
-            };
-            delete clause._translationIndexes;
-          });
-        }
-        body.agreementClauses = clauses;
-        setLeaseForm((previous) => ({ ...previous, agreementClauses: clauses, notesTranslations: body.notesTranslations || previous.notesTranslations }));
-      }
+      body.agreementClauses = body.agreementClauses.map((clause) => ({ ...clause }));
 
       if (editingLeaseId && String(user?.role || '').toLowerCase() === 'manager') {
         const existingLease = (dashboard?.leases || []).find((lease) => String(lease.id) === String(editingLeaseId));
@@ -3155,7 +3100,6 @@ const handleLogin = async (event) => {
       status: lease.status ?? 'Active',
       language: lease.documentLanguage ?? lease.document_language ?? 'en',
       notes: lease.notes ?? '',
-      notesTranslations: lease.notesTranslations || {},
       agreementClauses: Array.isArray(lease.agreementClauses) && lease.agreementClauses.length ? lease.agreementClauses.map((clause) => ({ title: clause.title || '', body: clause.body || '', translations: clause.translations || {} })) : LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
     });
     setActiveTab('leases');

@@ -9,11 +9,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET = 'property-handover-evidence';
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const clean = (value, max = 500) => String(value ?? '').trim().slice(0, max);
-const stableJson = (value) => {
-  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
-  if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stableJson(value[key])).join(',') + '}';
-  return JSON.stringify(value);
-};
 const translations = {
   en: { unavailable: 'Unavailable', notRecorded: 'Not recorded',area:'Area', item:'Item', attachment:'(document attachment)', imageUnavailable:'Image unavailable for embedding; stored evidence remains preserved.', photoLimit:'Full-resolution photo is preserved in the private handover evidence gallery; omitted from this PDF to keep the report within the secure document size limit.', imageUnsupported:'Image format could not be embedded; stored evidence remains preserved.', draft:'Draft', completed:'Completed', voided:'Voided',  moveInType: 'Move-in', moveOutType: 'Move-out', title: 'PROPERTY HANDOVER AND CONDITION REPORT', tenant: 'Tenant', unit: 'Unit', lease: 'Lease reference', inspection: 'Inspection', status: 'Status', signoff: 'MANUAL SIGN-OFF (COMPLETE AFTER PRINTING)', noSignature: 'No handwritten signature is required. This report is saved in the Riiroow digital system.', tenantSign: 'Tenant signature / name / date', managerSign: 'Riiroow manager signature / name / date', utility: 'Utility meter readings', water: 'Water', electricity: 'Electricity', rooms: 'Room condition checklist', inventory: 'Inventory', keys: 'Keys and access devices', damage: 'Damage assessment', pre: 'Pre-existing', new: 'New damage', notes: 'Assessment notes', proposed: 'Proposed deduction (review only)', deposit: 'Linked security deposit record', settlement: 'Settlement evidence status', disclaimer: 'This report is supporting evidence only. No deposit or financial record is changed.', moveIn: 'Original move-in photos and evidence', moveOut: 'Move-out photos and evidence', comparison: 'Move-in and move-out comparison', originalDate: 'Original move-in date', moveOutDate: 'Move-out date', originalCount: 'Move-in condition items', exitCount: 'Move-out condition items', compareNote: 'Compare the photos and checklists above side by side to assess changes. Responsibility for damage is not determined automatically.' },
   so: { unavailable: 'Lama heli karo', notRecorded: 'Lama diiwaangelin',area:'Aag', item:'Shay', attachment:'(dukumenti lifaaq ah)', imageUnavailable:'Sawirka laguma darin PDF-ga; caddaynta kaydsan weli waa la ilaalinayaa.', photoLimit:'Sawirka tayada buuxda leh waxaa lagu kaydiyaa galka gaarka ah ee caddaynta wareejinta, lagumana darin PDF-ga si loo ilaaliyo xadka cabbirka dukumentiga.', imageUnsupported:'Qaabka sawirka laguma dari karin; caddaynta kaydsan weli waa la ilaalinayaa.', draft:'Qabyo', completed:'Dhammaystiran', voided:'La buriyey',  moveInType: 'Gelitaan', moveOutType: 'Bixitaan', title: 'WARBIXINTA XALKA GURIGA IYO Xaaladda', tenant: 'Kiraystaha', unit: 'Qaybta', lease: 'Tixraaca heshiiska', inspection: 'Kormeerka', status: 'Xaaladda', signoff: 'SAXIIXA GACANTA (DHAMMEE MARKA LA DAABACO)', noSignature: 'Saxiix gacan ah looma baahna. Warbixintan waxaa lagu kaydiyey nidaamka dijitaalka ah ee Riiroow.', tenantSign: 'Saxiixa kiraystaha / magaca / taariikhda', managerSign: 'Saxiixa maamulaha Riiroow / magaca / taariikhda', utility: 'Akhriska mitirrada', water: 'Biyaha', electricity: 'Korontada', rooms: 'Liiska xaaladda qolalka', inventory: 'Alaabta', keys: 'Furayaasha iyo agabka gelitaanka', damage: 'Qiimaynta dhaawaca', pre: 'Dhaawac hore u jiray', new: 'Dhaawac cusub', notes: 'Faallooyinka qiimaynta', proposed: 'Jaritaan la soo jeediyey (dib-u-eegis)', deposit: 'Diiwaanka deebaajiga ku xiran', settlement: 'Xaaladda caddaynta heshiiska', disclaimer: 'Warbixintani waa caddayn taageero ah. Wax deebaaji ama diiwaan maaliyadeed ah lagama beddelayo.', moveIn: 'Sawirrada iyo caddaynta gelitaanka', moveOut: 'Sawirrada iyo caddaynta bixitaanka', comparison: 'Isbarbardhigga gelitaanka iyo bixitaanka', originalDate: 'Taariikhda gelitaanka', moveOutDate: 'Taariikhda bixitaanka', originalCount: 'Tirada xaaladaha gelitaanka', exitCount: 'Tirada xaaladaha bixitaanka', compareNote: 'Is barbar dhig sawirrada iyo liisaska kor ku xusan si aad u qiimayso isbeddellada. Masuuliyad dhaawac si toos ah looma go’aaminayo.' },
@@ -130,19 +125,9 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
       const amount = req.body?.proposedDeduction === '' || req.body?.proposedDeduction == null ? null : Number(req.body.proposedDeduction);
       if (amount !== null && (!Number.isFinite(amount) || amount < 0 || amount > 100000000)) throw fail('Proposed deduction must be a non-negative amount.');
       const assessmentNotes = clean(req.body?.assessmentNotes, 5000);
-      const source = { preExistingDamage: preExisting, newDamage: newDamage.map((item) => ({ ...item, classification: 'New damage' })), assessmentNotes };
-      const language = ['en', 'so', 'ar'].includes(handover.document_language) ? handover.document_language : 'en';
-      const supplied = req.body?.contentTranslations?.[language];
-      if (language !== 'en' && (!supplied || stableJson(supplied.source) !== stableJson(source)
-        || !Array.isArray(supplied.translated?.preExistingDamage) || supplied.translated.preExistingDamage.length !== preExisting.length
-        || !Array.isArray(supplied.translated?.newDamage) || supplied.translated.newDamage.length !== newDamage.length
-        || typeof supplied.translated?.assessmentNotes !== 'string')) {
-        throw fail('Complete the automatic damage-assessment translation before saving. Nothing was saved.', 409);
-      }
-      const contentTranslations = language === 'en' ? {} : { [language]: supplied };
       const payload = { property_id: propertyId, handover_id: handover.id, pre_existing_damage: preExisting,
         new_damage: newDamage.map((item) => ({ ...item, classification: 'New damage' })),
-        assessment_notes: assessmentNotes, content_translations: contentTranslations, proposed_deduction: amount,
+        assessment_notes: assessmentNotes, proposed_deduction: amount,
         settlement_reference: depositTransactionId || '', security_deposit_transaction_id: depositTransactionId || null,
         settlement_status: ['Evidence only','Pending manager review','Accepted','Rejected'].includes(req.body?.settlementStatus) ? req.body.settlementStatus : 'Evidence only',
         updated_by: req.auth.sub, updated_at: new Date().toISOString() };
@@ -197,34 +182,12 @@ export const createSmartHandoverRouter = ({ client = supabaseServiceRole, author
         keysAndAccessItems: current.keys_and_access_items || [],
         notes: current.notes || '',
       };
-      const handoverTranslation = current.content_translations?.[language];
-      const handoverTranslationIsCurrent = handoverTranslation
-        && stableJson(handoverTranslation.source) === stableJson(originalContent)
-        && handoverTranslation.translated;
-      if (language !== 'en' && !handoverTranslationIsCurrent) {
-        throw fail('The handover translation is missing or out of date. Save the handover again before generating the report.', 409);
-      }
-      const reportContent = handoverTranslationIsCurrent ? handoverTranslation.translated : originalContent;
-      const originalAssessment = assessmentResult.data ? {
+      const reportContent = originalContent;
+      const reportAssessment = assessmentResult.data ? {
+        ...assessmentResult.data,
         preExistingDamage: assessmentResult.data.pre_existing_damage || [],
         newDamage: assessmentResult.data.new_damage || [],
         assessmentNotes: assessmentResult.data.assessment_notes || '',
-      } : null;
-      const assessmentTranslation = assessmentResult.data?.content_translations?.[language];
-      const assessmentTranslationIsCurrent = assessmentTranslation
-        && stableJson(assessmentTranslation.source) === stableJson(originalAssessment)
-        && assessmentTranslation.translated;
-      if (language !== 'en' && originalAssessment && !assessmentTranslationIsCurrent) {
-        throw fail('The damage-assessment translation is missing or out of date. Save the assessment again before generating the report.', 409);
-      }
-      const reportAssessment = assessmentResult.data ? {
-        ...assessmentResult.data,
-        preExistingDamage: assessmentTranslationIsCurrent
-          ? assessmentTranslation.translated.preExistingDamage : (assessmentResult.data.pre_existing_damage || []),
-        newDamage: assessmentTranslationIsCurrent
-          ? assessmentTranslation.translated.newDamage : (assessmentResult.data.new_damage || []),
-        assessmentNotes: assessmentTranslationIsCurrent
-          ? assessmentTranslation.translated.assessmentNotes : (assessmentResult.data.assessment_notes || ''),
       } : null;
       const chunks = [];
       const pdf = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: 42, bottom: 42, left: 48, right: 48 },

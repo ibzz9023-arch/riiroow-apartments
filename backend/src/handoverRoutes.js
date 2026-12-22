@@ -38,41 +38,9 @@ const propertyIdFor = async (client) => {
   if (error) throw error;
   return data?.id || null;
 };
-const stableJson = (value) => {
-  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
-  if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stableJson(value[key])).join(',') + '}';
-  return JSON.stringify(value);
-};
 const cleanItems = (items, keys) => items.map((item) => Object.fromEntries(
   keys.map((key) => [key, clean(item?.[key], key === 'notes' ? 500 : 160)])
 )).filter((item) => Object.values(item).some(Boolean));
-export const prepareHandoverTranslations = (language, source, supplied) => {
-  if (language === 'en') return {};
-  const entry = supplied?.[language];
-  if (!entry || stableJson(entry.source) !== stableJson(source) || !entry.translated
-    || !Array.isArray(entry.translated.roomConditions) || entry.translated.roomConditions.length !== source.roomConditions.length
-    || !Array.isArray(entry.translated.inventory) || entry.translated.inventory.length !== source.inventory.length
-    || !Array.isArray(entry.translated.keysAndAccessItems) || entry.translated.keysAndAccessItems.length !== source.keysAndAccessItems.length
-    || typeof entry.translated.notes !== 'string') {
-    throw fail('Complete the automatic translation before saving this handover. Nothing was saved.', 409);
-  }
-  const fields = [
-    ['roomConditions', ['room', 'notes']],
-    ['inventory', ['item', 'notes']],
-    ['keysAndAccessItems', ['item', 'notes']],
-  ];
-  for (const [group, keys] of fields) {
-    for (let index = 0; index < source[group].length; index += 1) {
-      for (const key of keys) {
-        if (source[group][index][key]?.trim() && !String(entry.translated[group][index]?.[key] || '').trim()) {
-          throw fail('The handover translation is incomplete. Nothing was saved.', 409);
-        }
-      }
-    }
-  }
-  return { [language]: entry };
-};
-
 const validMeterReadings = (value) => value && typeof value === 'object' && !Array.isArray(value)
   && ['water', 'electricity'].every((key) => value[key] === null || value[key] === undefined
     || (typeof value[key] === 'number' && Number.isFinite(value[key]) && value[key] >= 0));
@@ -186,7 +154,6 @@ export const createHandoverRouter = ({
         keysAndAccessItems: cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']),
         notes: clean(body.notes, 5000),
       };
-      const contentTranslations = prepareHandoverTranslations(language, normalizedSource, body.contentTranslations);
       const { data, error } = await client.from('property_handovers').insert([{
         property_id: propertyId,
         unit_id: lease.unit_id,
@@ -200,7 +167,6 @@ export const createHandoverRouter = ({
         meter_readings: { water: body.meterReadings.water ?? null, electricity: body.meterReadings.electricity ?? null },
         keys_and_access_items: normalizedSource.keysAndAccessItems,
         notes: normalizedSource.notes,
-        content_translations: contentTranslations,
         created_by: req.auth.sub,
         updated_by: req.auth.sub,
       }]).select('*').single();
@@ -247,20 +213,6 @@ export const createHandoverRouter = ({
         updates.keys_and_access_items = cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']);
       }
       if ('notes' in body) updates.notes = clean(body.notes, 5000);
-      if (['roomConditions', 'inventory', 'keysAndAccessItems', 'notes', 'language'].some((key) => key in body)) {
-        const { data: currentContent, error: currentContentError } = await client.from('property_handovers')
-          .select('room_conditions, inventory, keys_and_access_items, notes, document_language')
-          .eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
-        if (currentContentError) throw currentContentError;
-        const language = ['en', 'so', 'ar'].includes(body.language) ? body.language : (updates.document_language || currentContent.document_language || 'en');
-        const source = {
-          roomConditions: 'roomConditions' in body ? cleanItems(body.roomConditions, ['room', 'condition', 'notes']) : currentContent.room_conditions || [],
-          inventory: 'inventory' in body ? cleanItems(body.inventory, ['item', 'condition', 'notes']) : currentContent.inventory || [],
-          keysAndAccessItems: 'keysAndAccessItems' in body ? cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']) : currentContent.keys_and_access_items || [],
-          notes: 'notes' in body ? clean(body.notes, 5000) : currentContent.notes || '',
-        };
-        updates.content_translations = prepareHandoverTranslations(language, source, body.contentTranslations);
-      }
       if ('leaseId' in body || 'tenantId' in body) {
         const leaseId = body.leaseId;
         if (!UUID.test(String(leaseId || ''))) throw fail('Choose a valid lease.');
@@ -392,18 +344,10 @@ export const createHandoverRouter = ({
         keysAndAccessItems: handover.keys_and_access_items || [],
         notes: handover.notes || '',
       };
-      const savedTranslation = handover.content_translations?.[language];
-      const translationIsCurrent = savedTranslation
-        && stableJson(savedTranslation.source) === stableJson(originalContent)
-        && savedTranslation.translated;
-      if (language !== 'en' && !translationIsCurrent) {
-        throw fail('The saved handover translation is missing or out of date. Edit and save the handover again before generating its PDF.', 409);
-      }
-      const translatedContent = translationIsCurrent ? savedTranslation.translated : originalContent;
-      const pdfRoomConditions = translatedContent.roomConditions || originalContent.roomConditions;
-      const pdfInventory = translatedContent.inventory || originalContent.inventory;
-      const pdfKeysAndAccessItems = translatedContent.keysAndAccessItems || originalContent.keysAndAccessItems;
-      const pdfNotes = translatedContent.notes ?? originalContent.notes;
+      const pdfRoomConditions = originalContent.roomConditions;
+      const pdfInventory = originalContent.inventory;
+      const pdfKeysAndAccessItems = originalContent.keysAndAccessItems;
+      const pdfNotes = originalContent.notes;
       const chunks = [];
       const pdf = new PDFDocument({
         size: 'A4',
