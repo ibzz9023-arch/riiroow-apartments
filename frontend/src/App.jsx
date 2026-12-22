@@ -2236,8 +2236,28 @@ const handleLogin = async (event) => {
         agreementClauses: leaseForm.agreementClauses,
       };
 
-      // Translate clauses before saving, retaining their English source.
+      // Translate free-text lease notes as well as custom clauses, retaining English originals.
       if (body.documentLanguage !== 'en') {
+        if (body.notes?.trim()) {
+          const existingNotesTranslation = leaseForm.notesTranslations?.[body.documentLanguage];
+          if (existingNotesTranslation?.sourceNotes !== body.notes) {
+            setInfoMessage('Translating lease notes before saving…');
+            const noteResult = await requestJson('/api/document-translation/translate', {
+              method: 'POST', body: { texts: [body.notes], targetLanguage: body.documentLanguage },
+            });
+            if (!Array.isArray(noteResult.translations) || noteResult.translations.length !== 1 || !noteResult.translations[0]?.trim()) {
+              throw new Error('Lease note translation was incomplete. The lease has not been saved.');
+            }
+            body.notesTranslations = {
+              ...(leaseForm.notesTranslations || {}),
+              [body.documentLanguage]: { sourceNotes: body.notes, notes: noteResult.translations[0] },
+            };
+          } else {
+            body.notesTranslations = leaseForm.notesTranslations;
+          }
+        } else {
+          body.notesTranslations = leaseForm.notesTranslations || {};
+        }
         const clauses = body.agreementClauses.map((clause) => ({
           ...clause, translations: { ...(clause.translations || {}) },
         }));
@@ -2269,7 +2289,7 @@ const handleLogin = async (event) => {
           });
         }
         body.agreementClauses = clauses;
-        setLeaseForm((previous) => ({ ...previous, agreementClauses: clauses }));
+        setLeaseForm((previous) => ({ ...previous, agreementClauses: clauses, notesTranslations: body.notesTranslations || previous.notesTranslations }));
       }
 
       if (editingLeaseId && String(user?.role || '').toLowerCase() === 'manager') {
