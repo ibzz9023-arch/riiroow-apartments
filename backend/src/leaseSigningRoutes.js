@@ -679,7 +679,7 @@ leaseSigningRouter.post('/:id/signing/:sessionId/custom-document', managerOnly, 
     if (uploadError) throw uploadError;
     uploadedPath = storagePath;
     const safeName = String(req.file.originalname || 'Custom_Lease.pdf')
-      .replace(/[\\/\\\\\\x00-\\x1f]/g, '_')
+      .replace(/[\\/\x00-\x1f]/g, '_')
       .replace(/[^A-Za-z0-9._ ()-]/g, '_')
       .slice(0, 255) || 'Custom_Lease.pdf';
     const { data: document, error: insertError } = await supabaseServiceRole.from('lease_documents').insert([{
