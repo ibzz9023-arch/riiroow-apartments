@@ -379,7 +379,16 @@ export const createSignedLeasePdf = ({
     );
     y = addSectionHeading(doc, documentText(snapshot,'clauses'), y);
     const suppliedClauses = Array.isArray(snapshot.agreement_clauses) ? snapshot.agreement_clauses : [];
-    const agreementClauses = suppliedClauses.length ? suppliedClauses : LEASE_AGREEMENT_CLAUSES;
+    const suppliedStandardTitles = new Set(
+      suppliedClauses
+        .map((clause) => String(clause?.title || '').trim())
+        .filter((title) => LEASE_AGREEMENT_CLAUSES.some((standard) => standard.title === title)),
+    );
+    const agreementClauses = suppliedClauses.length
+      ? suppliedStandardTitles.size
+        ? suppliedClauses
+        : [...LEASE_AGREEMENT_CLAUSES, ...suppliedClauses]
+      : LEASE_AGREEMENT_CLAUSES;
     for (const clause of agreementClauses) {
       const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
         .heightOfString(clause.title, { width: LAYOUT.contentWidth });
