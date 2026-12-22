@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
 
 const RIIROOW_LOGO = readFileSync(new URL('../../frontend/public/riiroow-logo.png', import.meta.url));
-const WATERMARK_OPACITY = 0.08;
-const WATERMARK_SIZE = 3.5 * 72;
+// Match the shared PDF watermark policy: subtle, centered, and background-like.
+const WATERMARK_OPACITY = 0.035;
+const WATERMARK_SIZE = 2.6 * 72;
 
 export const addRiiroowWatermarkToCustomPdf = async (input) => {
   const pdf = await PDFDocument.load(Buffer.isBuffer(input) ? input : Buffer.from(input || []), { updateMetadata: false });

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
 import { PDFDocument } from 'pdf-lib';
-import { createSignedCustomLeasePdf } from '../src/customLeasePdf.js';
+import { addRiiroowWatermarkToCustomPdf, createSignedCustomLeasePdf } from '../src/customLeasePdf.js';
+import { RIIROOW_WATERMARK_OPACITY, RIIROOW_WATERMARK_WIDTH } from '../src/riiroowDocumentStamp.js';
 
 const crc32 = (buffer) => {
   let crc = 0xffffffff;
@@ -27,6 +28,21 @@ const validPng = () => {
     pngChunk('IHDR', header), pngChunk('IDAT', compressed), pngChunk('IEND', Buffer.alloc(0)),
   ]);
 };
+
+test('shared watermark policy stays faint and compact to prevent picture-like logo branding', () => {
+  assert.equal(RIIROOW_WATERMARK_OPACITY, 0.035);
+  assert.equal(RIIROOW_WATERMARK_WIDTH, 2.6 * 72);
+});
+
+test('custom uploaded PDF watermark uses the same low-opacity layer in its exported PDF', async () => {
+  const source = await PDFDocument.create();
+  source.addPage([595.28, 841.89]);
+  const watermarked = await addRiiroowWatermarkToCustomPdf(Buffer.from(await source.save()));
+  const serialized = watermarked.toString('latin1');
+  assert.ok(serialized.includes('/ca 0.035'));
+  const pdf = await PDFDocument.load(watermarked);
+  assert.equal(pdf.getPageCount(), 1);
+});
 
 test('custom lease signing preserves every uploaded page and appends an execution page', async () => {
   const source = await PDFDocument.create();

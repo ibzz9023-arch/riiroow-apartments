@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 
-// The apartment seal and Manager company stamp are independent from the faint logo watermark.
+// Branding policy: the logo is a pale background watermark, never a foreground picture.
+// Keep the size and transparency shared by every PDF generator and covered by regression tests.
 const LOGO = readFileSync(new URL('../../frontend/public/riiroow-logo.png', import.meta.url));
-export const RIIROOW_WATERMARK_WIDTH = 3.5 * 72;
-export const RIIROOW_WATERMARK_HEIGHT = 3.5 * 72;
-export const RIIROOW_WATERMARK_OPACITY = 0.08;
+export const RIIROOW_WATERMARK_WIDTH = 2.6 * 72;
+export const RIIROOW_WATERMARK_HEIGHT = 2.6 * 72;
+export const RIIROOW_WATERMARK_OPACITY = 0.035;
 
 const drawLogoWatermarkOnCurrentPage = (doc) => {
   const page = doc.page;
