@@ -87,7 +87,7 @@ const getLeaseAndTenant = async (leaseId) => {
   if (!UUID.test(String(leaseId || ''))) return null;
   const { data: lease, error } = await supabaseServiceRole
     .from('leases')
-    .select('id, tenant_id, unit_id, unit_number, start_date, end_date, monthly_rent, security_deposit, status, notes, agreement_clauses, document_language')
+    .select('id, tenant_id, unit_id, unit_number, start_date, end_date, monthly_rent, security_deposit, status, notes, agreement_clauses, notes_translations, document_language')
     .eq('id', leaseId)
     .maybeSingle();
   if (error) throw error;
@@ -113,7 +113,8 @@ const getLeaseAndTenant = async (leaseId) => {
     monthly_rent: Number(lease.monthly_rent || 0),
     security_deposit: Number(lease.security_deposit || 0),
     status: lease.status,
-    notes: lease.notes || '',
+    notes: lease.notes_translations?.[lease.document_language]?.sourceNotes === lease.notes
+      ? (lease.notes_translations?.[lease.document_language]?.notes || lease.notes || '') : (lease.notes || ''),
     agreement_clauses: Array.isArray(lease.agreement_clauses) && lease.agreement_clauses.length ? lease.agreement_clauses : null,
     document_language: ['en', 'so', 'ar'].includes(lease.document_language) ? lease.document_language : 'en',
   };
