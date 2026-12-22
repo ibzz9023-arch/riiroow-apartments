@@ -41,6 +41,33 @@ const propertyIdFor = async (client) => {
 const cleanItems = (items, keys) => items.map((item) => Object.fromEntries(
   keys.map((key) => [key, clean(item?.[key], key === 'notes' ? 500 : 160)])
 )).filter((item) => Object.values(item).some(Boolean));
+const prepareHandoverTranslations = (language, source, supplied) => {
+  if (language === 'en') return {};
+  const entry = supplied?.[language];
+  if (!entry || JSON.stringify(entry.source) !== JSON.stringify(source) || !entry.translated
+    || !Array.isArray(entry.translated.roomConditions) || entry.translated.roomConditions.length !== source.roomConditions.length
+    || !Array.isArray(entry.translated.inventory) || entry.translated.inventory.length !== source.inventory.length
+    || !Array.isArray(entry.translated.keysAndAccessItems) || entry.translated.keysAndAccessItems.length !== source.keysAndAccessItems.length
+    || typeof entry.translated.notes !== 'string') {
+    throw fail('Complete the automatic translation before saving this handover. Nothing was saved.', 409);
+  }
+  const fields = [
+    ['roomConditions', ['room', 'notes']],
+    ['inventory', ['item', 'notes']],
+    ['keysAndAccessItems', ['item', 'notes']],
+  ];
+  for (const [group, keys] of fields) {
+    for (let index = 0; index < source[group].length; index += 1) {
+      for (const key of keys) {
+        if (source[group][index][key]?.trim() && !String(entry.translated[group][index]?.[key] || '').trim()) {
+          throw fail('The handover translation is incomplete. Nothing was saved.', 409);
+        }
+      }
+    }
+  }
+  return { [language]: entry };
+};
+
 const validMeterReadings = (value) => value && typeof value === 'object' && !Array.isArray(value)
   && ['water', 'electricity'].every((key) => value[key] === null || value[key] === undefined
     || (typeof value[key] === 'number' && Number.isFinite(value[key]) && value[key] >= 0));
@@ -147,20 +174,28 @@ export const createHandoverRouter = ({
         || (body.unitId && String(lease.unit_id) !== String(body.unitId))) {
         throw fail('The selected tenant, apartment and lease do not match.');
       }
+      const language = ['en', 'so', 'ar'].includes(body.language) ? body.language : 'en';
+      const normalizedSource = {
+        roomConditions: cleanItems(body.roomConditions, ['room', 'condition', 'notes']),
+        inventory: normalizedSource.inventory,
+        keysAndAccessItems: cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']),
+        notes: clean(body.notes, 5000),
+      };
+      const contentTranslations = prepareHandoverTranslations(language, normalizedSource, body.contentTranslations);
       const { data, error } = await client.from('property_handovers').insert([{
         property_id: propertyId,
         unit_id: lease.unit_id,
         lease_id: lease.id,
         tenant_id: lease.tenant_id,
         handover_type: handoverType,
-        document_language: ['en', 'so', 'ar'].includes(body.language) ? body.language : 'en',
+        document_language: language,
         handover_date: handoverDate,
-        room_conditions: cleanItems(body.roomConditions, ['room', 'condition', 'notes']),
+        room_conditions: normalizedSource.roomConditions,
         inventory: cleanItems(body.inventory, ['item', 'condition', 'notes']),
         meter_readings: { water: body.meterReadings.water ?? null, electricity: body.meterReadings.electricity ?? null },
-        keys_and_access_items: cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']),
-        notes: clean(body.notes, 5000),
-        content_translations: body.contentTranslations && typeof body.contentTranslations === 'object' ? body.contentTranslations : {},
+        keys_and_access_items: normalizedSource.keysAndAccessItems,
+        notes: normalizedSource.notes,
+        content_translations: contentTranslations,
         created_by: req.auth.sub,
         updated_by: req.auth.sub,
       }]).select('*').single();
@@ -186,6 +221,10 @@ export const createHandoverRouter = ({
         throw fail('A handover cannot be edited after either party signs it. Create a new record for any correction.', 409);
       }
       const updates = {};
+      if ('language' in body) {
+        const language = ['en', 'so', 'ar'].includes(body.language) ? body.language : 'en';
+        updates.document_language = language;
+      }
       if ('roomConditions' in body) {
         if (!Array.isArray(body.roomConditions) || body.roomConditions.length > 100) throw fail('Room condition checklist is invalid.');
         updates.room_conditions = cleanItems(body.roomConditions, ['room', 'condition', 'notes']);
@@ -203,9 +242,19 @@ export const createHandoverRouter = ({
         updates.keys_and_access_items = cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']);
       }
       if ('notes' in body) updates.notes = clean(body.notes, 5000);
-      if ('contentTranslations' in body) {
-        if (!body.contentTranslations || typeof body.contentTranslations !== 'object' || Array.isArray(body.contentTranslations)) throw fail('Handover translations are invalid.');
-        updates.content_translations = body.contentTranslations;
+      if (['roomConditions', 'inventory', 'keysAndAccessItems', 'notes', 'language'].some((key) => key in body)) {
+        const language = ['en', 'so', 'ar'].includes(body.language) ? body.language : (updates.document_language || 'en');
+        const { data: currentContent, error: currentContentError } = await client.from('property_handovers')
+          .select('room_conditions, inventory, keys_and_access_items, notes, document_language')
+          .eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
+        if (currentContentError) throw currentContentError;
+        const source = {
+          roomConditions: 'roomConditions' in body ? cleanItems(body.roomConditions, ['room', 'condition', 'notes']) : currentContent.room_conditions || [],
+          inventory: 'inventory' in body ? cleanItems(body.inventory, ['item', 'condition', 'notes']) : currentContent.inventory || [],
+          keysAndAccessItems: 'keysAndAccessItems' in body ? cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']) : currentContent.keys_and_access_items || [],
+          notes: 'notes' in body ? clean(body.notes, 5000) : currentContent.notes || '',
+        };
+        updates.content_translations = prepareHandoverTranslations(language, source, body.contentTranslations);
       }
       if ('leaseId' in body || 'tenantId' in body) {
         const leaseId = body.leaseId;
