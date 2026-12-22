@@ -182,7 +182,7 @@ export const createHandoverRouter = ({
       const language = ['en', 'so', 'ar'].includes(body.language) ? body.language : 'en';
       const normalizedSource = {
         roomConditions: cleanItems(body.roomConditions, ['room', 'condition', 'notes']),
-        inventory: normalizedSource.inventory,
+        inventory: cleanItems(body.inventory, ['item', 'condition', 'notes']),
         keysAndAccessItems: cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']),
         notes: clean(body.notes, 5000),
       };
@@ -196,7 +196,7 @@ export const createHandoverRouter = ({
         document_language: language,
         handover_date: handoverDate,
         room_conditions: normalizedSource.roomConditions,
-        inventory: cleanItems(body.inventory, ['item', 'condition', 'notes']),
+        inventory: normalizedSource.inventory,
         meter_readings: { water: body.meterReadings.water ?? null, electricity: body.meterReadings.electricity ?? null },
         keys_and_access_items: normalizedSource.keysAndAccessItems,
         notes: normalizedSource.notes,
