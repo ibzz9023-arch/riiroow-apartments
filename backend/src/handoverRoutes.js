@@ -213,20 +213,6 @@ export const createHandoverRouter = ({
         updates.keys_and_access_items = cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']);
       }
       if ('notes' in body) updates.notes = clean(body.notes, 5000);
-      if (['roomConditions', 'inventory', 'keysAndAccessItems', 'notes', 'language'].some((key) => key in body)) {
-        const { data: currentContent, error: currentContentError } = await client.from('property_handovers')
-          .select('room_conditions, inventory, keys_and_access_items, notes, document_language')
-          .eq('id', req.params.handoverId).eq('property_id', propertyId).maybeSingle();
-        if (currentContentError) throw currentContentError;
-        const language = ['en', 'so', 'ar'].includes(body.language) ? body.language : (updates.document_language || currentContent.document_language || 'en');
-        const source = {
-          roomConditions: 'roomConditions' in body ? cleanItems(body.roomConditions, ['room', 'condition', 'notes']) : currentContent.room_conditions || [],
-          inventory: 'inventory' in body ? cleanItems(body.inventory, ['item', 'condition', 'notes']) : currentContent.inventory || [],
-          keysAndAccessItems: 'keysAndAccessItems' in body ? cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']) : currentContent.keys_and_access_items || [],
-          notes: 'notes' in body ? clean(body.notes, 5000) : currentContent.notes || '',
-        };
-        updates.content_translations = prepareHandoverTranslations(language, source, body.contentTranslations);
-      }
       if ('leaseId' in body || 'tenantId' in body) {
         const leaseId = body.leaseId;
         if (!UUID.test(String(leaseId || ''))) throw fail('Choose a valid lease.');
