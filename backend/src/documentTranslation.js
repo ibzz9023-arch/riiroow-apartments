@@ -10,7 +10,7 @@ const OPENAI_MODEL = 'gpt-6.3-astra';
 export const translateDocumentTexts = async (
   texts,
   targetLanguage,
-  { apiKey = process.env.OPENAI_API_KEY, fetchImpl = globalThis.fetch } = {},
+  { apiKey = process.env.OPENAI_API_KEY_translation, fetchImpl = globalThis.fetch } = {},
 ) => {
   if (!SUPPORTED_TARGETS.has(targetLanguage)) {
     throw Object.assign(new Error('Choose Somali or Arabic as the translation language.'), { statusCode: 400 });
@@ -21,7 +21,7 @@ export const translateDocumentTexts = async (
     throw Object.assign(new Error('The translation text is empty or exceeds the allowed size.'), { statusCode: 400 });
   }
   if (!apiKey) {
-    throw Object.assign(new Error('Automatic translation is not configured. Add OPENAI_API_KEY to the backend environment.'), { statusCode: 503 });
+    throw Object.assign(new Error('Automatic translation is not configured. Add OPENAI_API_KEY_translation to the backend environment.'), { statusCode: 503 });
   }
 
   const languageName = targetLanguage === 'so' ? 'Somali' : 'Arabic';
