@@ -67,3 +67,37 @@ test('OpenAI translation accepts a 5,000-character handover note within the supp
   });
   assert.deepEqual(result, ['Tarjumaad dheer']);
 });
+
+test('translation distinguishes rejected API keys from billing failures', async () => {
+  await assert.rejects(() => translateDocumentTexts(['Hello'], 'ar', {
+    apiKey: 'test',
+    fetchImpl: async () => ({
+      ok: false,
+      status: 401,
+      headers: { get: () => 'req_test' },
+      json: async () => ({ error: { type: 'authentication_error', code: 'invalid_api_key' } }),
+    }),
+  }), /API key was rejected/);
+
+  await assert.rejects(() => translateDocumentTexts(['Hello'], 'ar', {
+    apiKey: 'test',
+    fetchImpl: async () => ({
+      ok: false,
+      status: 429,
+      headers: { get: () => null },
+      json: async () => ({ error: { type: 'insufficient_quota', code: 'insufficient_quota' } }),
+    }),
+  }), /billing or available credit/);
+});
+
+test('translation gives a permission-specific message for forbidden API projects', async () => {
+  await assert.rejects(() => translateDocumentTexts(['Hello'], 'ar', {
+    apiKey: 'test',
+    fetchImpl: async () => ({
+      ok: false,
+      status: 403,
+      headers: { get: () => null },
+      json: async () => ({ error: { type: 'permission_error', code: 'permission_denied' } }),
+    }),
+  }), /does not have permission/);
+});
