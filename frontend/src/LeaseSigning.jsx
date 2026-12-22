@@ -130,11 +130,11 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
         `/api/leases/${encodeURIComponent(displayLease.id)}/signing/${encodeURIComponent(session.id)}/custom-document`,
         { method: 'POST', body: form }
       );
+      setSession(data.session || null);
       if (data.session?.sourceDocumentMode !== 'custom' || data.sourceDocument?.mode !== 'custom' || !data.sourceDocument?.previewUrl) {
         setSourceDocument(null);
         throw new Error('The custom PDF was uploaded, but the server did not return it as the selected review document. The original lease is hidden until the custom PDF can be loaded. Refresh and try again.');
       }
-      setSession(data.session);
       setSourceDocument(data.sourceDocument);
       setSuccessMessage('Custom lease uploaded and selected. Review this exact PDF before signing.');
     } catch (uploadError) {
@@ -508,6 +508,11 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
             <a className="small-btn" href={selectedSourceDocument.previewUrl} target="_blank" rel="noopener noreferrer">{t.openLease}</a>
             <a className="small-btn" href={selectedSourceDocument.downloadUrl}>{t.downloadLease}</a>
           </div>
+        </div>
+      ) : null}
+      {!loading && session?.sourceDocumentMode === 'custom' && !selectedSourceDocument ? (
+        <div className="empty-state" role="alert">
+          <p>The custom lease PDF is selected, but its preview could not be loaded. The original Riiroow lease is intentionally hidden so nobody reviews or signs the wrong document. Refresh the signing screen or upload the custom PDF again.</p>
         </div>
       ) : null}
       {!loading && isTenantFlow && !selectedSourceDocument ? (
