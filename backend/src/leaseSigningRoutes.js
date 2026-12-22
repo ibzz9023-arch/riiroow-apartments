@@ -21,7 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const managerOnly = requireRoles('Admin', 'Manager');
 const customLeaseUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 9 * 1024 * 1024, files: 1 },
 }).single('document');
 const getDocumentTokenSecret = () => {
   const configured = String(process.env.LEASE_DOCUMENT_TOKEN_SECRET || '').trim();
@@ -604,7 +604,7 @@ const uploadCustomLeaseMiddleware = (req, res, next) => {
   customLeaseUpload(req, res, (error) => {
     if (!error) return next();
     const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
-    return res.status(status).json({ error: status === 413 ? 'Custom lease PDF must be 10 MB or smaller.' : 'Unable to read the uploaded custom lease PDF.' });
+    return res.status(status).json({ error: status === 413 ? 'Custom lease PDF must be 9 MB or smaller.' : 'Unable to read the uploaded custom lease PDF.' });
   });
 };
 
