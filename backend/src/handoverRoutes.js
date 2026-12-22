@@ -160,6 +160,7 @@ export const createHandoverRouter = ({
         meter_readings: { water: body.meterReadings.water ?? null, electricity: body.meterReadings.electricity ?? null },
         keys_and_access_items: cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']),
         notes: clean(body.notes, 5000),
+        content_translations: body.contentTranslations && typeof body.contentTranslations === 'object' ? body.contentTranslations : {},
         created_by: req.auth.sub,
         updated_by: req.auth.sub,
       }]).select('*').single();
@@ -202,6 +203,10 @@ export const createHandoverRouter = ({
         updates.keys_and_access_items = cleanItems(body.keysAndAccessItems, ['item', 'quantity', 'notes']);
       }
       if ('notes' in body) updates.notes = clean(body.notes, 5000);
+      if ('contentTranslations' in body) {
+        if (!body.contentTranslations || typeof body.contentTranslations !== 'object' || Array.isArray(body.contentTranslations)) throw fail('Handover translations are invalid.');
+        updates.content_translations = body.contentTranslations;
+      }
       if ('leaseId' in body || 'tenantId' in body) {
         const leaseId = body.leaseId;
         if (!UUID.test(String(leaseId || ''))) throw fail('Choose a valid lease.');
@@ -326,6 +331,22 @@ export const createHandoverRouter = ({
       if (tenantError) throw tenantError;
       if (unitError) throw unitError;
       const t = (key) => handoverPdfText(handover, key);
+      const language = ['so', 'ar'].includes(handover.document_language) ? handover.document_language : 'en';
+      const originalContent = {
+        roomConditions: handover.room_conditions || [],
+        inventory: handover.inventory || [],
+        keysAndAccessItems: handover.keys_and_access_items || [],
+        notes: handover.notes || '',
+      };
+      const savedTranslation = handover.content_translations?.[language];
+      const translatedContent = savedTranslation
+        && JSON.stringify(savedTranslation.source) === JSON.stringify(originalContent)
+        && savedTranslation.translated
+        ? savedTranslation.translated : originalContent;
+      const pdfRoomConditions = translatedContent.roomConditions || originalContent.roomConditions;
+      const pdfInventory = translatedContent.inventory || originalContent.inventory;
+      const pdfKeysAndAccessItems = translatedContent.keysAndAccessItems || originalContent.keysAndAccessItems;
+      const pdfNotes = translatedContent.notes ?? originalContent.notes;
       const chunks = [];
       const pdf = new PDFDocument({
         size: 'A4',
@@ -437,17 +458,17 @@ export const createHandoverRouter = ({
         .text(t('purposeBody'), page.left, y, { width: page.width, lineGap: 3 });
       y += pdf.heightOfString(t('purposeBody'), { width: page.width, lineGap: 3 }) + 10;
 
-      tableRows(t('rooms'), handover.room_conditions || [], [
+      tableRows(t('rooms'), pdfRoomConditions, [
         { label: t('roomArea'), width: 120, value: (item) => item.room },
         { label: t('condition'), width: 125, value: (item) => item.condition },
         { label: t('damageRemarks'), width: 246, value: (item) => item.notes },
       ]);
-      tableRows(t('inventory'), handover.inventory || [], [
+      tableRows(t('inventory'), pdfInventory, [
         { label: t('item'), width: 145, value: (item) => item.item },
         { label: t('condition'), width: 125, value: (item) => item.condition }, 
         { label: t('remarksLabel'), width: 221, value: (item) => item.notes },
       ]);
-      tableRows(t('keys'), handover.keys_and_access_items || [], [
+      tableRows(t('keys'), pdfKeysAndAccessItems, [
         { label: t('keyAccess'), width: 190, value: (item) => item.item },
         { label: t('quantity'), width: 75, value: (item) => item.quantity },
         { label: t('remarksLabel'), width: 226, value: (item) => item.notes },
@@ -458,7 +479,7 @@ export const createHandoverRouter = ({
       field(t('electricityMeter'), handover.meter_readings?.electricity);
 
       section(t('remarks'));
-      const notes = formatValue(handover.notes);
+      const notes = formatValue(pdfNotes);
       ensureSpace(54);
       pdf.rect(page.left, y, page.width, 48).lineWidth(0.8).strokeColor('#c7d0dc').stroke();      pdf.font('Helvetica').fontSize(9).fillColor('#222222')
         .text(notes, page.left + 8, y + 8, { width: page.width - 16, height: 34 });      y += 58;
