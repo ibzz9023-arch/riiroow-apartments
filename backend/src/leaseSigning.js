@@ -391,19 +391,26 @@ export const createSignedLeasePdf = ({
         ? suppliedClauses
         : [...LEASE_AGREEMENT_CLAUSES, ...suppliedClauses]
       : LEASE_AGREEMENT_CLAUSES;
+    const selectedLanguage = ['en', 'so', 'ar'].includes(snapshot?.document_language) ? snapshot.document_language : 'en';
     for (const clause of agreementClauses) {
+      const translated = selectedLanguage === 'en' ? null : clause?.translations?.[selectedLanguage];
+      const translationMatchesSource = translated
+        && translated.sourceTitle === clause.title
+        && translated.sourceBody === clause.body;
+      const clauseTitle = translationMatchesSource ? translated.title : clause.title;
+      const clauseBody = translationMatchesSource ? translated.body : clause.body;
       const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
-        .heightOfString(clause.title, { width: LAYOUT.contentWidth });
+        .heightOfString(clauseTitle, { width: LAYOUT.contentWidth });
       const bodyHeight = doc.font('Helvetica').fontSize(9.5)
-        .heightOfString(clause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+        .heightOfString(clauseBody, { width: LAYOUT.contentWidth, lineGap: 1.5 });
       y = addPageIfNeeded(doc, y, titleHeight + bodyHeight + 12);
       doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#222222')
-        .text(clause.title, PAGE.margin, y, {
+        .text(clauseTitle, PAGE.margin, y, {
           width: LAYOUT.contentWidth,
         });
       y += titleHeight + 2;
       doc.font('Helvetica').fontSize(9.5).fillColor('#222222')
-        .text(clause.body, PAGE.margin, y, {
+        .text(clauseBody, PAGE.margin, y, {
           width: LAYOUT.contentWidth,
           lineGap: 1.5,
         });
