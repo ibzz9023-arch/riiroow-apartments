@@ -87,7 +87,6 @@ const toLegacyLease = (row = {}) => ({
   status: row.status ?? 'Active',
   notes: row.notes ?? '',
   agreementClauses: row.agreement_clauses ?? row.agreementClauses ?? null,
-  notesTranslations: row.notes_translations ?? row.notesTranslations ?? {},
   documentLanguage: ['en', 'so', 'ar'].includes(row.document_language ?? row.documentLanguage) ? (row.document_language ?? row.documentLanguage) : 'en',
 });
 
@@ -490,7 +489,6 @@ export const createLease = async (payload = {}) => {
     status: payload.status ?? 'Active',
     notes: payload.notes ?? '',
     agreement_clauses: Array.isArray(payload.agreementClauses) ? payload.agreementClauses : null,
-    notes_translations: payload.notesTranslations && typeof payload.notesTranslations === 'object' ? payload.notesTranslations : {},
     document_language: ['en', 'so', 'ar'].includes(payload.documentLanguage ?? payload.document_language) ? (payload.documentLanguage ?? payload.document_language) : 'en',
   };
 
