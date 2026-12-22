@@ -83,6 +83,7 @@ const emptyLeaseForm = {
   monthlyRent: '',
   securityDeposit: '',
   status: 'Active',
+  language: 'en',
   notes: '',
   agreementClauses: LEASE_AGREEMENT_CLAUSES.map((clause) => ({ ...clause })),
 };
@@ -2230,6 +2231,7 @@ const handleLogin = async (event) => {
         monthlyRent: Number(leaseForm.monthlyRent || 0),
         securityDeposit: Number(leaseForm.securityDeposit || 0),
         status: leaseForm.status,
+        documentLanguage: leaseForm.language || 'en',
         notes: leaseForm.notes,
         agreementClauses: leaseForm.agreementClauses,
       };
@@ -4869,6 +4871,14 @@ const handleLogin = async (event) => {
                           }))}
                           required
                         />
+                      </label>
+                      <label>
+                        Lease document language
+                        <select value={leaseForm.language || 'en'} onChange={(e) => setLeaseForm((prev) => ({ ...prev, language: e.target.value }))}>
+                          <option value="en">English</option>
+                          <option value="so">Somali (Soomaali)</option>
+                          <option value="ar">Arabic (العربية)</option>
+                        </select>
                       </label>
 
                       <label>
