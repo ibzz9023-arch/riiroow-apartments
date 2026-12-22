@@ -115,7 +115,7 @@ export default function LeaseSigning({ lease, requestJson, onCompleted, tenantAc
     event.target.value = '';
     if (!file) return;
     if (file.type !== 'application/pdf' || file.size < 1 || file.size > 9 * 1024 * 1024) {
-      setError('Choose a PDF file no larger than 10 MB.');
+      setError('Choose a PDF file no larger than 9 MB.');
       return;
     }
     if (isTenantFlow || !session?.id || saving) return;
