@@ -87,7 +87,7 @@ const getLeaseAndTenant = async (leaseId) => {
   if (!UUID.test(String(leaseId || ''))) return null;
   const { data: lease, error } = await supabaseServiceRole
     .from('leases')
-    .select('id, tenant_id, unit_id, unit_number, start_date, end_date, monthly_rent, security_deposit, status, notes, agreement_clauses')
+    .select('id, tenant_id, unit_id, unit_number, start_date, end_date, monthly_rent, security_deposit, status, notes, agreement_clauses, document_language')
     .eq('id', leaseId)
     .maybeSingle();
   if (error) throw error;
@@ -115,6 +115,8 @@ const getLeaseAndTenant = async (leaseId) => {
     status: lease.status,
     notes: lease.notes || '',
     agreement_clauses: Array.isArray(lease.agreement_clauses) && lease.agreement_clauses.length ? lease.agreement_clauses : null,
+    // Retained only to keep already-prepared signing-session hashes valid; PDFs are English-only.
+    document_language: lease.document_language || 'en',
   };
   return { lease, tenant, snapshot, leaseHash: hashLeaseSnapshot(snapshot) };
 };
