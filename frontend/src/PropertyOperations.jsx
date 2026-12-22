@@ -125,7 +125,6 @@ export default function PropertyOperations({ requestJson, role = 'manager' }) {
         electricity: handoverForm.electricityReading === '' ? null : Number(handoverForm.electricityReading),
       };
       const payload = { roomConditions, inventory, keysAndAccessItems, meterReadings, notes: handoverForm.notes, handoverType: handoverForm.handoverType, handoverDate: handoverForm.handoverDate, leaseId: handoverForm.leaseId, tenantId: handoverForm.tenantId };
-      // Save authored handover text as entered; multilingual PDF templates remain available.
       const saved = editingHandoverId
         ? await requestJson(`/api/handovers/${encodeURIComponent(editingHandoverId)}`, { method: 'PATCH', body: payload })
         : await requestJson('/api/handovers', {
