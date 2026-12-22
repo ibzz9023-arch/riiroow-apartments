@@ -145,6 +145,7 @@ export const createHandoverRouter = ({
         lease_id: lease.id,
         tenant_id: lease.tenant_id,
         handover_type: handoverType,
+        document_language: ['en', 'so', 'ar'].includes(body.language) ? body.language : 'en',
         handover_date: handoverDate,
         room_conditions: cleanItems(body.roomConditions, ['room', 'condition', 'notes']),
         inventory: cleanItems(body.inventory, ['item', 'condition', 'notes']),
