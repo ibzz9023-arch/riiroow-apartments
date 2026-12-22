@@ -349,8 +349,1108 @@ export const createSignedLeasePdf = ({
 
     y = addSectionHeading(doc, documentText(snapshot, 'rentDeposit'), y);
     y = drawDetailsGrid(doc, [
-      [documentText(snapshot, 'rent'), ',
-      [documentText(snapshot, 'deposit'), ',
+      [documentText(snapshot, 'rent'), '
+
+    y = addSectionHeading(doc, documentText(snapshot, 'notes'), y);
+    const notesHeight = 72.5; // 70px min-height + 2px border + 24px padding
+    y = addPageIfNeeded(doc, y, notesHeight + 41.25 + LAYOUT.signatureHeight + 50);
+    doc.rect(PAGE.margin, y, LAYOUT.contentWidth, notesHeight)
+      .lineWidth(0.75).strokeColor('#cccccc').stroke();
+    doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
+      .text(String(getLeaseAdditionalNotes(snapshot) || documentText(snapshot, 'noNotes')), PAGE.margin + 9,
+        y + 9, {
+          width: LAYOUT.contentWidth - 18,
+          height: notesHeight - 18,
+          lineBreak: true,
+        });
+    y += notesHeight;
+
+    const firstClause = LEASE_AGREEMENT_CLAUSES[0];
+    const firstClauseTitleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+      .heightOfString(firstClause.title, { width: LAYOUT.contentWidth });
+    const firstClauseBodyHeight = doc.font('Helvetica').fontSize(9.5)
+      .heightOfString(firstClause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+    const agreementHeadingHeight = 18.75 + 23.625 + 9.75;
+    y = addPageIfNeeded(
+      doc,
+      y,
+      agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
+    );
+    y = addSectionHeading(doc, documentText(snapshot, 'clauses'), y);
+    const agreementClauses = Array.isArray(snapshot.agreement_clauses) && snapshot.agreement_clauses.length ? snapshot.agreement_clauses : LEASE_AGREEMENT_CLAUSES;
+    for (const clause of agreementClauses) {
+      const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+        .heightOfString(clause.title, { width: LAYOUT.contentWidth });
+      const bodyHeight = doc.font('Helvetica').fontSize(9.5)
+        .heightOfString(clause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+      y = addPageIfNeeded(doc, y, titleHeight + bodyHeight + 12);
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#222222')
+        .text(clause.title, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+        });
+      y += titleHeight + 2;
+      doc.font('Helvetica').fontSize(9.5).fillColor('#222222')
+        .text(clause.body, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          lineGap: 1.5,
+        });
+      y += bodyHeight + 9;
+    }
+
+    // Keep the acknowledgement heading, text, and both signature boxes together.
+    const acknowledgement = documentText(snapshot, 'acknowledgment');
+    const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
+      acknowledgement,
+      { width: LAYOUT.contentWidth },
+    );
+    y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addSectionHeading(doc, documentText(snapshot, 'signatures'), y);
+    doc.font('Helvetica').fontSize(9).fillColor('#333333')
+      .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
+    y += acknowledgementHeight + 12;
+
+    // Keep both signature blocks together, after all agreement clauses.
+    y = addPageIfNeeded(doc, y, 41.25 + 125 + 12);
+    y = drawSignatureBlock(doc, {
+      y,
+      tenantSignature,
+      managerSignature,
+      tenantName: tenantName || snapshot.tenant_name,
+      managerName,
+      tenantSignedAt,
+      managerSignedAt,
+      snapshot,
+    });
+
+    // Match the unsigned footer and QR archive margins/sizing. Keep the
+    // archive together on one page as required by the original CSS.
+    y += 33.75;
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 9;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
+      .text(documentText(snapshot, 'footer'),
+        PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          align: 'center',
+          lineBreak: false,
+        });
+    y += 32.5; // footer line box + QR section margin-top
+    const archiveHeight = 13.5 + 18.75 + 23.625 + 9 + 8 + 127.5 + 12;
+    y = addPageIfNeeded(doc, y, archiveHeight);
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 13.5;
+    doc.font('Helvetica-Bold').fontSize(12.75).fillColor('#222222')
+      .text(documentText(snapshot, 'archive'), PAGE.margin, y, {
+        width: LAYOUT.contentWidth,
+        align: 'center',
+        lineBreak: false,
+      });
+    y += 28;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text(documentText(snapshot, 'scan'),
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 23;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text(documentText(snapshot, 'access'),
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 24;
+    if (qrBuffer) {
+      doc.image(qrBuffer, (PAGE.width - 127.5) / 2, y, {
+        fit: [127.5, 127.5],
+        align: 'center',
+        valign: 'center',
+      });
+    }
+
+    const range = doc.bufferedPageRange();
+    for (let index = range.start; index < range.start + range.count; index += 1) {
+      doc.switchToPage(index);
+      doc.font('Helvetica').fontSize(8).fillColor('#777777')
+        .text('Page ' + (index + 1) + ' of ' + range.count,
+          PAGE.margin, 775, {
+            width: LAYOUT.contentWidth,
+            align: 'right',
+            lineBreak: false,
+          });
+    }
+    doc.end();
+  } catch (error) {
+    reject(error);
+  }
+});
+ + Number(snapshot.monthly_rent || 0).toFixed(2)],
+      ['Security Deposit', '$' + Number(snapshot.security_deposit || 0).toFixed(2)],
+    ], y);
+
+    y = addSectionHeading(doc, 'Additional Notes', y);
+    const notesHeight = 72.5; // 70px min-height + 2px border + 24px padding
+    y = addPageIfNeeded(doc, y, notesHeight + 41.25 + LAYOUT.signatureHeight + 50);
+    doc.rect(PAGE.margin, y, LAYOUT.contentWidth, notesHeight)
+      .lineWidth(0.75).strokeColor('#cccccc').stroke();
+    doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
+      .text(String(getLeaseAdditionalNotes(snapshot) || 'No additional notes.'), PAGE.margin + 9,
+        y + 9, {
+          width: LAYOUT.contentWidth - 18,
+          height: notesHeight - 18,
+          lineBreak: true,
+        });
+    y += notesHeight;
+
+    const firstClause = LEASE_AGREEMENT_CLAUSES[0];
+    const firstClauseTitleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+      .heightOfString(firstClause.title, { width: LAYOUT.contentWidth });
+    const firstClauseBodyHeight = doc.font('Helvetica').fontSize(9.5)
+      .heightOfString(firstClause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+    const agreementHeadingHeight = 18.75 + 23.625 + 9.75;
+    y = addPageIfNeeded(
+      doc,
+      y,
+      agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
+    );
+    y = addSectionHeading(doc, '4. Agreement Clauses', y);
+    const agreementClauses = Array.isArray(snapshot.agreement_clauses) && snapshot.agreement_clauses.length ? snapshot.agreement_clauses : LEASE_AGREEMENT_CLAUSES;
+    for (const clause of agreementClauses) {
+      const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+        .heightOfString(clause.title, { width: LAYOUT.contentWidth });
+      const bodyHeight = doc.font('Helvetica').fontSize(9.5)
+        .heightOfString(clause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+      y = addPageIfNeeded(doc, y, titleHeight + bodyHeight + 12);
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#222222')
+        .text(clause.title, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+        });
+      y += titleHeight + 2;
+      doc.font('Helvetica').fontSize(9.5).fillColor('#222222')
+        .text(clause.body, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          lineGap: 1.5,
+        });
+      y += bodyHeight + 9;
+    }
+
+    // Keep the acknowledgement heading, text, and both signature boxes together.
+    const acknowledgement = 'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.';
+    const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
+      acknowledgement,
+      { width: LAYOUT.contentWidth },
+    );
+    y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addSectionHeading(doc, 'Signatures and Acknowledgement', y);
+    doc.font('Helvetica').fontSize(9).fillColor('#333333')
+      .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
+    y += acknowledgementHeight + 12;
+
+    // Keep both signature blocks together, after all agreement clauses.
+    y = addPageIfNeeded(doc, y, 41.25 + 125 + 12);
+    y = drawSignatureBlock(doc, {
+      y,
+      tenantSignature,
+      managerSignature,
+      tenantName: tenantName || snapshot.tenant_name,
+      managerName,
+      tenantSignedAt,
+      managerSignedAt,
+    });
+
+    // Match the unsigned footer and QR archive margins/sizing. Keep the
+    // archive together on one page as required by the original CSS.
+    y += 33.75;
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 9;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
+      .text('Riiroow Apartments Management — Residential Lease Agreement',
+        PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          align: 'center',
+          lineBreak: false,
+        });
+    y += 32.5; // footer line box + QR section margin-top
+    const archiveHeight = 13.5 + 18.75 + 23.625 + 9 + 8 + 127.5 + 12;
+    y = addPageIfNeeded(doc, y, archiveHeight);
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 13.5;
+    doc.font('Helvetica-Bold').fontSize(12.75).fillColor('#222222')
+      .text('Lease Document Archive', PAGE.margin, y, {
+        width: LAYOUT.contentWidth,
+        align: 'center',
+        lineBreak: false,
+      });
+    y += 28;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Scan this code to view scanned documents attached to this specific lease.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 23;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Anyone with this QR code or link can access these documents until management revokes or regenerates the link.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 24;
+    if (qrBuffer) {
+      doc.image(qrBuffer, (PAGE.width - 127.5) / 2, y, {
+        fit: [127.5, 127.5],
+        align: 'center',
+        valign: 'center',
+      });
+    }
+
+    const range = doc.bufferedPageRange();
+    for (let index = range.start; index < range.start + range.count; index += 1) {
+      doc.switchToPage(index);
+      doc.font('Helvetica').fontSize(8).fillColor('#777777')
+        .text('Page ' + (index + 1) + ' of ' + range.count,
+          PAGE.margin, 775, {
+            width: LAYOUT.contentWidth,
+            align: 'right',
+            lineBreak: false,
+          });
+    }
+    doc.end();
+  } catch (error) {
+    reject(error);
+  }
+});
+ + Number(snapshot.security_deposit || 0).toFixed(2)],
+    ], y);
+
+    y = addSectionHeading(doc, 'Additional Notes', y);
+    const notesHeight = 72.5; // 70px min-height + 2px border + 24px padding
+    y = addPageIfNeeded(doc, y, notesHeight + 41.25 + LAYOUT.signatureHeight + 50);
+    doc.rect(PAGE.margin, y, LAYOUT.contentWidth, notesHeight)
+      .lineWidth(0.75).strokeColor('#cccccc').stroke();
+    doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
+      .text(String(getLeaseAdditionalNotes(snapshot) || 'No additional notes.'), PAGE.margin + 9,
+        y + 9, {
+          width: LAYOUT.contentWidth - 18,
+          height: notesHeight - 18,
+          lineBreak: true,
+        });
+    y += notesHeight;
+
+    const firstClause = LEASE_AGREEMENT_CLAUSES[0];
+    const firstClauseTitleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+      .heightOfString(firstClause.title, { width: LAYOUT.contentWidth });
+    const firstClauseBodyHeight = doc.font('Helvetica').fontSize(9.5)
+      .heightOfString(firstClause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+    const agreementHeadingHeight = 18.75 + 23.625 + 9.75;
+    y = addPageIfNeeded(
+      doc,
+      y,
+      agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
+    );
+    y = addSectionHeading(doc, '4. Agreement Clauses', y);
+    const agreementClauses = Array.isArray(snapshot.agreement_clauses) && snapshot.agreement_clauses.length ? snapshot.agreement_clauses : LEASE_AGREEMENT_CLAUSES;
+    for (const clause of agreementClauses) {
+      const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+        .heightOfString(clause.title, { width: LAYOUT.contentWidth });
+      const bodyHeight = doc.font('Helvetica').fontSize(9.5)
+        .heightOfString(clause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+      y = addPageIfNeeded(doc, y, titleHeight + bodyHeight + 12);
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#222222')
+        .text(clause.title, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+        });
+      y += titleHeight + 2;
+      doc.font('Helvetica').fontSize(9.5).fillColor('#222222')
+        .text(clause.body, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          lineGap: 1.5,
+        });
+      y += bodyHeight + 9;
+    }
+
+    // Keep the acknowledgement heading, text, and both signature boxes together.
+    const acknowledgement = 'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.';
+    const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
+      acknowledgement,
+      { width: LAYOUT.contentWidth },
+    );
+    y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addSectionHeading(doc, 'Signatures and Acknowledgement', y);
+    doc.font('Helvetica').fontSize(9).fillColor('#333333')
+      .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
+    y += acknowledgementHeight + 12;
+
+    // Keep both signature blocks together, after all agreement clauses.
+    y = addPageIfNeeded(doc, y, 41.25 + 125 + 12);
+    y = drawSignatureBlock(doc, {
+      y,
+      tenantSignature,
+      managerSignature,
+      tenantName: tenantName || snapshot.tenant_name,
+      managerName,
+      tenantSignedAt,
+      managerSignedAt,
+    });
+
+    // Match the unsigned footer and QR archive margins/sizing. Keep the
+    // archive together on one page as required by the original CSS.
+    y += 33.75;
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 9;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
+      .text('Riiroow Apartments Management — Residential Lease Agreement',
+        PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          align: 'center',
+          lineBreak: false,
+        });
+    y += 32.5; // footer line box + QR section margin-top
+    const archiveHeight = 13.5 + 18.75 + 23.625 + 9 + 8 + 127.5 + 12;
+    y = addPageIfNeeded(doc, y, archiveHeight);
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 13.5;
+    doc.font('Helvetica-Bold').fontSize(12.75).fillColor('#222222')
+      .text('Lease Document Archive', PAGE.margin, y, {
+        width: LAYOUT.contentWidth,
+        align: 'center',
+        lineBreak: false,
+      });
+    y += 28;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Scan this code to view scanned documents attached to this specific lease.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 23;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Anyone with this QR code or link can access these documents until management revokes or regenerates the link.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 24;
+    if (qrBuffer) {
+      doc.image(qrBuffer, (PAGE.width - 127.5) / 2, y, {
+        fit: [127.5, 127.5],
+        align: 'center',
+        valign: 'center',
+      });
+    }
+
+    const range = doc.bufferedPageRange();
+    for (let index = range.start; index < range.start + range.count; index += 1) {
+      doc.switchToPage(index);
+      doc.font('Helvetica').fontSize(8).fillColor('#777777')
+        .text('Page ' + (index + 1) + ' of ' + range.count,
+          PAGE.margin, 775, {
+            width: LAYOUT.contentWidth,
+            align: 'right',
+            lineBreak: false,
+          });
+    }
+    doc.end();
+  } catch (error) {
+    reject(error);
+  }
+});
+ + Number(snapshot.monthly_rent || 0).toFixed(2)],
+      ['Security Deposit', '$' + Number(snapshot.security_deposit || 0).toFixed(2)],
+    ], y);
+
+    y = addSectionHeading(doc, 'Additional Notes', y);
+    const notesHeight = 72.5; // 70px min-height + 2px border + 24px padding
+    y = addPageIfNeeded(doc, y, notesHeight + 41.25 + LAYOUT.signatureHeight + 50);
+    doc.rect(PAGE.margin, y, LAYOUT.contentWidth, notesHeight)
+      .lineWidth(0.75).strokeColor('#cccccc').stroke();
+    doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
+      .text(String(getLeaseAdditionalNotes(snapshot) || 'No additional notes.'), PAGE.margin + 9,
+        y + 9, {
+          width: LAYOUT.contentWidth - 18,
+          height: notesHeight - 18,
+          lineBreak: true,
+        });
+    y += notesHeight;
+
+    const firstClause = LEASE_AGREEMENT_CLAUSES[0];
+    const firstClauseTitleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+      .heightOfString(firstClause.title, { width: LAYOUT.contentWidth });
+    const firstClauseBodyHeight = doc.font('Helvetica').fontSize(9.5)
+      .heightOfString(firstClause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+    const agreementHeadingHeight = 18.75 + 23.625 + 9.75;
+    y = addPageIfNeeded(
+      doc,
+      y,
+      agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
+    );
+    y = addSectionHeading(doc, '4. Agreement Clauses', y);
+    const agreementClauses = Array.isArray(snapshot.agreement_clauses) && snapshot.agreement_clauses.length ? snapshot.agreement_clauses : LEASE_AGREEMENT_CLAUSES;
+    for (const clause of agreementClauses) {
+      const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+        .heightOfString(clause.title, { width: LAYOUT.contentWidth });
+      const bodyHeight = doc.font('Helvetica').fontSize(9.5)
+        .heightOfString(clause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+      y = addPageIfNeeded(doc, y, titleHeight + bodyHeight + 12);
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#222222')
+        .text(clause.title, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+        });
+      y += titleHeight + 2;
+      doc.font('Helvetica').fontSize(9.5).fillColor('#222222')
+        .text(clause.body, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          lineGap: 1.5,
+        });
+      y += bodyHeight + 9;
+    }
+
+    // Keep the acknowledgement heading, text, and both signature boxes together.
+    const acknowledgement = 'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.';
+    const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
+      acknowledgement,
+      { width: LAYOUT.contentWidth },
+    );
+    y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addSectionHeading(doc, 'Signatures and Acknowledgement', y);
+    doc.font('Helvetica').fontSize(9).fillColor('#333333')
+      .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
+    y += acknowledgementHeight + 12;
+
+    // Keep both signature blocks together, after all agreement clauses.
+    y = addPageIfNeeded(doc, y, 41.25 + 125 + 12);
+    y = drawSignatureBlock(doc, {
+      y,
+      tenantSignature,
+      managerSignature,
+      tenantName: tenantName || snapshot.tenant_name,
+      managerName,
+      tenantSignedAt,
+      managerSignedAt,
+    });
+
+    // Match the unsigned footer and QR archive margins/sizing. Keep the
+    // archive together on one page as required by the original CSS.
+    y += 33.75;
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 9;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
+      .text('Riiroow Apartments Management — Residential Lease Agreement',
+        PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          align: 'center',
+          lineBreak: false,
+        });
+    y += 32.5; // footer line box + QR section margin-top
+    const archiveHeight = 13.5 + 18.75 + 23.625 + 9 + 8 + 127.5 + 12;
+    y = addPageIfNeeded(doc, y, archiveHeight);
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 13.5;
+    doc.font('Helvetica-Bold').fontSize(12.75).fillColor('#222222')
+      .text('Lease Document Archive', PAGE.margin, y, {
+        width: LAYOUT.contentWidth,
+        align: 'center',
+        lineBreak: false,
+      });
+    y += 28;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Scan this code to view scanned documents attached to this specific lease.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 23;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Anyone with this QR code or link can access these documents until management revokes or regenerates the link.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 24;
+    if (qrBuffer) {
+      doc.image(qrBuffer, (PAGE.width - 127.5) / 2, y, {
+        fit: [127.5, 127.5],
+        align: 'center',
+        valign: 'center',
+      });
+    }
+
+    const range = doc.bufferedPageRange();
+    for (let index = range.start; index < range.start + range.count; index += 1) {
+      doc.switchToPage(index);
+      doc.font('Helvetica').fontSize(8).fillColor('#777777')
+        .text('Page ' + (index + 1) + ' of ' + range.count,
+          PAGE.margin, 775, {
+            width: LAYOUT.contentWidth,
+            align: 'right',
+            lineBreak: false,
+          });
+    }
+    doc.end();
+  } catch (error) {
+    reject(error);
+  }
+});
+ + Number(snapshot.monthly_rent || 0).toFixed(2)],
+      [documentText(snapshot, 'deposit'), '
+
+    y = addSectionHeading(doc, documentText(snapshot, 'notes'), y);
+    const notesHeight = 72.5; // 70px min-height + 2px border + 24px padding
+    y = addPageIfNeeded(doc, y, notesHeight + 41.25 + LAYOUT.signatureHeight + 50);
+    doc.rect(PAGE.margin, y, LAYOUT.contentWidth, notesHeight)
+      .lineWidth(0.75).strokeColor('#cccccc').stroke();
+    doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
+      .text(String(getLeaseAdditionalNotes(snapshot) || documentText(snapshot, 'noNotes')), PAGE.margin + 9,
+        y + 9, {
+          width: LAYOUT.contentWidth - 18,
+          height: notesHeight - 18,
+          lineBreak: true,
+        });
+    y += notesHeight;
+
+    const firstClause = LEASE_AGREEMENT_CLAUSES[0];
+    const firstClauseTitleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+      .heightOfString(firstClause.title, { width: LAYOUT.contentWidth });
+    const firstClauseBodyHeight = doc.font('Helvetica').fontSize(9.5)
+      .heightOfString(firstClause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+    const agreementHeadingHeight = 18.75 + 23.625 + 9.75;
+    y = addPageIfNeeded(
+      doc,
+      y,
+      agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
+    );
+    y = addSectionHeading(doc, documentText(snapshot, 'clauses'), y);
+    const agreementClauses = Array.isArray(snapshot.agreement_clauses) && snapshot.agreement_clauses.length ? snapshot.agreement_clauses : LEASE_AGREEMENT_CLAUSES;
+    for (const clause of agreementClauses) {
+      const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+        .heightOfString(clause.title, { width: LAYOUT.contentWidth });
+      const bodyHeight = doc.font('Helvetica').fontSize(9.5)
+        .heightOfString(clause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+      y = addPageIfNeeded(doc, y, titleHeight + bodyHeight + 12);
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#222222')
+        .text(clause.title, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+        });
+      y += titleHeight + 2;
+      doc.font('Helvetica').fontSize(9.5).fillColor('#222222')
+        .text(clause.body, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          lineGap: 1.5,
+        });
+      y += bodyHeight + 9;
+    }
+
+    // Keep the acknowledgement heading, text, and both signature boxes together.
+    const acknowledgement = documentText(snapshot, 'acknowledgment');
+    const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
+      acknowledgement,
+      { width: LAYOUT.contentWidth },
+    );
+    y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addSectionHeading(doc, documentText(snapshot, 'signatures'), y);
+    doc.font('Helvetica').fontSize(9).fillColor('#333333')
+      .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
+    y += acknowledgementHeight + 12;
+
+    // Keep both signature blocks together, after all agreement clauses.
+    y = addPageIfNeeded(doc, y, 41.25 + 125 + 12);
+    y = drawSignatureBlock(doc, {
+      y,
+      tenantSignature,
+      managerSignature,
+      tenantName: tenantName || snapshot.tenant_name,
+      managerName,
+      tenantSignedAt,
+      managerSignedAt,
+      snapshot,
+    });
+
+    // Match the unsigned footer and QR archive margins/sizing. Keep the
+    // archive together on one page as required by the original CSS.
+    y += 33.75;
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 9;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
+      .text(documentText(snapshot, 'footer'),
+        PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          align: 'center',
+          lineBreak: false,
+        });
+    y += 32.5; // footer line box + QR section margin-top
+    const archiveHeight = 13.5 + 18.75 + 23.625 + 9 + 8 + 127.5 + 12;
+    y = addPageIfNeeded(doc, y, archiveHeight);
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 13.5;
+    doc.font('Helvetica-Bold').fontSize(12.75).fillColor('#222222')
+      .text(documentText(snapshot, 'archive'), PAGE.margin, y, {
+        width: LAYOUT.contentWidth,
+        align: 'center',
+        lineBreak: false,
+      });
+    y += 28;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text(documentText(snapshot, 'scan'),
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 23;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text(documentText(snapshot, 'access'),
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 24;
+    if (qrBuffer) {
+      doc.image(qrBuffer, (PAGE.width - 127.5) / 2, y, {
+        fit: [127.5, 127.5],
+        align: 'center',
+        valign: 'center',
+      });
+    }
+
+    const range = doc.bufferedPageRange();
+    for (let index = range.start; index < range.start + range.count; index += 1) {
+      doc.switchToPage(index);
+      doc.font('Helvetica').fontSize(8).fillColor('#777777')
+        .text('Page ' + (index + 1) + ' of ' + range.count,
+          PAGE.margin, 775, {
+            width: LAYOUT.contentWidth,
+            align: 'right',
+            lineBreak: false,
+          });
+    }
+    doc.end();
+  } catch (error) {
+    reject(error);
+  }
+});
+ + Number(snapshot.monthly_rent || 0).toFixed(2)],
+      ['Security Deposit', '$' + Number(snapshot.security_deposit || 0).toFixed(2)],
+    ], y);
+
+    y = addSectionHeading(doc, 'Additional Notes', y);
+    const notesHeight = 72.5; // 70px min-height + 2px border + 24px padding
+    y = addPageIfNeeded(doc, y, notesHeight + 41.25 + LAYOUT.signatureHeight + 50);
+    doc.rect(PAGE.margin, y, LAYOUT.contentWidth, notesHeight)
+      .lineWidth(0.75).strokeColor('#cccccc').stroke();
+    doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
+      .text(String(getLeaseAdditionalNotes(snapshot) || 'No additional notes.'), PAGE.margin + 9,
+        y + 9, {
+          width: LAYOUT.contentWidth - 18,
+          height: notesHeight - 18,
+          lineBreak: true,
+        });
+    y += notesHeight;
+
+    const firstClause = LEASE_AGREEMENT_CLAUSES[0];
+    const firstClauseTitleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+      .heightOfString(firstClause.title, { width: LAYOUT.contentWidth });
+    const firstClauseBodyHeight = doc.font('Helvetica').fontSize(9.5)
+      .heightOfString(firstClause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+    const agreementHeadingHeight = 18.75 + 23.625 + 9.75;
+    y = addPageIfNeeded(
+      doc,
+      y,
+      agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
+    );
+    y = addSectionHeading(doc, '4. Agreement Clauses', y);
+    const agreementClauses = Array.isArray(snapshot.agreement_clauses) && snapshot.agreement_clauses.length ? snapshot.agreement_clauses : LEASE_AGREEMENT_CLAUSES;
+    for (const clause of agreementClauses) {
+      const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+        .heightOfString(clause.title, { width: LAYOUT.contentWidth });
+      const bodyHeight = doc.font('Helvetica').fontSize(9.5)
+        .heightOfString(clause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+      y = addPageIfNeeded(doc, y, titleHeight + bodyHeight + 12);
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#222222')
+        .text(clause.title, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+        });
+      y += titleHeight + 2;
+      doc.font('Helvetica').fontSize(9.5).fillColor('#222222')
+        .text(clause.body, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          lineGap: 1.5,
+        });
+      y += bodyHeight + 9;
+    }
+
+    // Keep the acknowledgement heading, text, and both signature boxes together.
+    const acknowledgement = 'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.';
+    const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
+      acknowledgement,
+      { width: LAYOUT.contentWidth },
+    );
+    y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addSectionHeading(doc, 'Signatures and Acknowledgement', y);
+    doc.font('Helvetica').fontSize(9).fillColor('#333333')
+      .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
+    y += acknowledgementHeight + 12;
+
+    // Keep both signature blocks together, after all agreement clauses.
+    y = addPageIfNeeded(doc, y, 41.25 + 125 + 12);
+    y = drawSignatureBlock(doc, {
+      y,
+      tenantSignature,
+      managerSignature,
+      tenantName: tenantName || snapshot.tenant_name,
+      managerName,
+      tenantSignedAt,
+      managerSignedAt,
+    });
+
+    // Match the unsigned footer and QR archive margins/sizing. Keep the
+    // archive together on one page as required by the original CSS.
+    y += 33.75;
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 9;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
+      .text('Riiroow Apartments Management — Residential Lease Agreement',
+        PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          align: 'center',
+          lineBreak: false,
+        });
+    y += 32.5; // footer line box + QR section margin-top
+    const archiveHeight = 13.5 + 18.75 + 23.625 + 9 + 8 + 127.5 + 12;
+    y = addPageIfNeeded(doc, y, archiveHeight);
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 13.5;
+    doc.font('Helvetica-Bold').fontSize(12.75).fillColor('#222222')
+      .text('Lease Document Archive', PAGE.margin, y, {
+        width: LAYOUT.contentWidth,
+        align: 'center',
+        lineBreak: false,
+      });
+    y += 28;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Scan this code to view scanned documents attached to this specific lease.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 23;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Anyone with this QR code or link can access these documents until management revokes or regenerates the link.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 24;
+    if (qrBuffer) {
+      doc.image(qrBuffer, (PAGE.width - 127.5) / 2, y, {
+        fit: [127.5, 127.5],
+        align: 'center',
+        valign: 'center',
+      });
+    }
+
+    const range = doc.bufferedPageRange();
+    for (let index = range.start; index < range.start + range.count; index += 1) {
+      doc.switchToPage(index);
+      doc.font('Helvetica').fontSize(8).fillColor('#777777')
+        .text('Page ' + (index + 1) + ' of ' + range.count,
+          PAGE.margin, 775, {
+            width: LAYOUT.contentWidth,
+            align: 'right',
+            lineBreak: false,
+          });
+    }
+    doc.end();
+  } catch (error) {
+    reject(error);
+  }
+});
+ + Number(snapshot.security_deposit || 0).toFixed(2)],
+    ], y);
+
+    y = addSectionHeading(doc, 'Additional Notes', y);
+    const notesHeight = 72.5; // 70px min-height + 2px border + 24px padding
+    y = addPageIfNeeded(doc, y, notesHeight + 41.25 + LAYOUT.signatureHeight + 50);
+    doc.rect(PAGE.margin, y, LAYOUT.contentWidth, notesHeight)
+      .lineWidth(0.75).strokeColor('#cccccc').stroke();
+    doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
+      .text(String(getLeaseAdditionalNotes(snapshot) || 'No additional notes.'), PAGE.margin + 9,
+        y + 9, {
+          width: LAYOUT.contentWidth - 18,
+          height: notesHeight - 18,
+          lineBreak: true,
+        });
+    y += notesHeight;
+
+    const firstClause = LEASE_AGREEMENT_CLAUSES[0];
+    const firstClauseTitleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+      .heightOfString(firstClause.title, { width: LAYOUT.contentWidth });
+    const firstClauseBodyHeight = doc.font('Helvetica').fontSize(9.5)
+      .heightOfString(firstClause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+    const agreementHeadingHeight = 18.75 + 23.625 + 9.75;
+    y = addPageIfNeeded(
+      doc,
+      y,
+      agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
+    );
+    y = addSectionHeading(doc, '4. Agreement Clauses', y);
+    const agreementClauses = Array.isArray(snapshot.agreement_clauses) && snapshot.agreement_clauses.length ? snapshot.agreement_clauses : LEASE_AGREEMENT_CLAUSES;
+    for (const clause of agreementClauses) {
+      const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+        .heightOfString(clause.title, { width: LAYOUT.contentWidth });
+      const bodyHeight = doc.font('Helvetica').fontSize(9.5)
+        .heightOfString(clause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+      y = addPageIfNeeded(doc, y, titleHeight + bodyHeight + 12);
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#222222')
+        .text(clause.title, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+        });
+      y += titleHeight + 2;
+      doc.font('Helvetica').fontSize(9.5).fillColor('#222222')
+        .text(clause.body, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          lineGap: 1.5,
+        });
+      y += bodyHeight + 9;
+    }
+
+    // Keep the acknowledgement heading, text, and both signature boxes together.
+    const acknowledgement = 'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.';
+    const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
+      acknowledgement,
+      { width: LAYOUT.contentWidth },
+    );
+    y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addSectionHeading(doc, 'Signatures and Acknowledgement', y);
+    doc.font('Helvetica').fontSize(9).fillColor('#333333')
+      .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
+    y += acknowledgementHeight + 12;
+
+    // Keep both signature blocks together, after all agreement clauses.
+    y = addPageIfNeeded(doc, y, 41.25 + 125 + 12);
+    y = drawSignatureBlock(doc, {
+      y,
+      tenantSignature,
+      managerSignature,
+      tenantName: tenantName || snapshot.tenant_name,
+      managerName,
+      tenantSignedAt,
+      managerSignedAt,
+    });
+
+    // Match the unsigned footer and QR archive margins/sizing. Keep the
+    // archive together on one page as required by the original CSS.
+    y += 33.75;
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 9;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
+      .text('Riiroow Apartments Management — Residential Lease Agreement',
+        PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          align: 'center',
+          lineBreak: false,
+        });
+    y += 32.5; // footer line box + QR section margin-top
+    const archiveHeight = 13.5 + 18.75 + 23.625 + 9 + 8 + 127.5 + 12;
+    y = addPageIfNeeded(doc, y, archiveHeight);
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 13.5;
+    doc.font('Helvetica-Bold').fontSize(12.75).fillColor('#222222')
+      .text('Lease Document Archive', PAGE.margin, y, {
+        width: LAYOUT.contentWidth,
+        align: 'center',
+        lineBreak: false,
+      });
+    y += 28;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Scan this code to view scanned documents attached to this specific lease.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 23;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Anyone with this QR code or link can access these documents until management revokes or regenerates the link.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 24;
+    if (qrBuffer) {
+      doc.image(qrBuffer, (PAGE.width - 127.5) / 2, y, {
+        fit: [127.5, 127.5],
+        align: 'center',
+        valign: 'center',
+      });
+    }
+
+    const range = doc.bufferedPageRange();
+    for (let index = range.start; index < range.start + range.count; index += 1) {
+      doc.switchToPage(index);
+      doc.font('Helvetica').fontSize(8).fillColor('#777777')
+        .text('Page ' + (index + 1) + ' of ' + range.count,
+          PAGE.margin, 775, {
+            width: LAYOUT.contentWidth,
+            align: 'right',
+            lineBreak: false,
+          });
+    }
+    doc.end();
+  } catch (error) {
+    reject(error);
+  }
+});
+ + Number(snapshot.monthly_rent || 0).toFixed(2)],
+      ['Security Deposit', '$' + Number(snapshot.security_deposit || 0).toFixed(2)],
+    ], y);
+
+    y = addSectionHeading(doc, 'Additional Notes', y);
+    const notesHeight = 72.5; // 70px min-height + 2px border + 24px padding
+    y = addPageIfNeeded(doc, y, notesHeight + 41.25 + LAYOUT.signatureHeight + 50);
+    doc.rect(PAGE.margin, y, LAYOUT.contentWidth, notesHeight)
+      .lineWidth(0.75).strokeColor('#cccccc').stroke();
+    doc.font('Helvetica').fontSize(9.75).fillColor('#222222')
+      .text(String(getLeaseAdditionalNotes(snapshot) || 'No additional notes.'), PAGE.margin + 9,
+        y + 9, {
+          width: LAYOUT.contentWidth - 18,
+          height: notesHeight - 18,
+          lineBreak: true,
+        });
+    y += notesHeight;
+
+    const firstClause = LEASE_AGREEMENT_CLAUSES[0];
+    const firstClauseTitleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+      .heightOfString(firstClause.title, { width: LAYOUT.contentWidth });
+    const firstClauseBodyHeight = doc.font('Helvetica').fontSize(9.5)
+      .heightOfString(firstClause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+    const agreementHeadingHeight = 18.75 + 23.625 + 9.75;
+    y = addPageIfNeeded(
+      doc,
+      y,
+      agreementHeadingHeight + firstClauseTitleHeight + firstClauseBodyHeight + 12,
+    );
+    y = addSectionHeading(doc, '4. Agreement Clauses', y);
+    const agreementClauses = Array.isArray(snapshot.agreement_clauses) && snapshot.agreement_clauses.length ? snapshot.agreement_clauses : LEASE_AGREEMENT_CLAUSES;
+    for (const clause of agreementClauses) {
+      const titleHeight = doc.font('Helvetica-Bold').fontSize(9.5)
+        .heightOfString(clause.title, { width: LAYOUT.contentWidth });
+      const bodyHeight = doc.font('Helvetica').fontSize(9.5)
+        .heightOfString(clause.body, { width: LAYOUT.contentWidth, lineGap: 1.5 });
+      y = addPageIfNeeded(doc, y, titleHeight + bodyHeight + 12);
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#222222')
+        .text(clause.title, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+        });
+      y += titleHeight + 2;
+      doc.font('Helvetica').fontSize(9.5).fillColor('#222222')
+        .text(clause.body, PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          lineGap: 1.5,
+        });
+      y += bodyHeight + 9;
+    }
+
+    // Keep the acknowledgement heading, text, and both signature boxes together.
+    const acknowledgement = 'The parties confirm that they have read, understood and agreed to the terms and conditions of this lease agreement.';
+    const acknowledgementHeight = doc.font('Helvetica').fontSize(9).heightOfString(
+      acknowledgement,
+      { width: LAYOUT.contentWidth },
+    );
+    y = addPageIfNeeded(doc, y, 52.125 + acknowledgementHeight + 12 + 41.25 + 125 + 12);
+    y = addSectionHeading(doc, 'Signatures and Acknowledgement', y);
+    doc.font('Helvetica').fontSize(9).fillColor('#333333')
+      .text(acknowledgement, PAGE.margin, y, { width: LAYOUT.contentWidth });
+    y += acknowledgementHeight + 12;
+
+    // Keep both signature blocks together, after all agreement clauses.
+    y = addPageIfNeeded(doc, y, 41.25 + 125 + 12);
+    y = drawSignatureBlock(doc, {
+      y,
+      tenantSignature,
+      managerSignature,
+      tenantName: tenantName || snapshot.tenant_name,
+      managerName,
+      tenantSignedAt,
+      managerSignedAt,
+    });
+
+    // Match the unsigned footer and QR archive margins/sizing. Keep the
+    // archive together on one page as required by the original CSS.
+    y += 33.75;
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 9;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#666666')
+      .text('Riiroow Apartments Management — Residential Lease Agreement',
+        PAGE.margin, y, {
+          width: LAYOUT.contentWidth,
+          align: 'center',
+          lineBreak: false,
+        });
+    y += 32.5; // footer line box + QR section margin-top
+    const archiveHeight = 13.5 + 18.75 + 23.625 + 9 + 8 + 127.5 + 12;
+    y = addPageIfNeeded(doc, y, archiveHeight);
+    doc.moveTo(PAGE.margin, y).lineTo(PAGE.width - PAGE.margin, y)
+      .strokeColor('#cccccc').lineWidth(0.75).stroke();
+    y += 13.5;
+    doc.font('Helvetica-Bold').fontSize(12.75).fillColor('#222222')
+      .text('Lease Document Archive', PAGE.margin, y, {
+        width: LAYOUT.contentWidth,
+        align: 'center',
+        lineBreak: false,
+      });
+    y += 28;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Scan this code to view scanned documents attached to this specific lease.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 23;
+    doc.font('Helvetica').fontSize(8.25).fillColor('#555555')
+      .text('Anyone with this QR code or link can access these documents until management revokes or regenerates the link.',
+        PAGE.margin + 10, y, {
+          width: LAYOUT.contentWidth - 20,
+          align: 'center',
+        });
+    y += 24;
+    if (qrBuffer) {
+      doc.image(qrBuffer, (PAGE.width - 127.5) / 2, y, {
+        fit: [127.5, 127.5],
+        align: 'center',
+        valign: 'center',
+      });
+    }
+
+    const range = doc.bufferedPageRange();
+    for (let index = range.start; index < range.start + range.count; index += 1) {
+      doc.switchToPage(index);
+      doc.font('Helvetica').fontSize(8).fillColor('#777777')
+        .text('Page ' + (index + 1) + ' of ' + range.count,
+          PAGE.margin, 775, {
+            width: LAYOUT.contentWidth,
+            align: 'right',
+            lineBreak: false,
+          });
+    }
+    doc.end();
+  } catch (error) {
+    reject(error);
+  }
+});
+ + Number(snapshot.security_deposit || 0).toFixed(2)],
     ], y);
 
     y = addSectionHeading(doc, documentText(snapshot, 'notes'), y);
