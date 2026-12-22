@@ -53,10 +53,9 @@ export default function HandoverSmartPanel({ requestJson, handovers, selectedHan
     try {
       const preExistingDamage = lines(preExistingText).map((item) => ({ ...item, classification: 'Pre-existing' }));
       const newDamage = lines(newDamageText).map((item) => ({ ...item, classification: 'New damage' }));
-      const contentTranslations = {};
       const result = await requestJson('/api/handovers/' + encodeURIComponent(selectedHandover) + '/damage-assessment', {
         method: 'PUT',
-        body: { preExistingDamage, newDamage, assessmentNotes, contentTranslations, proposedDeduction, settlementReference, settlementStatus },
+        body: { preExistingDamage, newDamage, assessmentNotes, proposedDeduction, settlementReference, settlementStatus },
       });
       setNotice(result.financialRecordsChanged ? 'Assessment saved.' : 'Damage evidence saved. No financial records or deposit balances were changed.');
       await load();
