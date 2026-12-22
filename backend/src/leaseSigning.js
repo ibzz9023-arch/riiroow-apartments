@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import PDFDocument from 'pdfkit';
 import { drawRiiroowStampBehindText } from './riiroowDocumentStamp.js';
+import { configureArabicPdfText } from './arabicPdfText.js';
 import { LEASE_AGREEMENT_CLAUSES, LEASE_RENEWAL_STATEMENT, getLeaseAdditionalNotes, isLeaseRenewal } from '../../shared/leaseAgreementClauses.js';
 
 export const SIGNATURE_PNG_MAX_BYTES = 2 * 1024 * 1024;
@@ -268,6 +269,7 @@ export const createSignedLeasePdf = ({
         CreationDate: new Date(managerSignedAt),
       },
     });
+    configureArabicPdfText(doc, snapshot?.document_language);
     drawRiiroowStampBehindText(doc);
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));
