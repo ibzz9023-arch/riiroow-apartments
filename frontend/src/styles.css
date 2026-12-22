@@ -2102,3 +2102,38 @@ tbody tr:hover {
     box-shadow: none !important;
   }
 }
+
+
+/* Smart Lease Signing preview — shared by management and tenant portal. */
+.qr-lease-source-panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+.qr-lease-source-preview {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: min(78vh, 900px);
+  min-height: 620px;
+  border: 1px solid #57482E;
+  border-radius: 10px;
+  background: #211E19;
+}
+.qr-lease-source-image {
+  display: block;
+  max-width: 100%;
+  max-height: 78vh;
+  margin: 0 auto;
+  object-fit: contain;
+  border: 1px solid #57482E;
+  border-radius: 10px;
+}
+@media (max-width: 700px) {
+  .qr-lease-source-preview {
+    height: 68vh;
+    min-height: 480px;
+  }
+  .qr-lease-source-image { max-height: 68vh; }
+}
