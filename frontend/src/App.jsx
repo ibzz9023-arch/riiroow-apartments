@@ -18,6 +18,7 @@ import DocumentBrandingSettings from './DocumentBrandingSettings.jsx';
 import ManagerStampSettings from './ManagerStampSettings.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
+import ManagerSignaturePad from './ManagerSignaturePad.jsx';
 import LeaseDocumentEditor from './LeaseDocumentEditor.jsx';
 import TenantQrShare from './TenantQrShare.jsx';
 import { LEASE_AGREEMENT_CLAUSES, LEASE_RENEWAL_STATEMENT, getLeaseAdditionalNotes, isLeaseRenewal } from '../../shared/leaseAgreementClauses.js';
@@ -4016,6 +4017,7 @@ const handleLogin = async (event) => {
     ['units', 'Units'],
     ['tenants', 'Tenants'],
     ['leases', 'Leases'],
+    ['managerSignaturePad', 'Manager Signature Pad'],
     ['deposits', 'Security Deposits'],
     ['payments', 'Payments'],
     ['financial', 'Financial Management'],
@@ -4038,7 +4040,7 @@ const handleLogin = async (event) => {
     ['documentBranding', 'Document Branding'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyOperations', 'documents', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy', 'documentBranding'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'managerSignaturePad', 'deposits', 'payments', 'propertyOperations', 'documents', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy', 'documentBranding'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
     if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
@@ -4792,7 +4794,7 @@ const handleLogin = async (event) => {
               </div>
             ) : null}
 
-            {activeTab === 'leases' ? (
+            {activeTab === 'managerSignaturePad' ? (\n              <ManagerSignaturePad leases={leases} requestJson={requestJson} onCompleted={refreshLeaseDocuments} />\n            ) : null}\n\n            {activeTab === 'leases' ? (
               <div className="stacked-sections">
                 <section className="panel">
                   <div className="panel-header">
