@@ -4794,7 +4794,11 @@ const handleLogin = async (event) => {
               </div>
             ) : null}
 
-            {activeTab === 'managerSignaturePad' ? (\n              <ManagerSignaturePad leases={leases} requestJson={requestJson} onCompleted={refreshLeaseDocuments} />\n            ) : null}\n\n            {activeTab === 'leases' ? (
+            {activeTab === 'managerSignaturePad' ? (
+              <ManagerSignaturePad leases={leases} requestJson={requestJson} onCompleted={refreshLeaseDocuments} />
+            ) : null}
+
+            {activeTab === 'leases' ? (
               <div className="stacked-sections">
                 <section className="panel">
                   <div className="panel-header">
