@@ -323,6 +323,10 @@ export const getDashboard = async () => {
       const payments = (paymentsResult.data || []).map(toLegacyPayment);
       const maintenance = (maintenanceResult.data || []).map(toLegacyMaintenance);
 
+      for (const result of [unitsResult, tenantsResult, leasesResult, paymentsResult, maintenanceResult]) {
+        if (result.error) throw result.error;
+      }
+
       const totalUnits = units.length;
       const occupiedUnits = units.filter((unit) => unit.status === 'occupied').length;
       const vacantUnits = totalUnits - occupiedUnits;
@@ -354,7 +358,8 @@ export const getDashboard = async () => {
         maintenance,
       };
     } catch (error) {
-      console.warn('Supabase dashboard query failed, using local fallback data.', error?.message || error);
+      console.warn('Supabase dashboard query failed; refusing to show stale local payment data.', error?.message || error);
+      throw error;
     }
   }
 
@@ -458,7 +463,8 @@ export const getTenantPayments = async (tenantId) => {
       const payments = (data || []).map(toLegacyPayment);
       return { tenant, payments, totals: summarizeTenantPayments(payments) };
     } catch (error) {
-      console.warn('Supabase tenant payments query failed, using local fallback data.', error?.message || error);
+      console.warn('Supabase tenant payments query failed; refusing to show stale local payment data.', error?.message || error);
+      throw error;
     }
   }
 
@@ -718,7 +724,8 @@ export const getPayments = async () => {
       if (error) throw error;
       return (data || []).map(toLegacyPayment);
     } catch (error) {
-      console.warn('Supabase payments query failed, using local fallback data.', error?.message || error);
+      console.warn('Supabase payments query failed; refusing to show stale local payment data.', error?.message || error);
+      throw error;
     }
   }
 
@@ -1210,7 +1217,8 @@ export const createPayment = async (payload) => {
       return normalizePaymentRecord({ ...data, paidAmount: data.paid_amount ?? data.paidAmount ?? 0 });
     } catch (error) {
       if (error.code === 'TENANT_ASSIGNMENT_VALIDATION' || error.code === 'PAYMENT_VALIDATION') throw error;
-      console.warn('Supabase payment create failed, writing to local fallback store.', error?.message || error);
+      console.warn('Supabase payment create failed; refusing to write a local-only payment.', error?.message || error);
+      throw error;
     }
   }
 
@@ -1288,7 +1296,8 @@ export const updatePayment = async (id, payload) => {
       });
     } catch (error) {
       if (error.code === 'TENANT_ASSIGNMENT_VALIDATION' || error.code === 'PAYMENT_VALIDATION') throw error;
-      console.warn('Supabase payment update failed, writing to local fallback store.', error?.message || error);
+      console.warn('Supabase payment update failed; refusing to write a local-only payment.', error?.message || error);
+      throw error;
     }
   }
 
