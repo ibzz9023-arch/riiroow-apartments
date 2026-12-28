@@ -2080,7 +2080,12 @@ const handleLogin = async (event) => {
 
       setUser(data.user);
       setToken(data.token);
-      setActiveTab('overview');
+      setActiveTab(
+        window.location.pathname.replace(/\/+$/, '') === '/manager-signature-pad'
+          && ['admin', 'manager'].includes(String(data.user?.role || '').toLowerCase())
+          ? 'managerSignaturePad'
+          : 'overview'
+      );
     } catch (err) {
       setError(err.message);
     }
