@@ -3240,6 +3240,12 @@ const handleLogin = async (event) => {
       setEditingPaymentId(null);
       setPendingReceiptDraft(null);
       await fetchDashboard();
+      // Keep the tenant-specific payment history panel in sync after add/edit.
+      // The dashboard refresh alone does not refresh this separately fetched view.
+      if (selectedTenantPayments?.tenant?.id) {
+        const refreshedTenantPayments = await requestJson(`/api/tenants/${encodeURIComponent(selectedTenantPayments.tenant.id)}/payments`);
+        setSelectedTenantPayments(refreshedTenantPayments);
+      }
     } catch (err) {
       setError(err.message);
     }
