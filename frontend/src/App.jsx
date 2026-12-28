@@ -18,6 +18,7 @@ import DocumentBrandingSettings from './DocumentBrandingSettings.jsx';
 import ManagerStampSettings from './ManagerStampSettings.jsx';
 import QRCode from 'qrcode';
 import LeaseSigning from './LeaseSigning.jsx';
+import ManagerSignaturePad from './ManagerSignaturePad.jsx';
 import LeaseDocumentEditor from './LeaseDocumentEditor.jsx';
 import TenantQrShare from './TenantQrShare.jsx';
 import { LEASE_AGREEMENT_CLAUSES, LEASE_RENEWAL_STATEMENT, getLeaseAdditionalNotes, isLeaseRenewal } from '../../shared/leaseAgreementClauses.js';
@@ -745,7 +746,21 @@ const [user, setUser] = useState(null);
   const [error, setError] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
   const [qrLanguage, setQrLanguage] = useState(getInitialQrLanguage);
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(() => window.location.pathname.replace(/\/+$/, '') === '/manager-signature-pad' ? 'managerSignaturePad' : 'overview');
+  useEffect(() => {
+    const handlePopState = () => {
+      const isPadPath = window.location.pathname.replace(/\/+$/, '') === '/manager-signature-pad';
+      setActiveTab((current) => isPadPath ? 'managerSignaturePad' : current === 'managerSignaturePad' ? 'overview' : current);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+  useEffect(() => {
+    if (user && !['admin', 'manager'].includes(String(user.role || '').toLowerCase()) && window.location.pathname.replace(/\/+$/, '') === '/manager-signature-pad') {
+      window.history.replaceState({}, '', '/');
+      setActiveTab('overview');
+    }
+  }, [user]);
   const [editingUnitId, setEditingUnitId] = useState(null);
   const [editingTenantId, setEditingTenantId] = useState(null);
   const [editingLeaseId, setEditingLeaseId] = useState(null);
@@ -2065,7 +2080,12 @@ const handleLogin = async (event) => {
 
       setUser(data.user);
       setToken(data.token);
-      setActiveTab('overview');
+      setActiveTab(
+        window.location.pathname.replace(/\/+$/, '') === '/manager-signature-pad'
+          && ['admin', 'manager'].includes(String(data.user?.role || '').toLowerCase())
+          ? 'managerSignaturePad'
+          : 'overview'
+      );
     } catch (err) {
       setError(err.message);
     }
@@ -4035,6 +4055,7 @@ const handleLogin = async (event) => {
     ['formerTenantRequests', 'Former Tenant Requests'],
     ['approvalRequests', 'Approval Requests'],
     ['managerTasks', 'Manager Workspace'],
+    ['managerSignaturePad', 'Manager Signature Pad'],
     ['propertyInspections', 'Property Inspections'],
     ['occupancyVacancy', 'Occupancy & Vacancy'],
     ['maintenancePerformance', 'Maintenance Performance'],
@@ -4044,7 +4065,7 @@ const handleLogin = async (event) => {
     ['documentBranding', 'Document Branding'],
   ].filter(([key]) => {
     if (role === 'admin') return true;
-    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyOperations', 'documents', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'propertyInspections', 'occupancyVacancy', 'documentBranding'].includes(key);
+    if (role === 'manager') return ['overview', 'units', 'tenants', 'leases', 'deposits', 'payments', 'propertyOperations', 'documents', 'paymentNotifications', 'moveOutRequests', 'formerTenantRequests', 'maintenance', 'maintenancePerformance', 'approvalRequests', 'managerTasks', 'managerSignaturePad', 'propertyInspections', 'occupancyVacancy', 'documentBranding'].includes(key);
     if (role === 'accountant') return ['overview', 'payments', 'financial', 'leases', 'deposits', 'reports'].includes(key);
     if (role === 'maintenance') return ['overview', 'units', 'maintenance', 'propertyPassport'].includes(key);
     return false;
@@ -4267,6 +4288,11 @@ const handleLogin = async (event) => {
               className={activeTab === key ? 'nav-btn active' : 'nav-btn'}
               onClick={() => {
                 setActiveTab(key);
+                if (key === 'managerSignaturePad') {
+                  window.history.pushState({}, '', '/manager-signature-pad');
+                } else if (window.location.pathname.replace(/\/+$/, '') === '/manager-signature-pad') {
+                  window.history.pushState({}, '', '/');
+                }
                 if (key === 'paymentNotifications') void loadManagerPaymentNotifications();
                 if (key === 'moveOutRequests') void loadManagerMoveOutRequests();
                 if (key === 'userManagement') {
@@ -4323,6 +4349,9 @@ const handleLogin = async (event) => {
         {loading ? <DashboardLoading /> : (
           <>
             {activeTab === 'managerTasks' ? <ManagerDailyPlanner requestJson={requestJson} dashboard={dashboard} user={user} /> : null}
+            {activeTab === 'managerSignaturePad' && ['admin', 'manager'].includes(role) ? (
+              <ManagerSignaturePad leases={leases} requestJson={requestJson} onCompleted={() => { void fetchDashboard(); }} />
+            ) : null}
             {activeTab === 'propertyInspections' && ['admin', 'manager'].includes(role) ? <PropertyInspections requestJson={requestJson} requestDocumentDownload={requestDocumentDownload} units={units} tenants={tenants} leases={leases} user={user} /> : null}
             {activeTab === 'maintenancePerformance' && ['admin', 'manager'].includes(role) ? <MaintenancePerformanceTracker maintenance={maintenance} /> : null}
             {activeTab === 'occupancyVacancy' && ['admin', 'manager'].includes(role) ? <OccupancyVacancyManagement units={units} tenants={tenants} leases={leases} requestJson={requestJson} role={role} /> : null}
