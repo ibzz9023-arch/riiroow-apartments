@@ -4050,7 +4050,7 @@ const handleLogin = async (event) => {
     ['formerTenantRequests', 'Former Tenant Requests'],
     ['approvalRequests', 'Approval Requests'],
     ['managerTasks', 'Manager Workspace'],
-    ['managerSignaturePad', 'Manager Signature Pad'], 
+    ['managerSignaturePad', 'Manager Signature Pad'],
     ['propertyInspections', 'Property Inspections'],
     ['occupancyVacancy', 'Occupancy & Vacancy'],
     ['maintenancePerformance', 'Maintenance Performance'],
@@ -4285,7 +4285,7 @@ const handleLogin = async (event) => {
                 setActiveTab(key);
                 if (key === 'managerSignaturePad') {
                   window.history.pushState({}, '', '/manager-signature-pad');
-                } else if (window.location.pathname.replace(/\\/+$/, '') === '/manager-signature-pad') {
+                } else if (window.location.pathname.replace(/\/+$/, '') === '/manager-signature-pad') {
                   window.history.pushState({}, '', '/');
                 }
                 if (key === 'paymentNotifications') void loadManagerPaymentNotifications();
