@@ -11,6 +11,9 @@ mkdirSync(tempDirectory, { recursive: true });
 
 process.env.RIIROOW_DATA_FILE = join(tempDirectory, 'store.json');
 process.env.RIIROOW_LOCAL_AUTH = 'true';
+// These are isolated local-store tests, not production authentication tests.
+process.env.NODE_ENV = 'test';
+delete process.env.RAILWAY_ENVIRONMENT;
 process.env.SUPABASE_URL = '';
 process.env.SUPABASE_ANON_KEY = '';
 process.env.SUPABASE_SERVICE_ROLE_KEY = '';
