@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "build": "npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build",
+    "build": "npm --prefix backend install && npm --prefix backend test && npm --prefix frontend install && npm --prefix frontend run build",
     "start": "npm --prefix backend start"
   },
   "type": "module"
