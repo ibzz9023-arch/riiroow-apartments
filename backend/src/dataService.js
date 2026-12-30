@@ -1361,13 +1361,14 @@ export const createEntity = async (entityName, payload) => {
 
 export const updateEntity = async (entityName, id, payload) => {
   if (supabase) {
-    try {
-      const { data, error } = await supabase.from(entityName).update(payload).eq('id', id).select().single();
-      if (error) throw error;
-      return data;
-    } catch (error) {
-      console.warn('Supabase update failed, writing to local fallback store.', error?.message || error);
+    // Production edits must be confirmed by Supabase. Never report a local-only
+    // fallback write as a successful database update when the remote write fails.
+    const { data, error } = await supabase.from(entityName).update(payload).eq('id', id).select().single();
+    if (error) {
+      console.error('Supabase update failed; database edit was not completed.', error?.message || error);
+      throw error;
     }
+    return data;
   }
 
   const state = loadData();
