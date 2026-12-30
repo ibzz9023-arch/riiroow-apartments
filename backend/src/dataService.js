@@ -1277,6 +1277,7 @@ export const updatePayment = async (id, payload) => {
         amount: normalizedPayment.amount,
         due_date: normalizedPayment.due_date ?? normalizedPayment.dueDate ?? null,
         status: normalizedPayment.status,
+        method: normalizedPayment.method ?? existingPayment.method ?? null,
         notes: normalizedPayment.notes ?? '',
       };
 
@@ -1323,11 +1324,9 @@ export const updatePayment = async (id, payload) => {
       unit_number: unitNumber,
       paidAmount: existingPaidAmount,
       paid_date: existingPayment.paid_date ?? existingPayment.paidDate ?? null,
-      method: existingPayment.method,
     }),
     paid_amount: existingPaidAmount,
     paid_date: existingPayment.paid_date ?? existingPayment.paidDate ?? null,
-    method: existingPayment.method,
   });
   saveData(state);
   return payments[paymentIndex];
