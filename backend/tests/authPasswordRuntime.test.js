@@ -169,7 +169,11 @@ test('legacy passwords for non-Manager roles upgrade to Argon2id on successful l
     (await import('node:fs')).readFileSync(process.env.RIIROOW_DATA_FILE, 'utf8')
   );
   const storedPassword = savedState.users[0].password;
-  assert.match(storedPassword, /^\\$argon2id\\$/);
+  assert.ok(storedPassword.startsWith('$argon2id
+  assert.notEqual(storedPassword, existingPassword);
+  assert.equal(await argon2.verify(storedPassword, existingPassword), true);
+});
+));
   assert.notEqual(storedPassword, existingPassword);
   assert.equal(await argon2.verify(storedPassword, existingPassword), true);
 });
