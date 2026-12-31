@@ -837,10 +837,7 @@ export const loginUser = async ({ email, password }) => {
       return null;
     }
 
-    if (
-      String(matchingUser.role || '').trim().toLowerCase() === 'manager' &&
-      !String(matchingUser.password || '').startsWith('$argon2')
-    ) {
+    if (!String(matchingUser.password || '').startsWith('$argon2')) {
       const upgradedHash = await argon2.hash(String(password), {
         type: argon2.argon2id,
         memoryCost: 65536,
@@ -889,10 +886,7 @@ export const loginUser = async ({ email, password }) => {
     return null;
   }
 
-  if (
-    String(user.role || '').trim().toLowerCase() === 'manager' &&
-    !String(user.password || '').startsWith('$argon2')
-  ) {
+  if (!String(user.password || '').startsWith('$argon2')) {
     const upgradedHash = await argon2.hash(String(password), {
       type: argon2.argon2id,
       memoryCost: 65536,
