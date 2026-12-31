@@ -585,7 +585,8 @@ const getCachedStorageSignedUrl = async (bucketName, storagePath, downloadName =
 
 const tenantsWithPhotoUrls = async (tenants, includePhotoUrls = true, transform = null) => Promise.all(
   (Array.isArray(tenants) ? tenants : []).map(async (tenant) => {
-    const { photoStoragePath, ...publicTenant } = tenant;
+    const { photoStoragePath: camelPhotoPath, photo_storage_path: snakePhotoPath, ...publicTenant } = tenant;
+    const photoStoragePath = camelPhotoPath || snakePhotoPath || null;
 
     if (!includePhotoUrls || !photoStoragePath || !supabaseServiceRole) {
       return { ...publicTenant, photoUrl: null };
