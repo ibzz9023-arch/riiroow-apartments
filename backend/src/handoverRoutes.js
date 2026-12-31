@@ -639,7 +639,11 @@ export const createHandoverRouter = ({
       const sourceBytes = Buffer.from(await sourceFile.arrayBuffer());
       const stampBytes = Buffer.from(await stampFile.arrayBuffer());
       const pdf = await EditablePdfDocument.load(sourceBytes, { updateMetadata: false });
-      const mime = stampSettings.manager_stamp_path.toLowerCase().endsWith('.jpg') || stampSettings.manager_stamp_path.toLowerCase().endsWith('.jpeg') ? 'jpg' : 'png';
+      const stampPathLower = String(stampSettings.manager_stamp_path).toLowerCase();
+      const mime = stampPathLower.endsWith('.jpg') || stampPathLower.endsWith('.jpeg')
+        ? 'jpg'
+        : stampPathLower.endsWith('.png') ? 'png' : null;
+      if (!mime) throw fail('The saved Manager stamp must be a PNG or JPG image. Re-upload it in Document Branding.', 409);
       const stampImage = mime === 'jpg' ? await pdf.embedJpg(stampBytes) : await pdf.embedPng(stampBytes);
       const pages = pdf.getPages();
       const pageSetting = ['first', 'last', 'all'].includes(stampSettings.manager_stamp_page) ? stampSettings.manager_stamp_page : 'last';

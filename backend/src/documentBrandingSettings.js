@@ -44,8 +44,8 @@ export const updateDocumentBrandingSettings = async ({ file, widthInches, height
   const placement = cleanPlacement(page, horizontalPosition, verticalPosition);
   let stampPath;
   if (file) {
-    const extension = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' })[file.mimetype];
-    if (!extension || !Buffer.isBuffer(file.buffer) || !file.buffer.length || file.buffer.length > 2 * 1024 * 1024) throw Object.assign(new Error('Upload a PNG, JPG, or WebP stamp image no larger than 2 MB.'), { statusCode: 400 });
+    const extension = ({ 'image/png': 'png', 'image/jpeg': 'jpg' })[file.mimetype];
+    if (!extension || !Buffer.isBuffer(file.buffer) || !file.buffer.length || file.buffer.length > 2 * 1024 * 1024) throw Object.assign(new Error('Upload a PNG or JPG stamp image no larger than 2 MB.'), { statusCode: 400 });
     stampPath = `property-stamp.${extension}`;
     const { error: uploadError } = await client.storage.from(DOCUMENT_BRANDING_BUCKET).upload(stampPath, file.buffer, { contentType: file.mimetype, upsert: true, cacheControl: '0' });
     if (uploadError) throw uploadError;

@@ -33,7 +33,7 @@ export default function DocumentBrandingSettings({ requestJson }) {
     {error ? <div className="notice error" role="alert">{error}</div> : null}{message ? <div className="notice success" role="status">{message}</div> : null}
     {loading ? <p>Loading stamp settings...</p> : <form className="crud-form" onSubmit={save}>
       <div className="form-grid">
-        <label className="field"><span>Upload or replace stamp (PNG, JPG, WebP · max 2 MB)</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
+        <label className="field"><span>Upload or replace stamp (PNG or JPG · max 2 MB)</span><input type="file" accept="image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
         <label className="field"><span>Width (inches)</span><input type="number" min="0.1" max="3.5" step="0.05" required value={settings.widthInches} onChange={(e) => setSettings((s) => ({ ...s, widthInches: e.target.value }))} /></label>
         <label className="field"><span>Height (inches)</span><input type="number" min="0.1" max="3.5" step="0.05" required value={settings.heightInches} onChange={(e) => setSettings((s) => ({ ...s, heightInches: e.target.value }))} /></label>
         {Object.entries(placementOptions).map(([key, options]) => <label className="field" key={key}><span>{key === 'page' ? 'Apply stamp to' : key === 'horizontalPosition' ? 'Horizontal position' : 'Vertical position'}</span><select value={settings[key]} onChange={(e) => setSettings((s) => ({ ...s, [key]: e.target.value }))}>{options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>)}

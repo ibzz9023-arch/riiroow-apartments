@@ -37,7 +37,7 @@ import {
 } from './src/approvalRequests.js';
 import { getAiApprovalSettings, setAiApprovalEnabled, processAiApprovalRequest } from './src/aiApprovalAgent.js';
 import { getDocumentBrandingSettings, updateDocumentBrandingSettings, deleteDocumentBrandingStamp, loadDocumentBrandingIntoProcess } from './src/documentBrandingSettings.js';
-import { getManagerCompanyStampSettings, updateManagerCompanyStampSettings, deleteManagerCompanyStamp, loadManagerCompanyStampIntoProcess } from './src/managerDocumentStampSettings.js';
+import { getManagerCompanyStampSettings, updateManagerCompanyStampSettings, deleteManagerCompanyStamp } from './src/managerDocumentStampSettings.js';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'node:path';
@@ -544,21 +544,64 @@ const detectTenantPhotoFormat = (buffer) => {
   return null;
 };
 
-const tenantsWithPhotoUrls = async (tenants, includePhotoUrls = true) => Promise.all(
+// Reuse short-lived signed URLs across dashboard refreshes. This avoids
+// repeating Storage signing requests for the same private media while keeping
+// the cache safely inside the 10-minute URL lifetime.
+const storageSignedUrlCache = new Map();
+const STORAGE_SIGNED_URL_TTL_MS = 8 * 60 * 1000;
+const STORAGE_SIGNED_URL_CACHE_LIMIT = 2000;
+
+const getCachedStorageSignedUrl = async (bucketName, storagePath, downloadName = null, transform = null) => {
+  const key = [bucketName, storagePath, downloadName || 'inline', transform ? JSON.stringify(transform) : 'original'].join(':');
+  const now = Date.now();
+  const cached = storageSignedUrlCache.get(key);
+  if (cached && cached.expiresAt > now) return cached.promise;
+
+  const bucket = supabaseServiceRole.storage.from(bucketName);
+  const options = {
+    ...(downloadName ? { download: downloadName } : {}),
+    ...(transform ? { transform } : {}),
+  };
+  const promise = bucket.createSignedUrl(storagePath, 600, Object.keys(options).length ? options : undefined)
+    .then(({ data, error }) => {
+      if (error) {
+        storageSignedUrlCache.delete(key);
+        throw error;
+      }
+      return data?.signedUrl || null;
+    })
+    .catch((error) => {
+      storageSignedUrlCache.delete(key);
+      throw error;
+    });
+
+  if (storageSignedUrlCache.size >= STORAGE_SIGNED_URL_CACHE_LIMIT) {
+    const oldestKey = storageSignedUrlCache.keys().next().value;
+    if (oldestKey) storageSignedUrlCache.delete(oldestKey);
+  }
+  storageSignedUrlCache.set(key, { promise, expiresAt: now + STORAGE_SIGNED_URL_TTL_MS });
+  return promise;
+};
+
+const tenantsWithPhotoUrls = async (tenants, includePhotoUrls = true, transform = null) => Promise.all(
   (Array.isArray(tenants) ? tenants : []).map(async (tenant) => {
-    const { photoStoragePath, ...publicTenant } = tenant;
+    const { photoStoragePath: camelPhotoPath, photo_storage_path: snakePhotoPath, ...publicTenant } = tenant;
+    const photoStoragePath = camelPhotoPath || snakePhotoPath || null;
 
     if (!includePhotoUrls || !photoStoragePath || !supabaseServiceRole) {
       return { ...publicTenant, photoUrl: null };
     }
 
     try {
-      const { data, error } = await supabaseServiceRole
-        .storage.from(TENANT_PHOTO_BUCKET)
-        .createSignedUrl(photoStoragePath, 600);
-
-      if (error) throw error;
-      return { ...publicTenant, photoUrl: data?.signedUrl || null };
+      let photoUrl;
+      try {
+        photoUrl = await getCachedStorageSignedUrl(TENANT_PHOTO_BUCKET, photoStoragePath, null, transform);
+      } catch (transformError) {
+        if (!transform) throw transformError;
+        // Keep profiles available on projects where image transformations are not enabled.
+        photoUrl = await getCachedStorageSignedUrl(TENANT_PHOTO_BUCKET, photoStoragePath);
+      }
+      return { ...publicTenant, photoUrl };
     } catch (photoError) {
       console.warn('Tenant photo URL could not be created:', photoError?.message || photoError);
       return { ...publicTenant, photoUrl: null };
@@ -721,6 +764,7 @@ app.post('/api/tenants/:tenantId/photo', requireRoles('Admin', 'Manager'), parse
 
     const { error: uploadError } = await bucket.upload(newPath, req.file.buffer, {
       contentType: detected.mimeType,
+      cacheControl: '3600',
       upsert: false,
     });
     if (uploadError) throw uploadError;
@@ -1823,7 +1867,7 @@ app.delete('/api/admin/document-branding', requireRoles('Admin'), async (req, re
   catch (error) { console.error('Delete saved property stamp error:', error?.message || error); return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete saved property stamp.' }); }
 });
 
-app.get('/api/manager/document-stamp', requireRoles('Manager'), async (req, res) => {
+app.get('/api/manager/document-stamp', requireRoles('Admin', 'Manager'), async (req, res) => {
   try {
     return res.json(await getManagerCompanyStampSettings());
   } catch (error) {
@@ -1832,7 +1876,7 @@ app.get('/api/manager/document-stamp', requireRoles('Manager'), async (req, res)
   }
 });
 
-app.put('/api/manager/document-stamp', requireRoles('Manager'), (req, res, next) => {
+app.put('/api/manager/document-stamp', requireRoles('Admin', 'Manager'), (req, res, next) => {
   documentBrandingUpload(req, res, (error) => {
     if (error) return res.status(error.statusCode || 400).json({ error: error.message || 'Invalid company stamp upload.' });
     next();
@@ -1854,7 +1898,7 @@ app.put('/api/manager/document-stamp', requireRoles('Manager'), (req, res, next)
   }
 });
 
-app.delete('/api/manager/document-stamp', requireRoles('Manager'), async (req, res) => {
+app.delete('/api/manager/document-stamp', requireRoles('Admin', 'Manager'), async (req, res) => {
   try { return res.json(await deleteManagerCompanyStamp()); }
   catch (error) { console.error('Delete saved Manager company stamp error:', error?.message || error); return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete saved company stamp.' }); }
 });
@@ -1912,10 +1956,15 @@ app.get('/api/public/qr/:unitNumber/profile', requireTenantQrSession, async (req
   try {
     const tenantId = req.tenantQrAccess?.tenantId;
     if (!tenantId) return res.status(404).json({ error: 'Tenant profile is unavailable.' });
-    const tenants = await getTenants();
-    const tenant = tenants.find((item) => String(item.id) === String(tenantId));
+    const tenant = await getTenantPhotoRecord(tenantId);
     if (!tenant) return res.status(404).json({ error: 'Tenant profile is unavailable.' });
-    const [tenantWithPhoto] = await tenantsWithPhotoUrls([tenant]);
+    const [tenantWithPhoto] = await tenantsWithPhotoUrls([tenant], true, {
+      width: 256,
+      height: 256,
+      resize: 'cover',
+      quality: 75,
+    });
+    res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=30');
     return res.json({
       name: String(tenant.name || ''),
       unitNumber: req.tenantQrAccess.unitNumber,
@@ -2131,17 +2180,10 @@ app.get('/api/maintenance/:id/evidence', requireRoles('Admin', 'Manager', 'Maint
     if (evidenceError) throw evidenceError;
 
     const evidence = await Promise.all((rows || []).map(async (row) => {
-      const bucket = supabaseServiceRole.storage.from(QR_MEDIA_BUCKET);
-      const [
-        { data: previewData, error: previewError },
-        { data: downloadData, error: downloadError },
-      ] = await Promise.all([
-        bucket.createSignedUrl(row.storage_path, 600),
-        bucket.createSignedUrl(row.storage_path, 600, { download: row.original_name }),
+      const [url, downloadUrl] = await Promise.all([
+        getCachedStorageSignedUrl(QR_MEDIA_BUCKET, row.storage_path),
+        getCachedStorageSignedUrl(QR_MEDIA_BUCKET, row.storage_path, row.original_name),
       ]);
-
-      if (previewError) throw previewError;
-      if (downloadError) throw downloadError;
 
       return {
         id: row.id,
@@ -2149,8 +2191,8 @@ app.get('/api/maintenance/:id/evidence', requireRoles('Admin', 'Manager', 'Maint
         originalName: row.original_name,
         mimeType: row.mime_type,
         fileSize: row.file_size,
-        url: previewData.signedUrl,
-        downloadUrl: downloadData.signedUrl,
+        url,
+        downloadUrl,
       };
     }));
 
@@ -2284,9 +2326,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   Promise.all([
     loadDocumentBrandingIntoProcess().catch((error) => {
       console.error('Unable to load saved property stamp settings; using the bundled default stamp:', error?.message || error);
-    }),
-    loadManagerCompanyStampIntoProcess().catch((error) => {
-      console.error('Unable to load saved manager company stamp settings; no manager stamp will be applied:', error?.message || error);
     }),
   ]).finally(() => {
     app.listen(port, () => {

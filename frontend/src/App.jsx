@@ -1338,7 +1338,7 @@ const [user, setUser] = useState(null);
         let media = '';
 
         if (type.startsWith('image/')) {
-          media = `<img src="${url}" alt="${name}" style="max-width:100%;max-height:70vh;object-fit:contain">`;
+          media = `<img src="${url}" alt="${name}" decoding="async" fetchpriority="high" style="max-width:100%;max-height:70vh;object-fit:contain">`;
         } else if (type.startsWith('audio/')) {
           media = `<audio controls preload="metadata" src="${url}" style="width:100%"></audio>`;
         } else if (type.startsWith('video/')) {
@@ -3506,7 +3506,7 @@ const handleLogin = async (event) => {
             <section className="qr-portal-home">
               <div className="qr-portal-profile">
                 <div className="qr-portal-avatar">
-                  {qrTenantProfile?.photoUrl ? <img src={qrTenantProfile.photoUrl} alt={qrT.profilePhotoAlt} /> : <span>{(qrTenantProfile?.name || 'T').trim().charAt(0).toUpperCase()}</span>}
+                  {qrTenantProfile?.photoUrl ? <img src={qrTenantProfile.photoUrl} alt={qrT.profilePhotoAlt} decoding="async" fetchPriority="high" /> : <span>{(qrTenantProfile?.name || 'T').trim().charAt(0).toUpperCase()}</span>}
                 </div>
                 <div className="qr-portal-profile-copy">
                   <small>{qrT.tenantProfile}</small>
@@ -4356,7 +4356,7 @@ const handleLogin = async (event) => {
             {activeTab === 'maintenancePerformance' && ['admin', 'manager'].includes(role) ? <MaintenancePerformanceTracker maintenance={maintenance} /> : null}
             {activeTab === 'occupancyVacancy' && ['admin', 'manager'].includes(role) ? <OccupancyVacancyManagement units={units} tenants={tenants} leases={leases} requestJson={requestJson} role={role} /> : null}
 
-            {activeTab === 'documentBranding' && role === 'admin' ? <DocumentBrandingSettings requestJson={requestJson} /> : null}
+            {activeTab === 'documentBranding' && role === 'admin' ? <><DocumentBrandingSettings requestJson={requestJson} /><ManagerStampSettings requestJson={requestJson} /></> : null}
             {activeTab === 'documentBranding' && role === 'manager' ? <ManagerStampSettings requestJson={requestJson} /> : null}
 
             {activeTab === 'userManagement' && role === 'admin' ? (
@@ -4744,6 +4744,8 @@ const handleLogin = async (event) => {
                                     alt={`${tenant.name} tenant`}
                                     width="44"
                                     height="44"
+                                    loading="lazy"
+                                    decoding="async"
                                     style={{ width: "44px", height: "44px", objectFit: "cover", borderRadius: "50%" }}
                                     onError={() => setFailedTenantPhotoUrls((previous) => ({
                                       ...previous,

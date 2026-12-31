@@ -412,7 +412,7 @@ export const getTenantPhotoRecord = async (tenantId) => {
 
   const { data, error } = await supabase
     .from('tenants')
-    .select('id, photo_storage_path')
+    .select('id, name, photo_storage_path')
     .eq('id', tenantId)
     .eq('property_id', propertyId)
     .maybeSingle();

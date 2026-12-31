@@ -30,8 +30,8 @@ const validPng = () => {
 };
 
 test('shared watermark policy stays faint and compact to prevent picture-like logo branding', () => {
-  assert.equal(RIIROOW_WATERMARK_OPACITY, 0.035);
-  assert.equal(RIIROOW_WATERMARK_WIDTH, 2.6 * 72);
+  assert.equal(RIIROOW_WATERMARK_OPACITY, 0.015);
+  assert.equal(RIIROOW_WATERMARK_WIDTH, 2.3 * 72);
 });
 
 test('custom uploaded PDF watermark uses the same low-opacity layer in its exported PDF', async () => {
@@ -39,7 +39,7 @@ test('custom uploaded PDF watermark uses the same low-opacity layer in its expor
   source.addPage([595.28, 841.89]);
   const watermarked = await addRiiroowWatermarkToCustomPdf(Buffer.from(await source.save()));
   const serialized = watermarked.toString('latin1');
-  assert.ok(serialized.includes('/ca 0.035'));
+  assert.ok(serialized.includes('/ca 0.015'));
   const pdf = await PDFDocument.load(watermarked);
   assert.equal(pdf.getPageCount(), 1);
 });
