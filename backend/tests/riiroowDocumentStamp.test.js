@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import PDFDocument from 'pdfkit';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
 import { PDFDocument as ReadablePdf } from 'pdf-lib';
 import {
   drawRiiroowDocumentBranding,
@@ -31,4 +34,14 @@ test('PDFKit branding creates valid multi-page PDFs with watermark state', async
   const pdf = await ReadablePdf.load(bytes);
   assert.equal(pdf.getPageCount(), 2);
   assert.ok(bytes.toString('latin1').includes('0.015'));
+});
+
+test('handover and property inspection PDF generators both apply the shared watermark', async () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const [handover, inspection] = await Promise.all([
+    readFile(resolve(root, 'src/handoverRoutes.js'), 'utf8'),
+    readFile(resolve(root, 'src/propertyInspectionRoutes.js'), 'utf8'),
+  ]);
+  assert.match(handover, /drawRiiroowDocumentBranding\(pdf\)/);
+  assert.match(inspection, /drawRiiroowDocumentBranding\(doc\)/);
 });
