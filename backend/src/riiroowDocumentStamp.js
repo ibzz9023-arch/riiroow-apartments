@@ -25,27 +25,10 @@ let propertySealMaintainAspectRatio = true;
 let propertySealPage = 'first';
 let propertySealHorizontal = 'right';
 let propertySealVertical = 'bottom';
-let managerCompanyStampBuffer = null;
-let managerCompanyStampWidth = 0.75 * 72;
-let managerCompanyStampHeight = 0.75 * 72;
-let managerCompanyStampMaintainAspectRatio = true;
-let managerCompanyStampPage = 'last';
-let managerCompanyStampHorizontal = 'center';
-let managerCompanyStampVertical = 'center';
 
 const validPage = (value) => ['first', 'last', 'all'].includes(value) ? value : 'first';
 const validHorizontal = (value) => ['left', 'center', 'right'].includes(value) ? value : 'center';
 const validVertical = (value) => ['top', 'center', 'bottom'].includes(value) ? value : 'center';
-
-export const configureManagerCompanyStamp = ({ buffer, widthInches, heightInches, maintainAspectRatio = true, page = 'last', horizontalPosition = 'center', verticalPosition = 'center' } = {}) => {
-  managerCompanyStampBuffer = Buffer.isBuffer(buffer) && buffer.length ? buffer : null;
-  if (Number.isFinite(Number(widthInches))) managerCompanyStampWidth = Math.min(3.5, Math.max(0.1, Number(widthInches))) * 72;
-  if (Number.isFinite(Number(heightInches))) managerCompanyStampHeight = Math.min(3.5, Math.max(0.1, Number(heightInches))) * 72;
-  managerCompanyStampMaintainAspectRatio = Boolean(maintainAspectRatio);
-  managerCompanyStampPage = validPage(page);
-  managerCompanyStampHorizontal = validHorizontal(horizontalPosition);
-  managerCompanyStampVertical = validVertical(verticalPosition);
-};
 
 export const configureRiiroowPropertyStamp = ({ buffer, widthInches, heightInches, maintainAspectRatio = true, page = 'first', horizontalPosition = 'right', verticalPosition = 'bottom' } = {}) => {
   propertySealBuffer = Buffer.isBuffer(buffer) && buffer.length ? buffer : DEFAULT_PROPERTY_SEAL;
