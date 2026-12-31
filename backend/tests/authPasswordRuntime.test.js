@@ -173,7 +173,3 @@ test('legacy passwords for non-Manager roles upgrade to Argon2id on successful l
   assert.notEqual(storedPassword, existingPassword);
   assert.equal(await argon2.verify(storedPassword, existingPassword), true);
 });
-));
-  assert.notEqual(storedPassword, existingPassword);
-  assert.equal(await argon2.verify(storedPassword, existingPassword), true);
-});
