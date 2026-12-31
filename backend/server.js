@@ -544,6 +544,42 @@ const detectTenantPhotoFormat = (buffer) => {
   return null;
 };
 
+// Reuse short-lived signed URLs across dashboard refreshes. This avoids
+// repeating Storage signing requests for the same private media while keeping
+// the cache safely inside the 10-minute URL lifetime.
+const storageSignedUrlCache = new Map();
+const STORAGE_SIGNED_URL_TTL_MS = 8 * 60 * 1000;
+const STORAGE_SIGNED_URL_CACHE_LIMIT = 2000;
+
+const getCachedStorageSignedUrl = async (bucketName, storagePath, downloadName = null) => {
+  const key = [bucketName, storagePath, downloadName || 'inline'].join(':');
+  const now = Date.now();
+  const cached = storageSignedUrlCache.get(key);
+  if (cached && cached.expiresAt > now) return cached.promise;
+
+  const bucket = supabaseServiceRole.storage.from(bucketName);
+  const options = downloadName ? { download: downloadName } : undefined;
+  const promise = bucket.createSignedUrl(storagePath, 600, options)
+    .then(({ data, error }) => {
+      if (error) {
+        storageSignedUrlCache.delete(key);
+        throw error;
+      }
+      return data?.signedUrl || null;
+    })
+    .catch((error) => {
+      storageSignedUrlCache.delete(key);
+      throw error;
+    });
+
+  if (storageSignedUrlCache.size >= STORAGE_SIGNED_URL_CACHE_LIMIT) {
+    const oldestKey = storageSignedUrlCache.keys().next().value;
+    if (oldestKey) storageSignedUrlCache.delete(oldestKey);
+  }
+  storageSignedUrlCache.set(key, { promise, expiresAt: now + STORAGE_SIGNED_URL_TTL_MS });
+  return promise;
+};
+
 const tenantsWithPhotoUrls = async (tenants, includePhotoUrls = true) => Promise.all(
   (Array.isArray(tenants) ? tenants : []).map(async (tenant) => {
     const { photoStoragePath, ...publicTenant } = tenant;
@@ -553,12 +589,8 @@ const tenantsWithPhotoUrls = async (tenants, includePhotoUrls = true) => Promise
     }
 
     try {
-      const { data, error } = await supabaseServiceRole
-        .storage.from(TENANT_PHOTO_BUCKET)
-        .createSignedUrl(photoStoragePath, 600);
-
-      if (error) throw error;
-      return { ...publicTenant, photoUrl: data?.signedUrl || null };
+      const photoUrl = await getCachedStorageSignedUrl(TENANT_PHOTO_BUCKET, photoStoragePath);
+      return { ...publicTenant, photoUrl };
     } catch (photoError) {
       console.warn('Tenant photo URL could not be created:', photoError?.message || photoError);
       return { ...publicTenant, photoUrl: null };
@@ -2131,17 +2163,10 @@ app.get('/api/maintenance/:id/evidence', requireRoles('Admin', 'Manager', 'Maint
     if (evidenceError) throw evidenceError;
 
     const evidence = await Promise.all((rows || []).map(async (row) => {
-      const bucket = supabaseServiceRole.storage.from(QR_MEDIA_BUCKET);
-      const [
-        { data: previewData, error: previewError },
-        { data: downloadData, error: downloadError },
-      ] = await Promise.all([
-        bucket.createSignedUrl(row.storage_path, 600),
-        bucket.createSignedUrl(row.storage_path, 600, { download: row.original_name }),
+      const [url, downloadUrl] = await Promise.all([
+        getCachedStorageSignedUrl(QR_MEDIA_BUCKET, row.storage_path),
+        getCachedStorageSignedUrl(QR_MEDIA_BUCKET, row.storage_path, row.original_name),
       ]);
-
-      if (previewError) throw previewError;
-      if (downloadError) throw downloadError;
 
       return {
         id: row.id,
@@ -2149,8 +2174,8 @@ app.get('/api/maintenance/:id/evidence', requireRoles('Admin', 'Manager', 'Maint
         originalName: row.original_name,
         mimeType: row.mime_type,
         fileSize: row.file_size,
-        url: previewData.signedUrl,
-        downloadUrl: downloadData.signedUrl,
+        url,
+        downloadUrl,
       };
     }));
 
