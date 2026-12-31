@@ -49,13 +49,12 @@ export const updateManagerCompanyStampSettings = async ({ file, widthInches, hei
     stampPath = data?.manager_stamp_path ?? null;
   }
   const { error } = await client.from('document_branding_settings').upsert({
-    manager_stamp_path: stampPath, manager_stamp_width_inches: width, manager_stamp_height_inches: height,
+    id: 1, manager_stamp_path: stampPath, manager_stamp_width_inches: width, manager_stamp_height_inches: height,
     manager_stamp_maintain_aspect_ratio: String(maintainAspectRatio).toLowerCase() === 'true',
     manager_stamp_page: placement.page, manager_stamp_horizontal_position: placement.horizontalPosition, manager_stamp_vertical_position: placement.verticalPosition,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'id' });
   if (error) throw error;
-  await loadManagerCompanyStampIntoProcess();
   return getManagerCompanyStampSettings();
 };
 
