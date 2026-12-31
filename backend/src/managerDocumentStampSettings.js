@@ -2,6 +2,15 @@ import { supabaseServiceRole } from './supabaseClient.js';
 
 const BUCKET = 'document-branding';
 const DEFAULTS = Object.freeze({ widthInches: 0.75, heightInches: 0.75, maintainAspectRatio: true, stampPath: null, page: 'last', horizontalPosition: 'center', verticalPosition: 'center' });
+const hasValidStampSignature = (buffer, mimeType) => {
+  if (mimeType === 'image/png') {
+    return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  }
+  if (mimeType === 'image/jpeg') {
+    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  return false;
+};
 const requireStorage = () => {
   if (!supabaseServiceRole) throw Object.assign(new Error('Supabase service-role configuration is unavailable.'), { statusCode: 503 });
   return supabaseServiceRole;
@@ -39,7 +48,7 @@ export const updateManagerCompanyStampSettings = async ({ file, widthInches, hei
   let stampPath;
   if (file) {
     const extension = ({ 'image/png': 'png', 'image/jpeg': 'jpg' })[file.mimetype];
-    if (!extension || !Buffer.isBuffer(file.buffer) || !file.buffer.length || file.buffer.length > 2 * 1024 * 1024) throw Object.assign(new Error('Upload a PNG or JPG stamp image no larger than 2 MB.'), { statusCode: 400 });
+    if (!extension || !Buffer.isBuffer(file.buffer) || !file.buffer.length || file.buffer.length > 2 * 1024 * 1024 || !hasValidStampSignature(file.buffer, file.mimetype)) throw Object.assign(new Error('Upload a valid PNG or JPG stamp image no larger than 2 MB.'), { statusCode: 400 });
     stampPath = `manager-company-stamp.${extension}`;
     const { error: uploadError } = await client.storage.from(BUCKET).upload(stampPath, file.buffer, { contentType: file.mimetype, upsert: true, cacheControl: '0' });
     if (uploadError) throw uploadError;
