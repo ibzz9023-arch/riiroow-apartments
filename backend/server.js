@@ -551,15 +551,18 @@ const storageSignedUrlCache = new Map();
 const STORAGE_SIGNED_URL_TTL_MS = 8 * 60 * 1000;
 const STORAGE_SIGNED_URL_CACHE_LIMIT = 2000;
 
-const getCachedStorageSignedUrl = async (bucketName, storagePath, downloadName = null) => {
-  const key = [bucketName, storagePath, downloadName || 'inline'].join(':');
+const getCachedStorageSignedUrl = async (bucketName, storagePath, downloadName = null, transform = null) => {
+  const key = [bucketName, storagePath, downloadName || 'inline', transform ? JSON.stringify(transform) : 'original'].join(':');
   const now = Date.now();
   const cached = storageSignedUrlCache.get(key);
   if (cached && cached.expiresAt > now) return cached.promise;
 
   const bucket = supabaseServiceRole.storage.from(bucketName);
-  const options = downloadName ? { download: downloadName } : undefined;
-  const promise = bucket.createSignedUrl(storagePath, 600, options)
+  const options = {
+    ...(downloadName ? { download: downloadName } : {}),
+    ...(transform ? { transform } : {}),
+  };
+  const promise = bucket.createSignedUrl(storagePath, 600, Object.keys(options).length ? options : undefined)
     .then(({ data, error }) => {
       if (error) {
         storageSignedUrlCache.delete(key);
@@ -580,7 +583,7 @@ const getCachedStorageSignedUrl = async (bucketName, storagePath, downloadName =
   return promise;
 };
 
-const tenantsWithPhotoUrls = async (tenants, includePhotoUrls = true) => Promise.all(
+const tenantsWithPhotoUrls = async (tenants, includePhotoUrls = true, transform = null) => Promise.all(
   (Array.isArray(tenants) ? tenants : []).map(async (tenant) => {
     const { photoStoragePath, ...publicTenant } = tenant;
 
@@ -589,7 +592,14 @@ const tenantsWithPhotoUrls = async (tenants, includePhotoUrls = true) => Promise
     }
 
     try {
-      const photoUrl = await getCachedStorageSignedUrl(TENANT_PHOTO_BUCKET, photoStoragePath);
+      let photoUrl;
+      try {
+        photoUrl = await getCachedStorageSignedUrl(TENANT_PHOTO_BUCKET, photoStoragePath, null, transform);
+      } catch (transformError) {
+        if (!transform) throw transformError;
+        // Keep profiles available on projects where image transformations are not enabled.
+        photoUrl = await getCachedStorageSignedUrl(TENANT_PHOTO_BUCKET, photoStoragePath);
+      }
       return { ...publicTenant, photoUrl };
     } catch (photoError) {
       console.warn('Tenant photo URL could not be created:', photoError?.message || photoError);
@@ -753,6 +763,7 @@ app.post('/api/tenants/:tenantId/photo', requireRoles('Admin', 'Manager'), parse
 
     const { error: uploadError } = await bucket.upload(newPath, req.file.buffer, {
       contentType: detected.mimeType,
+      cacheControl: '3600',
       upsert: false,
     });
     if (uploadError) throw uploadError;
@@ -1944,10 +1955,15 @@ app.get('/api/public/qr/:unitNumber/profile', requireTenantQrSession, async (req
   try {
     const tenantId = req.tenantQrAccess?.tenantId;
     if (!tenantId) return res.status(404).json({ error: 'Tenant profile is unavailable.' });
-    const tenants = await getTenants();
-    const tenant = tenants.find((item) => String(item.id) === String(tenantId));
+    const tenant = await getTenantPhotoRecord(tenantId);
     if (!tenant) return res.status(404).json({ error: 'Tenant profile is unavailable.' });
-    const [tenantWithPhoto] = await tenantsWithPhotoUrls([tenant]);
+    const [tenantWithPhoto] = await tenantsWithPhotoUrls([tenant], true, {
+      width: 256,
+      height: 256,
+      resize: 'cover',
+      quality: 75,
+    });
+    res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=30');
     return res.json({
       name: String(tenant.name || ''),
       unitNumber: req.tenantQrAccess.unitNumber,
