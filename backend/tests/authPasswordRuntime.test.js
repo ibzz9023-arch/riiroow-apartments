@@ -152,3 +152,24 @@ test('Manager passwords already hashed with Argon2id are not rehashed on login',
   );
   assert.equal(savedState.users[0].password, existingHash);
 });
+
+test('legacy passwords for non-Manager roles upgrade to Argon2id on successful login', async () => {
+  const existingPassword = 'accountant-existing-password';
+  saveTestUser(existingPassword);
+
+  const result = await loginUser({
+    email: 'admin@riiroow.com',
+    password: existingPassword,
+  });
+
+  assert.ok(result, 'Admin should still sign in with the existing password');
+  assert.equal(result.user.password, undefined);
+
+  const savedState = JSON.parse(
+    (await import('node:fs')).readFileSync(process.env.RIIROOW_DATA_FILE, 'utf8')
+  );
+  const storedPassword = savedState.users[0].password;
+  assert.match(storedPassword, /^\\$argon2id\\$/);
+  assert.notEqual(storedPassword, existingPassword);
+  assert.equal(await argon2.verify(storedPassword, existingPassword), true);
+});
