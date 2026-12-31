@@ -3506,7 +3506,7 @@ const handleLogin = async (event) => {
             <section className="qr-portal-home">
               <div className="qr-portal-profile">
                 <div className="qr-portal-avatar">
-                  {qrTenantProfile?.photoUrl ? <img src={qrTenantProfile.photoUrl} alt={qrT.profilePhotoAlt} /> : <span>{(qrTenantProfile?.name || 'T').trim().charAt(0).toUpperCase()}</span>}
+                  {qrTenantProfile?.photoUrl ? <img src={qrTenantProfile.photoUrl} alt={qrT.profilePhotoAlt} decoding="async" fetchPriority="high" /> : <span>{(qrTenantProfile?.name || 'T').trim().charAt(0).toUpperCase()}</span>}
                 </div>
                 <div className="qr-portal-profile-copy">
                   <small>{qrT.tenantProfile}</small>
@@ -4744,6 +4744,8 @@ const handleLogin = async (event) => {
                                     alt={`${tenant.name} tenant`}
                                     width="44"
                                     height="44"
+                                    loading="lazy"
+                                    decoding="async"
                                     style={{ width: "44px", height: "44px", objectFit: "cover", borderRadius: "50%" }}
                                     onError={() => setFailedTenantPhotoUrls((previous) => ({
                                       ...previous,
