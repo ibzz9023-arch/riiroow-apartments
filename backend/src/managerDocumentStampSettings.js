@@ -60,8 +60,8 @@ export const updateManagerCompanyStampSettings = async ({ file, widthInches, hei
   const placement = cleanPlacement(page, horizontalPosition, verticalPosition);
   let stampPath;
   if (file) {
-    const extension = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' })[file.mimetype];
-    if (!extension || !Buffer.isBuffer(file.buffer) || !file.buffer.length || file.buffer.length > 2 * 1024 * 1024) throw Object.assign(new Error('Upload a PNG, JPG, or WebP stamp image no larger than 2 MB.'), { statusCode: 400 });
+    const extension = ({ 'image/png': 'png', 'image/jpeg': 'jpg' })[file.mimetype];
+    if (!extension || !Buffer.isBuffer(file.buffer) || !file.buffer.length || file.buffer.length > 2 * 1024 * 1024) throw Object.assign(new Error('Upload a PNG or JPG stamp image no larger than 2 MB.'), { statusCode: 400 });
     stampPath = `manager-company-stamp.${extension}`;
     const { error: uploadError } = await client.storage.from(BUCKET).upload(stampPath, file.buffer, { contentType: file.mimetype, upsert: true, cacheControl: '0' });
     if (uploadError) throw uploadError;
@@ -70,12 +70,12 @@ export const updateManagerCompanyStampSettings = async ({ file, widthInches, hei
     if (error) throw error;
     stampPath = data?.manager_stamp_path ?? null;
   }
-  const { error } = await client.from('document_branding_settings').update({
+  const { error } = await client.from('document_branding_settings').upsert({
     manager_stamp_path: stampPath, manager_stamp_width_inches: width, manager_stamp_height_inches: height,
     manager_stamp_maintain_aspect_ratio: String(maintainAspectRatio).toLowerCase() === 'true',
     manager_stamp_page: placement.page, manager_stamp_horizontal_position: placement.horizontalPosition, manager_stamp_vertical_position: placement.verticalPosition,
     updated_at: new Date().toISOString(),
-  }).eq('id', 1);
+  }, { onConflict: 'id' });
   if (error) throw error;
   await loadManagerCompanyStampIntoProcess();
   return getManagerCompanyStampSettings();
