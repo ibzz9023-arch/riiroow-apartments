@@ -1338,7 +1338,7 @@ const [user, setUser] = useState(null);
         let media = '';
 
         if (type.startsWith('image/')) {
-          media = `<img src="${url}" alt="${name}" style="max-width:100%;max-height:70vh;object-fit:contain">`;
+          media = `<img src="${url}" alt="${name}" decoding="async" fetchpriority="high" style="max-width:100%;max-height:70vh;object-fit:contain">`;
         } else if (type.startsWith('audio/')) {
           media = `<audio controls preload="metadata" src="${url}" style="width:100%"></audio>`;
         } else if (type.startsWith('video/')) {
