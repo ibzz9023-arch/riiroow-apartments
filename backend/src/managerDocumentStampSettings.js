@@ -1,5 +1,4 @@
 import { supabaseServiceRole } from './supabaseClient.js';
-import { configureManagerCompanyStamp } from './riiroowDocumentStamp.js';
 
 const BUCKET = 'document-branding';
 const DEFAULTS = Object.freeze({ widthInches: 0.75, heightInches: 0.75, maintainAspectRatio: true, stampPath: null, page: 'last', horizontalPosition: 'center', verticalPosition: 'center' });
@@ -32,27 +31,6 @@ export const getManagerCompanyStampSettings = async () => {
     stampUrl = signed?.signedUrl ?? null;
   }
   return { ...settings, stampUrl };
-};
-export const loadManagerCompanyStampIntoProcess = async () => {
-  const client = requireStorage();
-  const { data, error } = await client.from('document_branding_settings')
-    .select('manager_stamp_path, manager_stamp_width_inches, manager_stamp_height_inches, manager_stamp_maintain_aspect_ratio, manager_stamp_page, manager_stamp_horizontal_position, manager_stamp_vertical_position')
-    .eq('id', 1).maybeSingle();
-  if (error) throw error;
-  let buffer;
-  if (data?.manager_stamp_path) {
-    const { data: file, error: downloadError } = await client.storage.from(BUCKET).download(data.manager_stamp_path);
-    if (downloadError) throw downloadError;
-    buffer = Buffer.from(await file.arrayBuffer());
-  }
-  configureManagerCompanyStamp({
-    buffer, widthInches: data?.manager_stamp_width_inches ?? DEFAULTS.widthInches,
-    heightInches: data?.manager_stamp_height_inches ?? DEFAULTS.heightInches,
-    maintainAspectRatio: data?.manager_stamp_maintain_aspect_ratio ?? true,
-    page: data?.manager_stamp_page ?? DEFAULTS.page,
-    horizontalPosition: data?.manager_stamp_horizontal_position ?? DEFAULTS.horizontalPosition,
-    verticalPosition: data?.manager_stamp_vertical_position ?? DEFAULTS.verticalPosition,
-  });
 };
 export const updateManagerCompanyStampSettings = async ({ file, widthInches, heightInches, maintainAspectRatio, page, horizontalPosition, verticalPosition }) => {
   const client = requireStorage(), width = Number(widthInches), height = Number(heightInches);
