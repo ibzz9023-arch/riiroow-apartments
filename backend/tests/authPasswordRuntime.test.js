@@ -111,7 +111,7 @@ test('Manager login upgrades the existing password to Argon2id without changing 
     (await import('node:fs')).readFileSync(process.env.RIIROOW_DATA_FILE, 'utf8')
   );
   const storedPassword = savedState.users[0].password;
-  assert.match(storedPassword, /^\$argon2id\$/);
+  assert.ok(storedPassword.startsWith(String.fromCharCode(36) + 'argon2id' + String.fromCharCode(36)));
   assert.notEqual(storedPassword, existingPassword);
   assert.equal(await argon2.verify(storedPassword, existingPassword), true);
   assert.equal(await loginUser({
@@ -151,4 +151,25 @@ test('Manager passwords already hashed with Argon2id are not rehashed on login',
     (await import('node:fs')).readFileSync(process.env.RIIROOW_DATA_FILE, 'utf8')
   );
   assert.equal(savedState.users[0].password, existingHash);
+});
+
+test('legacy passwords for non-Manager roles upgrade to Argon2id on successful login', async () => {
+  const existingPassword = 'accountant-existing-password';
+  saveTestUser(existingPassword);
+
+  const result = await loginUser({
+    email: 'admin@riiroow.com',
+    password: existingPassword,
+  });
+
+  assert.ok(result, 'Admin should still sign in with the existing password');
+  assert.equal(result.user.password, undefined);
+
+  const savedState = JSON.parse(
+    (await import('node:fs')).readFileSync(process.env.RIIROOW_DATA_FILE, 'utf8')
+  );
+  const storedPassword = savedState.users[0].password;
+  assert.ok(storedPassword.startsWith(String.fromCharCode(36) + 'argon2id' + String.fromCharCode(36)));
+  assert.notEqual(storedPassword, existingPassword);
+  assert.equal(await argon2.verify(storedPassword, existingPassword), true);
 });
