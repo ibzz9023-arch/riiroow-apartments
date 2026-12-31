@@ -37,7 +37,7 @@ import {
 } from './src/approvalRequests.js';
 import { getAiApprovalSettings, setAiApprovalEnabled, processAiApprovalRequest } from './src/aiApprovalAgent.js';
 import { getDocumentBrandingSettings, updateDocumentBrandingSettings, deleteDocumentBrandingStamp, loadDocumentBrandingIntoProcess } from './src/documentBrandingSettings.js';
-import { getManagerCompanyStampSettings, updateManagerCompanyStampSettings, deleteManagerCompanyStamp, loadManagerCompanyStampIntoProcess } from './src/managerDocumentStampSettings.js';
+import { getManagerCompanyStampSettings, updateManagerCompanyStampSettings, deleteManagerCompanyStamp } from './src/managerDocumentStampSettings.js';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'node:path';
@@ -1867,7 +1867,7 @@ app.delete('/api/admin/document-branding', requireRoles('Admin'), async (req, re
   catch (error) { console.error('Delete saved property stamp error:', error?.message || error); return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete saved property stamp.' }); }
 });
 
-app.get('/api/manager/document-stamp', requireRoles('Manager'), async (req, res) => {
+app.get('/api/manager/document-stamp', requireRoles('Admin', 'Manager'), async (req, res) => {
   try {
     return res.json(await getManagerCompanyStampSettings());
   } catch (error) {
@@ -1876,7 +1876,7 @@ app.get('/api/manager/document-stamp', requireRoles('Manager'), async (req, res)
   }
 });
 
-app.put('/api/manager/document-stamp', requireRoles('Manager'), (req, res, next) => {
+app.put('/api/manager/document-stamp', requireRoles('Admin', 'Manager'), (req, res, next) => {
   documentBrandingUpload(req, res, (error) => {
     if (error) return res.status(error.statusCode || 400).json({ error: error.message || 'Invalid company stamp upload.' });
     next();
@@ -1898,7 +1898,7 @@ app.put('/api/manager/document-stamp', requireRoles('Manager'), (req, res, next)
   }
 });
 
-app.delete('/api/manager/document-stamp', requireRoles('Manager'), async (req, res) => {
+app.delete('/api/manager/document-stamp', requireRoles('Admin', 'Manager'), async (req, res) => {
   try { return res.json(await deleteManagerCompanyStamp()); }
   catch (error) { console.error('Delete saved Manager company stamp error:', error?.message || error); return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Unable to delete saved company stamp.' }); }
 });
@@ -2326,9 +2326,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   Promise.all([
     loadDocumentBrandingIntoProcess().catch((error) => {
       console.error('Unable to load saved property stamp settings; using the bundled default stamp:', error?.message || error);
-    }),
-    loadManagerCompanyStampIntoProcess().catch((error) => {
-      console.error('Unable to load saved manager company stamp settings; no manager stamp will be applied:', error?.message || error);
     }),
   ]).finally(() => {
     app.listen(port, () => {
