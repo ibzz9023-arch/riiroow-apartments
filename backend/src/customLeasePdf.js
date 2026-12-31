@@ -10,8 +10,9 @@ export const addRiiroowWatermarkToCustomPdf = async (input) => {
   const logo = await pdf.embedPng(RIIROOW_LOGO);
   for (const page of pdf.getPages()) {
     const { width, height } = page.getSize();
-    const drawWidth = Math.min(RIIROOW_WATERMARK_WIDTH, width - 72, height - 72);
-    const drawHeight = drawWidth * (logo.height / logo.width);
+    const logoAspectRatio = logo.height / logo.width;
+    const drawWidth = Math.min(RIIROOW_WATERMARK_WIDTH, width - 72, (height - 72) / logoAspectRatio);
+    const drawHeight = drawWidth * logoAspectRatio;
     page.drawImage(logo, {
       x: (width - drawWidth) / 2,
       y: (height - drawHeight) / 2,
