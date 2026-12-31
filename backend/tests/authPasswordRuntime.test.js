@@ -111,7 +111,7 @@ test('Manager login upgrades the existing password to Argon2id without changing 
     (await import('node:fs')).readFileSync(process.env.RIIROOW_DATA_FILE, 'utf8')
   );
   const storedPassword = savedState.users[0].password;
-  assert.match(storedPassword, /^\$argon2id\$/);
+  assert.ok(storedPassword.startsWith('$argon2id$'));
   assert.notEqual(storedPassword, existingPassword);
   assert.equal(await argon2.verify(storedPassword, existingPassword), true);
   assert.equal(await loginUser({
