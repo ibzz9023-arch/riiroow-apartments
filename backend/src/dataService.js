@@ -377,7 +377,8 @@ export const getUnits = async () => {
       if (error) throw error;
       return (data || []).map(toLegacyUnit);
     } catch (error) {
-      console.warn('Supabase units query failed, using local fallback data.', error?.message || error);
+      console.error('Supabase units query failed; refusing to return stale local data.', error?.message || error);
+      throw error;
     }
   }
 
@@ -391,7 +392,8 @@ export const getTenants = async () => {
       if (error) throw error;
       return (data || []).map(toLegacyTenant);
     } catch (error) {
-      console.warn('Supabase tenants query failed, using local fallback data.', error?.message || error);
+      console.error('Supabase tenants query failed; refusing to return stale local data.', error?.message || error);
+      throw error;
     }
   }
 
@@ -708,7 +710,8 @@ export const getLeases = async () => {
         .map(toLegacyLease)
         .map(applyLeaseRuntimeStatus);
     } catch (error) {
-      console.warn('Supabase leases query failed, using local fallback data.', error?.message || error);
+      console.error('Supabase leases query failed; refusing to return stale local data.', error?.message || error);
+      throw error;
     }
   }
 
@@ -739,7 +742,8 @@ export const getMaintenance = async () => {
       if (error) throw error;
       return (data || []).map(toLegacyMaintenance);
     } catch (error) {
-      console.warn('Supabase maintenance query failed, using local fallback data.', error?.message || error);
+      console.error('Supabase maintenance query failed; refusing to return stale local data.', error?.message || error);
+      throw error;
     }
   }
 
@@ -753,7 +757,8 @@ export const getUsers = async () => {
       if (error) throw error;
       return (data || []).map(toLegacyUser);
     } catch (error) {
-      console.warn('Supabase users query failed, using local fallback data.', error?.message || error);
+      console.error('Supabase users query failed; refusing to return stale local data.', error?.message || error);
+      throw error;
     }
   }
 
@@ -986,8 +991,8 @@ export const createTenant = async (payload) => {
       if (unitError) throw unitError;
       return data;
     } catch (error) {
-      if (error.code === 'TENANT_ASSIGNMENT_VALIDATION') throw error;
-      console.warn('Supabase tenant create failed, writing to local fallback store.', error?.message || error);
+      console.error('Supabase tenant create failed; refusing a local-only write.', error?.message || error);
+      throw error;
     }
   }
 
@@ -1046,8 +1051,8 @@ export const updateTenant = async (id, payload) => {
       if (unitError) throw unitError;
       return data;
     } catch (error) {
-      if (error.code === 'TENANT_ASSIGNMENT_VALIDATION') throw error;
-      console.warn('Supabase tenant update failed, writing to local fallback store.', error?.message || error);
+      console.error('Supabase tenant update failed; refusing a local-only write.', error?.message || error);
+      throw error;
     }
   }
 
@@ -1346,7 +1351,8 @@ export const createEntity = async (entityName, payload) => {
       if (error) throw error;
       return data;
     } catch (error) {
-      console.warn('Supabase create failed, writing to local fallback store.', error?.message || error);
+      console.error(`Supabase ${entityName} create failed; refusing a local-only write.`, error?.message || error);
+      throw error;
     }
   }
 
