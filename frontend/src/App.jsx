@@ -4356,7 +4356,7 @@ const handleLogin = async (event) => {
             {activeTab === 'maintenancePerformance' && ['admin', 'manager'].includes(role) ? <MaintenancePerformanceTracker maintenance={maintenance} /> : null}
             {activeTab === 'occupancyVacancy' && ['admin', 'manager'].includes(role) ? <OccupancyVacancyManagement units={units} tenants={tenants} leases={leases} requestJson={requestJson} role={role} /> : null}
 
-            {activeTab === 'documentBranding' && role === 'admin' ? <DocumentBrandingSettings requestJson={requestJson} /> : null}
+            {activeTab === 'documentBranding' && role === 'admin' ? <><DocumentBrandingSettings requestJson={requestJson} /><ManagerStampSettings requestJson={requestJson} /></> : null}
             {activeTab === 'documentBranding' && role === 'manager' ? <ManagerStampSettings requestJson={requestJson} /> : null}
 
             {activeTab === 'userManagement' && role === 'admin' ? (
