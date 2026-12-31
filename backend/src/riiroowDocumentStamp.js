@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 // Branding policy: the logo is a pale background watermark, never a foreground picture.
 // Keep the size and transparency shared by every PDF generator and covered by regression tests.
 const LOGO = readFileSync(new URL('../../frontend/public/riiroow-logo.png', import.meta.url));
-export const RIIROOW_WATERMARK_WIDTH = 2.6 * 72;
-export const RIIROOW_WATERMARK_HEIGHT = 2.6 * 72;
-export const RIIROOW_WATERMARK_OPACITY = 0.035;
+export const RIIROOW_WATERMARK_WIDTH = 2.3 * 72;
+export const RIIROOW_WATERMARK_HEIGHT = 2.3 * 72;
+export const RIIROOW_WATERMARK_OPACITY = 0.015;
 
 const drawLogoWatermarkOnCurrentPage = (doc) => {
   const page = doc.page;
@@ -82,9 +82,6 @@ const installStampFinalizer = (doc) => {
       doc.switchToPage(pageIndex);
       if (pageMatches(propertySealPage, index, range.count)) {
         positionStamp(doc, propertySealBuffer, propertySealWidth, propertySealHeight, propertySealMaintainAspectRatio, propertySealHorizontal, propertySealVertical);
-      }
-      if (managerCompanyStampBuffer && pageMatches(managerCompanyStampPage, index, range.count)) {
-        positionStamp(doc, managerCompanyStampBuffer, managerCompanyStampWidth, managerCompanyStampHeight, managerCompanyStampMaintainAspectRatio, managerCompanyStampHorizontal, managerCompanyStampVertical);
       }
     }
     return originalEnd(...args);
